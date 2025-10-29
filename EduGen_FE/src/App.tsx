@@ -1,12 +1,11 @@
-import './App.css'
 import { BrowserRouter, Route, Routes } from 'react-router-dom';
-import { LayoutClient } from './layouts/LayoutClient';
-import { LayoutAdmin } from './layouts/LayoutAdmin';
-import { AdminRoutes, ClientRoutes } from './routers';
+import { Header } from './components/layout/Header';
+import { Footer } from './components/layout/Footer';
+import { AdminLayout } from './components/layout/AdminLayout';
+import { ClientRoutes } from './routes';
 
 import { LoginPage } from './pages/admin/login/Login';
-import ClientLogin from './pages/client/account/ClientLogin';
-import ClientRegister from './pages/client/account/ClientRegister';
+import { Dashboard } from './pages/admin/dashboard/Dashboard';
 import { AuthProvider } from './context/AuthContext.tsx';
 
 import { ThemeProvider, createTheme } from '@mui/material/styles';
@@ -45,29 +44,31 @@ function App() {
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            <Route path="/client/login" element={<ClientLogin />} />
+            <Route path="/*" element={
+              <div className="min-h-screen flex flex-col">
+                <Header />
+                <main className="flex-1">
+                  <Routes>
+                    {ClientRoutes.map(({ path, element }) => (
+                      <Route key={path} path={path} element={element} />
+                    ))}
+                  </Routes>
+                </main>
+                <Footer />
+              </div>
+            } />
 
-            <Route path="/client/register" element={<ClientRegister />} />
-
-            <Route element={<LayoutClient />}>
-              {ClientRoutes.map(({ path, element }) => (
-                <Route key={path} path={path} element={element} />
-              ))}
-            </Route>
-
-            <Route path="admin/login" element={<LoginPage />} />
+            <Route path="/admin/login" element={<LoginPage />} />
 
             <Route
-              path="admin"
+              path="/admin"
               element={
                 <ThemeProvider theme={adminTheme}>
-                  <LayoutAdmin />
+                  <AdminLayout />
                 </ThemeProvider>
               }
             >
-              {AdminRoutes.map(({ path, element }) => (
-                <Route key={path} path={path} element={element} />
-              ))}
+              <Route index element={<Dashboard />} />
             </Route>
           </Routes>
         </AuthProvider>
