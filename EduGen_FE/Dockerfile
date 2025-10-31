@@ -25,5 +25,4 @@ COPY --from=builder /app/dist ./dist
 # Expose port 3000 (default for 'serve')
 EXPOSE 3000
 
-# Command to run the application
 CMD ["serve", "-s", "dist", "-l", "3000"]

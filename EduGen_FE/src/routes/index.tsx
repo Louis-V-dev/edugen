@@ -3,5 +3,5 @@ import { ClientRoutes } from './client';
 
 export {
     AdminRoutes,
-  ClientRoutes
+    ClientRoutes
 };
