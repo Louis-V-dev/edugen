@@ -1,0 +1,10 @@
+spring:
+  application:
+    name: evcare-backend
+    url: ${SPRING_BACKEND_URL:http://localhost:8080}
+  profiles:
+    active: dev
+
+
+server:
+  port: 8080
