@@ -15,6 +15,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -31,6 +32,7 @@ public class QuestionController {
     private final QuestionService questionService;
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<QuestionResponse>> getQuestionById(@PathVariable UUID id) {
         QuestionResponse question = questionService.getQuestionById(id);
         return ResponseEntity.ok(ApiResponse.<QuestionResponse>builder()
@@ -41,6 +43,7 @@ public class QuestionController {
     }
 
     @GetMapping("/levels")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<List<LevelResponse>>> getLevelList() {
         List<LevelResponse> levels = questionService.getLevelList();
         return ResponseEntity.ok(ApiResponse.<List<LevelResponse>>builder()
@@ -51,6 +54,7 @@ public class QuestionController {
     }
 
     @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<PageResponse<QuestionResponse>>> searchQuestions(
             @RequestParam(required = false, defaultValue = "") String keyword,
             @RequestParam(required = false, defaultValue = "0") int page,
@@ -66,6 +70,7 @@ public class QuestionController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<Void>> createQuestion(@Valid @RequestBody CreationQuestionRequest request) {
         questionService.addQuestion(request);
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -76,6 +81,7 @@ public class QuestionController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<Void>> updateQuestion(
             @PathVariable UUID id,
             @Valid @RequestBody UpdationQuestionRequest request) {
@@ -87,6 +93,7 @@ public class QuestionController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<Void>> deleteQuestion(@PathVariable UUID id) {
         questionService.deleteQuestion(id);
         return ResponseEntity.ok(ApiResponse.<Void>builder()
@@ -96,6 +103,7 @@ public class QuestionController {
     }
 
     @PutMapping("/{id}/restore")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<Void>> restoreQuestion(@PathVariable UUID id) {
         questionService.restoreQuestion(id);
         return ResponseEntity.ok(ApiResponse.<Void>builder()

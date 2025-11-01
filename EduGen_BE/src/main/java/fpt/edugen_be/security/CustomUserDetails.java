@@ -2,7 +2,6 @@ package fpt.edugen_be.security;
 
 import fpt.edugen_be.entity.Account;
 import fpt.edugen_be.entity.Role;
-import lombok.NoArgsConstructor;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -58,5 +57,9 @@ public class CustomUserDetails implements UserDetails {
     @Override
     public boolean isEnabled() {
         return UserDetails.super.isEnabled();
+    }
+
+    public Account getAccount() {
+        return account;
     }
 }
