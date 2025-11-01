@@ -22,8 +22,8 @@ public class LevelServiceImpl implements LevelService {
     @Override
     @Transactional(readOnly = true)
     public List<LevelResponse> findAll() {
+        // Trả về tất cả levels, không filter deleted để frontend có thể hiển thị và restore
         return levelRepository.findAll().stream()
-                .filter(level -> !level.getIsDeleted())
                 .map(this::toResponse)
                 .collect(Collectors.toList());
     }
@@ -39,6 +39,9 @@ public class LevelServiceImpl implements LevelService {
     @Override
     public LevelResponse create(LevelRequest request) {
         Level level = toEntity(request);
+        // Set default values
+        level.setIsDeleted(false);
+        level.setIsActive(true);
         Level savedLevel = levelRepository.save(level);
         return toResponse(savedLevel);
     }
@@ -84,6 +87,8 @@ public class LevelServiceImpl implements LevelService {
                 .id(level.getId())
                 .name(level.getName())
                 .displayOrder(level.getDisplayOrder())
+                .isDeleted(level.getIsDeleted())
+                .isActive(level.getIsActive())
                 .build();
     }
 
