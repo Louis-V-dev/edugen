@@ -34,7 +34,9 @@ public class Account {
     @JoinColumn(name = "role_id", nullable = false)
     private Role role;
 
-    private boolean deleted;
+    @Column(name = "deleted", nullable = false, columnDefinition = "boolean default false")
+    @Builder.Default
+    private boolean deleted = false;
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     @Builder.Default

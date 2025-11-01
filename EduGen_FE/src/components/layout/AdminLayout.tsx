@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Outlet, Link, useLocation } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   BookOpen, 
@@ -10,12 +10,90 @@ import {
   LogOut,
   Menu,
   X,
-  ChevronDown
+  ChevronDown,
+  Layers,
+  Tag
 } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
   const location = useLocation();
+  const navigate = useNavigate();
+
+  // Kiểm tra authentication khi component mount và khi location thay đổi
+  useEffect(() => {
+    const checkAuthentication = () => {
+      const token = window.localStorage.getItem('access_token');
+      
+      if (!token) {
+        console.warn('⚠️ No access token found in AdminLayout, redirecting to login');
+        // Lưu lại đường dẫn hiện tại để redirect về sau khi login
+        navigate('/admin/login', { 
+          state: { from: location.pathname },
+          replace: true 
+        });
+        return;
+      }
+
+      // Kiểm tra token có hợp lệ không (basic check - chỉ kiểm tra format JWT)
+      try {
+        const tokenParts = token.split('.');
+        if (tokenParts.length !== 3) {
+          console.warn('⚠️ Invalid token format, redirecting to login');
+          window.localStorage.removeItem('access_token');
+          window.localStorage.removeItem('refresh_token');
+          navigate('/admin/login', { 
+            state: { from: location.pathname },
+            replace: true 
+          });
+          return;
+        }
+
+        // Token tồn tại và có format hợp lệ, cho phép render
+        setIsCheckingAuth(false);
+      } catch (error) {
+        console.error('Error validating token:', error);
+        window.localStorage.removeItem('access_token');
+        window.localStorage.removeItem('refresh_token');
+        navigate('/admin/login', { 
+          state: { from: location.pathname },
+          replace: true 
+        });
+      }
+    };
+
+    checkAuthentication();
+    
+    // Lắng nghe sự kiện storage để detect khi token bị xóa ở tab khác
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === 'access_token' && !e.newValue) {
+        console.warn('⚠️ Token removed in another tab, redirecting to login');
+        navigate('/admin/login', { 
+          state: { from: location.pathname },
+          replace: true 
+        });
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+    };
+  }, [navigate, location.pathname]);
+
+  // Hiển thị loading khi đang kiểm tra authentication
+  if (isCheckingAuth) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Đang kiểm tra quyền truy cập...</p>
+        </div>
+      </div>
+    );
+  }
 
   const navigation = [
     {
@@ -35,6 +113,18 @@ export const AdminLayout: React.FC = () => {
       href: '/admin/questions',
       icon: HelpCircle,
       current: location.pathname.startsWith('/admin/questions')
+    },
+    {
+      name: 'Quản lý mức độ',
+      href: '/admin/levels',
+      icon: Layers,
+      current: location.pathname.startsWith('/admin/levels')
+    },
+    {
+      name: 'Quản lý loại câu hỏi',
+      href: '/admin/question-types',
+      icon: Tag,
+      current: location.pathname.startsWith('/admin/question-types')
     },
     {
       name: 'Quản lý người dùng',

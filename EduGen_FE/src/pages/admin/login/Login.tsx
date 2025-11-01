@@ -13,30 +13,17 @@ import {
 import {
   Login as LoginIcon,
 } from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
-
-// Mock data for testing
-const mockAdminUsers = [
-  { username: 'admin', password: 'admin123', role: 'admin' },
-];
+import { useNavigate, useLocation } from 'react-router-dom';
+import { apiClient } from '../../../services/api';
 
 interface LoginRequest {
   username: string;
   password: string;
 }
 
-interface LoginResponse {
-  data: {
-    token: string;
-    user: {
-      username: string;
-      role: string;
-    };
-  };
-}
-
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [formData, setFormData] = useState<LoginRequest>({
     username: '',
     password: '',
@@ -54,7 +41,7 @@ export const LoginPage: React.FC = () => {
   const handleFillAdmin = () => {
     setFormData({
       username: 'admin',
-      password: 'admin123'
+      password: 'password123'
     });
   };
 
@@ -75,40 +62,49 @@ export const LoginPage: React.FC = () => {
       setLoading(true);
       setError(null);
       
-      console.log('Attempting admin login with:', formData);
+      console.log('Attempting admin login with:', { username: formData.username });
       
-      // Mock admin login logic
-      const user = mockAdminUsers.find(
-        u => u.username === formData.username && u.password === formData.password
-      );
+      // Call real API
+      const response = await apiClient.login(formData.username, formData.password);
       
-      if (!user) {
-        throw new Error('Tên đăng nhập hoặc mật khẩu không đúng');
+      if (response.success && response.data?.token) {
+        console.log('Admin login successful', { role: response.data.role });
+        
+        // Store token (using access_token key to match what AdminLayout expects)
+        localStorage.setItem('access_token', response.data.token);
+        
+        // Store role if available
+        if (response.data.role) {
+          localStorage.setItem('user_role', response.data.role);
+          console.log('User role stored:', response.data.role);
+        }
+        
+        console.log('Admin token stored:', response.data.token);
+        
+        // Get the redirect path from location state (if redirected from protected route)
+        const from = (location.state as any)?.from || '/admin';
+        
+        // Redirect to admin dashboard or the original requested page
+        navigate(from, { replace: true });
+      } else {
+        throw new Error(response.message || 'Đăng nhập thất bại');
       }
       
-      const mockResponse: LoginResponse = {
-        data: {
-          token: `mock-admin-token-${user.username}-${Date.now()}`,
-          user: {
-            username: user.username,
-            role: user.role,
-          }
-        }
-      };
-      
-      console.log('Admin login response:', mockResponse);
-      
-      // Store token and user info
-      localStorage.setItem('token', mockResponse.data.token);
-      localStorage.setItem('user', JSON.stringify(mockResponse.data.user));
-      console.log('Admin token stored:', mockResponse.data.token);
-      
-      // Redirect to admin dashboard
-      navigate('/admin');
-      
-    } catch (err) {
+    } catch (err: any) {
       console.error('Error logging in:', err);
-      setError(err instanceof Error ? err.message : 'Có lỗi xảy ra khi đăng nhập');
+      
+      // Extract error message from response
+      let errorMessage = 'Có lỗi xảy ra khi đăng nhập';
+      
+      if (err.response?.status === 401 || err.response?.status === 403) {
+        errorMessage = 'Tên đăng nhập hoặc mật khẩu không đúng';
+      } else if (err.message) {
+        errorMessage = err.message;
+      } else if (err.response?.data?.message) {
+        errorMessage = err.response.data.message;
+      }
+      
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }

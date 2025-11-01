@@ -11,17 +11,23 @@ export const useAuth = () => {
   const authState = useAppSelector((state) => state.auth) as AuthState;
   const { user, isAuthenticated, isLoading, error } = authState;
 
-  const login = useCallback(async (email: string, password: string) => {
+  const login = useCallback(async (username: string, password: string) => {
     dispatch(loginStart());
     try {
-      const response = await apiClient.login(email, password);
-      if (response.success) {
+      const response = await apiClient.login(username, password);
+      if (response.success && response.data?.token) {
+        // Store token using access_token key
+        localStorage.setItem('access_token', response.data.token);
         apiClient.setToken(response.data.token);
-        dispatch(loginSuccess(response.data.user));
+        
+        // Backend doesn't return user in login response, so we create a basic user object
+        // You may want to call getCurrentUser() endpoint if available
+        const user = { username, id: '' }; // Basic user object
+        dispatch(loginSuccess(user as any));
         return { success: true };
       } else {
-        dispatch(loginFailure(response.error || 'Login failed'));
-        return { success: false, error: response.error };
+        dispatch(loginFailure(response.message || 'Login failed'));
+        return { success: false, error: response.message || 'Login failed' };
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Login failed';

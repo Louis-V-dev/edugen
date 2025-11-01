@@ -31,5 +31,9 @@ public class Level extends BaseEntity {
     @OneToMany(mappedBy = "level", fetch = FetchType.LAZY)
     @Builder.Default
     private List<MatrixDetail> matrixDetails = new ArrayList<>();
+
+    @OneToMany(mappedBy = "level", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<QuestionEntity> questions = new ArrayList<>();
 }
 

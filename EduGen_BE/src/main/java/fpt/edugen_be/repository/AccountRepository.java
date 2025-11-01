@@ -12,9 +12,9 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     
     boolean existsByUsername(String username);
 
-    @Query("SELECT a FROM Account a JOIN FETCH a.role WHERE a.username = :username")
+    @Query("SELECT a FROM Account a LEFT JOIN FETCH a.role WHERE a.username = :username")
     Account findByUsername(@Param("username") String username);
-    
+
     @Query("SELECT a FROM Account a JOIN FETCH a.role WHERE a.email = :email")
     Optional<Account> findByEmail(@Param("email") String email);
     

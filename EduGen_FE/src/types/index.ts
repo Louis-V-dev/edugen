@@ -117,23 +117,53 @@ export interface LessonPlanPayload {
   createdById?: string;
 }
 
-// Question types
+// Question types matching backend
+export interface LevelResponse {
+  id: number;
+  name: string;
+  displayOrder?: number;
+  isDeleted?: boolean;
+  isActive?: boolean;
+}
+
+export interface QuestionOption {
+  optionId: string;
+  optionText: string;
+  explanationOption?: string;
+  isCorrect: boolean;
+  orderIndex?: number;
+  isDeleted?: boolean;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
 export interface Question {
-  id: string;
-  question: string;
-  type: 'multiple_choice' | 'true_false' | 'essay' | 'fill_blank';
-  difficulty: 'easy' | 'medium' | 'hard';
-  subject: string;
-  grade: string;
-  options?: string[]; // for multiple choice
-  correctAnswer?: string | string[];
-  explanation?: string;
-  timeLimit?: number; // in minutes
+  questionId: string;
+  questionType: 'MULTIPLE_CHOICE' | 'ESSAY';
+  questionText: string;
+  explanationText?: string;
+  imgUrl?: string;
+  level: LevelResponse; // Changed from enum string to LevelResponse object
+  isDeleted?: boolean;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+  options?: QuestionOption[];
   points?: number;
-  tags: string[];
-  createdAt: string;
-  updatedAt: string;
-  createdBy: string;
+}
+
+export interface QuestionForm {
+  questionType: string;
+  questionText: string;
+  explanationText?: string;
+  imgUrl?: string;
+  levelId: number; // Changed from level string to levelId number
+  options?: Array<{
+    optionText: string;
+    explanationOption?: string;
+    isCorrect: boolean;
+  }>;
 }
 
 // API Response types

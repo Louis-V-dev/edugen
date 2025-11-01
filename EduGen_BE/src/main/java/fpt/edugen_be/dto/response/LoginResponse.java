@@ -9,4 +9,5 @@ import lombok.*;
 @AllArgsConstructor
 public class LoginResponse {
     private String token;
+    private String role; // Role name (ADMIN, TEACHER, STUDENT)
 }
