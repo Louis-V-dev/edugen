@@ -3,6 +3,8 @@ package fpt.edugen_be.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -33,4 +35,8 @@ public class Account {
     private Role role;
 
     private boolean deleted;
+
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<Attempts> attempts = new ArrayList<>();
 }

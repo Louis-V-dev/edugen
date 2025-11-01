@@ -36,4 +36,8 @@ public class Matrix extends BaseEntity {
     @OneToMany(mappedBy = "matrix", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<MatrixDetail> details = new ArrayList<>();
+
+    @OneToMany(mappedBy = "matrix", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<Exam> exams = new ArrayList<>();
 }
