@@ -145,21 +145,29 @@ public class DataSample implements CommandLineRunner {
                     .name("Nhận biết")
                     .displayOrder(1)
                     .build();
+            easy.setIsDeleted(false);
+            easy.setIsActive(true);
             
             Level medium = Level.builder()
                     .name("Thông hiểu")
                     .displayOrder(2)
                     .build();
+            medium.setIsDeleted(false);
+            medium.setIsActive(true);
             
             Level hard = Level.builder()
                     .name("Vận dụng")
                     .displayOrder(3)
                     .build();
+            hard.setIsDeleted(false);
+            hard.setIsActive(true);
             
             Level expert = Level.builder()
                     .name("Vận dụng cao")
                     .displayOrder(4)
                     .build();
+            expert.setIsDeleted(false);
+            expert.setIsActive(true);
 
             levelRepository.save(easy);
             levelRepository.save(medium);

@@ -25,7 +25,7 @@ import static org.springframework.security.config.Customizer.withDefaults;
 public class SecurityConfig {
 
     @Bean
-    private static PasswordEncoder passwordEncoder() {
+    public static PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder(8);
     }
 
@@ -53,6 +53,9 @@ public class SecurityConfig {
                                 "/api/levels/**",
                                 "/api/matrices/**",
                                 "/api/matrix-details/**",
+                                "/api/question-types/**",
+                                "/api/questions/**",
+                                "/api/options/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
