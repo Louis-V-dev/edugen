@@ -18,38 +18,103 @@ export interface AuthState {
 }
 
 // Lesson Plan types
+export interface Grade {
+  id: number;
+  name: string;
+  displayOrder?: number;
+}
+
+export interface Lesson {
+  id: number;
+  gradeId: number;
+  name: string;
+  lessonNo?: number;
+}
+
 export interface LessonPlan {
   id: string;
+  gradeId?: number;
+  grade?: string;
+  lessonId?: number;
+  lesson?: string;
   title: string;
-  subject: string;
-  grade: string;
-  duration: number; // in minutes
-  students: number;
+  duration?: number; // in minutes
+  students?: number;
   objectives: string[];
   materials: string[];
   activities: Activity[];
-  assessment: Assessment;
+  assessment: Assessment | null;
   status: 'draft' | 'published' | 'archived';
   createdAt: string;
   updatedAt: string;
   createdBy: string;
+  createdById?: string;
 }
 
 export interface Activity {
-  id: string;
+  uid?: string;
   title: string;
-  description: string;
-  duration: number;
+  description?: string;
+  duration?: number;
   type: 'introduction' | 'main_activity' | 'practice' | 'assessment' | 'conclusion';
   order: number;
 }
 
 export interface Assessment {
-  id: string;
-  type: 'formative' | 'summative';
+  type?: 'formative' | 'summative' | '';
   questions: string[];
   criteria: string[];
-  points: number;
+  points?: number | null;
+}
+
+export interface LessonPlanActivityDto {
+  uid?: string | null;
+  title: string;
+  description?: string | null;
+  duration?: number | null;
+  type?: string | null;
+  order?: number | null;
+}
+
+export interface LessonPlanAssessmentDto {
+  type?: string | null;
+  questions: string[];
+  criteria: string[];
+  points?: number | null;
+}
+
+export interface LessonPlanResponseDto {
+  id: string;
+  gradeId?: number | null;
+  grade?: string | null;
+  lessonId?: number | null;
+  lesson?: string | null;
+  title: string;
+  duration?: number | null;
+  students?: number | null;
+  objectives: string[];
+  materials: string[];
+  activities: LessonPlanActivityDto[];
+  assessment?: LessonPlanAssessmentDto | null;
+  status?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+  createdById?: string | null;
+}
+
+export interface LessonPlanPayload {
+  gradeId: number;
+  lessonId?: number | null;
+  title: string;
+  status: LessonPlan['status'];
+  duration?: number | null;
+  students?: number | null;
+  objectives: string[];
+  materials: string[];
+  activities: Activity[];
+  assessment: Assessment | null;
+  createdById?: string;
 }
 
 // Question types
@@ -101,13 +166,16 @@ export interface RegisterForm {
 }
 
 export interface LessonPlanForm {
+  gradeId: number | '';
+  lessonId?: number | '';
   title: string;
-  subject: string;
-  grade: string;
-  duration: number;
-  students: number;
+  status: LessonPlan['status'];
+  duration?: number | null;
+  students?: number | null;
   objectives: string[];
   materials: string[];
+  activities: Activity[];
+  assessment: Assessment | null;
 }
 
 export interface QuestionForm {
@@ -126,12 +194,8 @@ export interface QuestionForm {
 
 // Filter and Search types
 export interface LessonPlanFilters {
-  subject?: string;
-  grade?: string;
-  status?: LessonPlan['status'];
-  createdBy?: string;
-  dateFrom?: string;
-  dateTo?: string;
+  gradeId?: number | '';
+  status?: LessonPlan['status'] | '';
 }
 
 export interface QuestionFilters {

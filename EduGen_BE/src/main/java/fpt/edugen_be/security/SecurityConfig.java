@@ -49,6 +49,7 @@ public class SecurityConfig {
                                 "/api/auth/**",
                                 "/api/grades/**",
                                 "/api/lessons/**",
+                                "/api/lesson-plans/**",
                                 "/api/levels/**",
                                 "/api/matrices/**",
                                 "/api/matrix-details/**",

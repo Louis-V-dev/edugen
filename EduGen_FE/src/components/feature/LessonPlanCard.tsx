@@ -6,7 +6,6 @@ import { Clock, Users, Edit, Eye, Trash2 } from 'lucide-react';
 interface LessonPlanCardProps {
   id: string;
   title: string;
-  subject: string;
   grade: string;
   duration: number;
   students: number;
@@ -20,7 +19,6 @@ interface LessonPlanCardProps {
 export const LessonPlanCard: React.FC<LessonPlanCardProps> = ({
   id,
   title,
-  subject,
   grade,
   duration,
   students,
@@ -30,6 +28,7 @@ export const LessonPlanCard: React.FC<LessonPlanCardProps> = ({
   onView,
   onDelete
 }) => {
+  const subjectLabel = 'Ngữ văn';
   const getStatusColor = (status: string) => {
     switch (status) {
       case 'draft':
@@ -66,7 +65,7 @@ export const LessonPlanCard: React.FC<LessonPlanCardProps> = ({
               {title}
             </h3>
             <div className="flex items-center space-x-2 text-sm text-gray-600">
-              <span className="font-medium">{subject}</span>
+              <span className="font-medium">{subjectLabel}</span>
               <span>•</span>
               <span>Lớp {grade}</span>
             </div>
