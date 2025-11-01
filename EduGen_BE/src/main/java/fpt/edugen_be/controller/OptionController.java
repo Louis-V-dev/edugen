@@ -13,6 +13,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -29,6 +30,7 @@ public class OptionController {
     private final OptionService optionService;
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<OptionResponse>> getOptionById(@PathVariable UUID id) {
         OptionResponse option = optionService.getOptionById(id);
         return ResponseEntity.ok(ApiResponse.<OptionResponse>builder()
@@ -39,6 +41,7 @@ public class OptionController {
     }
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<PageResponse<OptionResponse>>> getAllOptions(
             @RequestParam(required = false, defaultValue = "0") int page,
             @RequestParam(required = false, defaultValue = "10") int size) {
@@ -53,6 +56,7 @@ public class OptionController {
     }
 
     @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<PageResponse<OptionResponse>>> searchOptions(
             @RequestParam(required = false, defaultValue = "") String keyword,
             @RequestParam(required = false, defaultValue = "0") int page,
@@ -68,6 +72,7 @@ public class OptionController {
     }
 
     @GetMapping("/question/{questionId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<List<OptionResponse>>> getOptionsByQuestionId(
             @PathVariable UUID questionId) {
         List<OptionResponse> options = optionService.getOptionsByQuestionId(questionId);
@@ -79,6 +84,7 @@ public class OptionController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<OptionResponse>> createOption(
             @Valid @RequestBody CreationOptionRequest request) {
         OptionResponse option = optionService.createOption(request);
@@ -91,6 +97,7 @@ public class OptionController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<OptionResponse>> updateOption(
             @PathVariable UUID id,
             @Valid @RequestBody UpdationOptionRequest request) {
@@ -103,6 +110,7 @@ public class OptionController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<Void>> deleteOption(@PathVariable UUID id) {
         optionService.deleteOption(id);
         return ResponseEntity.ok(ApiResponse.<Void>builder()
@@ -112,6 +120,7 @@ public class OptionController {
     }
 
     @PutMapping("/{id}/restore")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<Void>> restoreOption(@PathVariable UUID id) {
         optionService.restoreOption(id);
         return ResponseEntity.ok(ApiResponse.<Void>builder()
@@ -121,6 +130,7 @@ public class OptionController {
     }
 
     @PostMapping("/question/{questionId}/option/{optionId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<OptionResponse>> addOptionToQuestion(
             @PathVariable UUID questionId,
             @PathVariable UUID optionId,
@@ -134,6 +144,7 @@ public class OptionController {
     }
 
     @DeleteMapping("/question/{questionId}/option/{optionId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<Void>> removeOptionFromQuestion(
             @PathVariable UUID questionId,
             @PathVariable UUID optionId) {

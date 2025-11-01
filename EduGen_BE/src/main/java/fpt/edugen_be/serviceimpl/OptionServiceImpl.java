@@ -8,7 +8,6 @@ import fpt.edugen_be.entity.OptionEntity;
 import fpt.edugen_be.entity.QuestionEntity;
 import fpt.edugen_be.entity.QuestionOption;
 import fpt.edugen_be.exception.ResourceNotFoundException;
-import fpt.edugen_be.mapper.OptionMapper;
 import fpt.edugen_be.repository.OptionRepository;
 import fpt.edugen_be.repository.QuestionOptionRepository;
 import fpt.edugen_be.repository.QuestionRepository;
@@ -36,13 +35,12 @@ public class OptionServiceImpl implements OptionService {
     OptionRepository optionRepository;
     QuestionRepository questionRepository;
     QuestionOptionRepository questionOptionRepository;
-    OptionMapper optionMapper;
 
     @Override
     @Transactional(readOnly = true)
     public OptionResponse getOptionById(UUID id) {
         OptionEntity option = getOption(id);
-        return optionMapper.toResponse(option);
+        return toOptionResponse(option);
     }
 
     @Override
@@ -50,7 +48,7 @@ public class OptionServiceImpl implements OptionService {
     public PageResponse<OptionResponse> getAllOptions(Pageable pageable) {
         Page<OptionEntity> optionPage = optionRepository.findByIsDeletedFalse(pageable);
         List<OptionResponse> optionResponses = optionPage.getContent().stream()
-                .map(optionMapper::toResponse)
+                .map(this::toOptionResponse)
                 .collect(Collectors.toList());
 
         return PageResponse.<OptionResponse>builder()
@@ -69,7 +67,7 @@ public class OptionServiceImpl implements OptionService {
                 .findByOptionTextContainingIgnoreCaseAndIsDeletedFalse(keyword, pageable);
         
         List<OptionResponse> optionResponses = optionPage.getContent().stream()
-                .map(optionMapper::toResponse)
+                .map(this::toOptionResponse)
                 .collect(Collectors.toList());
 
         return PageResponse.<OptionResponse>builder()
@@ -83,23 +81,39 @@ public class OptionServiceImpl implements OptionService {
 
     @Override
     public OptionResponse createOption(CreationOptionRequest request) {
-        OptionEntity option = optionMapper.toEntity(request);
+        // Tạo OptionEntity và set các field trực tiếp
+        OptionEntity option = OptionEntity.builder()
+                .optionText(request.getOptionText())
+                .explanationOption(request.getExplanationOption())
+                .isCorrect(request.getIsCorrect() != null ? request.getIsCorrect() : false)
+                .build();
         option.setIsDeleted(false);
         option.setIsActive(true);
         
         OptionEntity savedOption = optionRepository.save(option);
         log.info("Created option with id: {}", savedOption.getOptionId());
-        return optionMapper.toResponse(savedOption);
+        return toOptionResponse(savedOption);
     }
 
     @Override
     public OptionResponse updateOption(UUID id, UpdationOptionRequest request) {
         OptionEntity option = getOption(id);
-        optionMapper.toUpdate(option, request);
+        // Set các field trực tiếp từ request
+        option.setOptionText(request.getOptionText());
+        option.setExplanationOption(request.getExplanationOption());
+        option.setIsCorrect(request.getIsCorrect() != null ? request.getIsCorrect() : false);
+        
+        // Set isDeleted và isActive nếu có
+        if (request.getIsDeleted() != null) {
+            option.setIsDeleted(request.getIsDeleted());
+        }
+        if (request.getIsActive() != null) {
+            option.setIsActive(request.getIsActive());
+        }
         
         OptionEntity updatedOption = optionRepository.save(option);
         log.info("Updated option with id: {}", updatedOption.getOptionId());
-        return optionMapper.toResponse(updatedOption);
+        return toOptionResponse(updatedOption);
     }
 
     @Override
@@ -138,7 +152,7 @@ public class OptionServiceImpl implements OptionService {
                     Integer index2 = o2.getOrderIndex() != null ? o2.getOrderIndex() : 0;
                     return index1.compareTo(index2);
                 })
-                .map(optionMapper::toResponse)
+                .map(this::toOptionResponse)
                 .collect(Collectors.toList());
     }
 
@@ -167,7 +181,22 @@ public class OptionServiceImpl implements OptionService {
 
         questionOptionRepository.save(questionOption);
         log.info("Added option {} to question {}", optionId, questionId);
-        return optionMapper.toResponse(option);
+        return toOptionResponse(option);
+    }
+
+    // Helper method để map OptionEntity sang OptionResponse
+    private OptionResponse toOptionResponse(OptionEntity optionEntity) {
+        return OptionResponse.builder()
+                .optionId(optionEntity.getOptionId())
+                .optionText(optionEntity.getOptionText())
+                .explanationOption(optionEntity.getExplanationOption())
+                .isCorrect(optionEntity.getIsCorrect())
+                .orderIndex(optionEntity.getOrderIndex())
+                .isDeleted(optionEntity.getIsDeleted())
+                .isActive(optionEntity.getIsActive())
+                .createdAt(optionEntity.getCreatedAt())
+                .updatedAt(optionEntity.getUpdatedAt())
+                .build();
     }
 
     @Override

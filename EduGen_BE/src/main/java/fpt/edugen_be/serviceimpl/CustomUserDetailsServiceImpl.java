@@ -5,7 +5,6 @@ import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.security.CustomUserDetails;
 import jakarta.transaction.Transactional;
 import lombok.AllArgsConstructor;
-import lombok.NoArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -27,6 +26,22 @@ public class CustomUserDetailsServiceImpl implements UserDetailsService {
         if(account == null) {
             throw new UsernameNotFoundException("User not found with username: " + username);
         }
-        return new CustomUserDetails(account);
+
+        // Check if account is deleted
+        if(account.isDeleted()) {
+            throw new UsernameNotFoundException("User account has been deleted: " + username);
+        }
+
+        // Log role information for debugging
+        if (account.getRole() != null) {
+            System.out.println("Account role name: " + account.getRole().getRoleName());
+        } else {
+            System.out.println("WARNING: Account role is null for username: " + username);
+        }
+
+        CustomUserDetails userDetails = new CustomUserDetails(account);
+        System.out.println("UserDetails authorities: " + userDetails.getAuthorities());
+        
+        return userDetails;
     }
 }

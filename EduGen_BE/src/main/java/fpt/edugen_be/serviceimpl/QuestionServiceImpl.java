@@ -14,8 +14,6 @@ import fpt.edugen_be.entity.QuestionOption;
 import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.exception.EntityValidationException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
-import fpt.edugen_be.mapper.OptionMapper;
-import fpt.edugen_be.mapper.QuestionMapper;
 import fpt.edugen_be.repository.LevelRepository;
 import fpt.edugen_be.repository.OptionRepository;
 import fpt.edugen_be.repository.QuestionOptionRepository;
@@ -41,8 +39,6 @@ import java.util.stream.Collectors;
 public class QuestionServiceImpl implements QuestionService {
 
     QuestionRepository questionRepository;
-    QuestionMapper questionMapper;
-    OptionMapper optionMapper;
     OptionRepository optionRepository;
     QuestionOptionRepository questionOptionRepository;
     LevelRepository levelRepository;
@@ -81,7 +77,12 @@ public class QuestionServiceImpl implements QuestionService {
 
     @Override
     public boolean addQuestion(CreationQuestionRequest creationQuestionRequest) {
-        QuestionEntity questionEntity = questionMapper.toEntity(creationQuestionRequest);
+        // Tạo QuestionEntity và set các field trực tiếp
+        QuestionEntity questionEntity = QuestionEntity.builder()
+                .questionText(creationQuestionRequest.getQuestionText())
+                .explanationText(creationQuestionRequest.getExplanationText())
+                .imgUrl(creationQuestionRequest.getImgUrl())
+                .build();
 
         //Kiểm tra các thuộc tính quan trọng
         Level level = findLevelById(creationQuestionRequest.getLevelId());
@@ -109,9 +110,13 @@ public class QuestionServiceImpl implements QuestionService {
             int orderIndex = 0;
             
             for (var optionRequest : creationQuestionRequest.getCreationOptionRequests()) {
-                // Tạo hoặc lấy OptionEntity
-                OptionEntity optionEntity = optionMapper.toOptionEntity(optionRequest);
-                optionEntity.setOrderIndex(orderIndex);
+                // Tạo OptionEntity và set các field trực tiếp
+                OptionEntity optionEntity = OptionEntity.builder()
+                        .optionText(optionRequest.getOptionText())
+                        .explanationOption(optionRequest.getExplanationOption())
+                        .isCorrect(optionRequest.getIsCorrect() != null ? optionRequest.getIsCorrect() : false)
+                        .orderIndex(orderIndex)
+                        .build();
                 optionEntity.setIsDeleted(false);
                 optionEntity.setIsActive(true);
                 OptionEntity savedOption = optionRepository.save(optionEntity);
@@ -140,14 +145,23 @@ public class QuestionServiceImpl implements QuestionService {
     public boolean updateQuestion(UUID id, UpdationQuestionRequest updationQuestionRequest) {
         QuestionEntity questionEntity = getQuestion(id);
 
-        questionMapper.toUpdate(questionEntity, updationQuestionRequest);
+        // Set các field trực tiếp từ request
+        questionEntity.setQuestionText(updationQuestionRequest.getQuestionText());
+        questionEntity.setExplanationText(updationQuestionRequest.getExplanationText());
+        questionEntity.setImgUrl(updationQuestionRequest.getImgUrl());
 
         //Kiểm tra các thuộc tính quan trọng
         Level level = findLevelById(updationQuestionRequest.getLevelId());
         questionEntity.setLevel(level);
         questionEntity.setQuestionType(validateQuestionType(updationQuestionRequest.getQuestionType()));
-        questionEntity.setIsDeleted(updationQuestionRequest.getIsDeleted());
-        questionEntity.setIsActive(updationQuestionRequest.getIsActive());
+        
+        // Set isDeleted và isActive nếu có
+        if (updationQuestionRequest.getIsDeleted() != null) {
+            questionEntity.setIsDeleted(updationQuestionRequest.getIsDeleted());
+        }
+        if (updationQuestionRequest.getIsActive() != null) {
+            questionEntity.setIsActive(updationQuestionRequest.getIsActive());
+        }
         
         // Update search field for searching - use questionText only
         String searchText = (updationQuestionRequest.getQuestionText() != null ? updationQuestionRequest.getQuestionText() : "");
@@ -232,7 +246,18 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     private QuestionResponse getQuestionResponse(QuestionEntity questionEntity) {
-        QuestionResponse questionResponse = questionMapper.toResponse(questionEntity);
+        // Tạo QuestionResponse và set các field trực tiếp
+        QuestionResponse questionResponse = QuestionResponse.builder()
+                .questionId(questionEntity.getQuestionId())
+                .questionType(questionEntity.getQuestionType())
+                .questionText(questionEntity.getQuestionText())
+                .explanationText(questionEntity.getExplanationText())
+                .imgUrl(questionEntity.getImgUrl())
+                .isDeleted(questionEntity.getIsDeleted())
+                .isActive(questionEntity.getIsActive())
+                .createdAt(questionEntity.getCreatedAt())
+                .updatedAt(questionEntity.getUpdatedAt())
+                .build();
 
         // Map Level entity sang LevelResponse
         if (questionEntity.getLevel() != null) {
@@ -256,11 +281,26 @@ public class QuestionServiceImpl implements QuestionService {
                     return index1.compareTo(index2);
                 })
                 .map(QuestionOption::getOption)
-                .map(optionMapper::toOptionResponse)
+                .map(this::toOptionResponse)
                 .collect(Collectors.toList());
         
         questionResponse.setOptions(optionResponses);
         return questionResponse;
+    }
+
+    // Helper method để map OptionEntity sang OptionResponse
+    private OptionResponse toOptionResponse(OptionEntity optionEntity) {
+        return OptionResponse.builder()
+                .optionId(optionEntity.getOptionId())
+                .optionText(optionEntity.getOptionText())
+                .explanationOption(optionEntity.getExplanationOption())
+                .isCorrect(optionEntity.getIsCorrect())
+                .orderIndex(optionEntity.getOrderIndex())
+                .isDeleted(optionEntity.getIsDeleted())
+                .isActive(optionEntity.getIsActive())
+                .createdAt(optionEntity.getCreatedAt())
+                .updatedAt(optionEntity.getUpdatedAt())
+                .build();
     }
 
     private QuestionTypeEnums validateQuestionType(String value) {

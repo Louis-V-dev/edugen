@@ -5,6 +5,7 @@ import fpt.edugen_be.enums.QuestionTypeEnums;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Arrays;
@@ -18,6 +19,7 @@ import java.util.stream.Collectors;
 public class QuestionTypeController {
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<List<String>>> getAllQuestionTypes() {
         List<String> questionTypes = Arrays.stream(QuestionTypeEnums.values())
                 .map(Enum::name)
@@ -31,6 +33,7 @@ public class QuestionTypeController {
     }
 
     @GetMapping("/details")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<List<QuestionTypeDetail>>> getQuestionTypeDetails() {
         List<QuestionTypeDetail> details = Arrays.stream(QuestionTypeEnums.values())
                 .map(type -> QuestionTypeDetail.builder()
@@ -48,6 +51,7 @@ public class QuestionTypeController {
     }
 
     @GetMapping("/{name}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<QuestionTypeDetail>> getQuestionTypeByName(
             @PathVariable String name) {
         try {
