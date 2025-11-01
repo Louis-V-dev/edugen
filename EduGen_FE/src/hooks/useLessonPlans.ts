@@ -14,7 +14,8 @@ import {
   clearError,
 } from '../store/slices/lessonPlanSlice';
 import { apiClient } from '../services/api';
-import type { LessonPlan, LessonPlanFilters } from '../types';
+import type { LessonPlan, LessonPlanFilters, LessonPlanPayload } from '../types';
+import { mapLessonPlanFromDto } from '../utils/lessonPlans';
 import { useAppSelector } from './useTypedSelector';
 
 interface LessonPlanState {
@@ -26,17 +27,17 @@ interface LessonPlanState {
   total: number;
   page: number;
   limit: number;
+  totalPages: number;
 }
 
 export const useLessonPlans = () => {
   const dispatch = useDispatch<AppDispatch>();
   const lessonPlanState = useAppSelector((state) => state.lessonPlans) as LessonPlanState;
-  const { lessonPlans, currentLessonPlan, filters, isLoading, error, total, page, limit } = lessonPlanState;
+  const { lessonPlans, currentLessonPlan, filters, isLoading, error, total, page, limit, totalPages } = lessonPlanState;
 
   const fetchLessonPlans = useCallback(async (params?: {
     page?: number;
     limit?: number;
-    subject?: string;
     grade?: string;
     status?: string;
   }) => {
@@ -44,15 +45,21 @@ export const useLessonPlans = () => {
     try {
       const response = await apiClient.getLessonPlans(params);
       if (response.success) {
+        const payload = response.data;
+        const lessons = (payload?.data ?? []).map(mapLessonPlanFromDto);
         dispatch(setLessonPlans({
-          lessonPlans: response.data.data,
-          total: response.data.total,
+          lessonPlans: lessons,
+          total: payload?.total ?? lessons.length,
+          page: payload?.page ?? params?.page ?? 1,
+          limit: payload?.limit ?? params?.limit ?? 10,
+          totalPages: payload?.totalPages ?? 1,
         }));
         return { success: true };
-      } else {
-        dispatch(setError(response.error || 'Failed to fetch lesson plans'));
-        return { success: false, error: response.error };
       }
+
+      const errorMessage = response.error || response.message || 'Failed to fetch lesson plans';
+      dispatch(setError(errorMessage));
+      return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch lesson plans';
       dispatch(setError(errorMessage));
@@ -65,12 +72,14 @@ export const useLessonPlans = () => {
     try {
       const response = await apiClient.getLessonPlan(id);
       if (response.success) {
-        dispatch(setCurrentLessonPlan(response.data));
-        return { success: true, data: response.data };
-      } else {
-        dispatch(setError(response.error || 'Failed to fetch lesson plan'));
-        return { success: false, error: response.error };
+        const dto = mapLessonPlanFromDto(response.data);
+        dispatch(setCurrentLessonPlan(dto));
+        return { success: true, data: dto };
       }
+
+      const errorMessage = response.error || response.message || 'Failed to fetch lesson plan';
+      dispatch(setError(errorMessage));
+      return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch lesson plan';
       dispatch(setError(errorMessage));
@@ -78,17 +87,19 @@ export const useLessonPlans = () => {
     }
   }, [dispatch]);
 
-  const createLessonPlan = useCallback(async (lessonPlan: Omit<LessonPlan, 'id' | 'createdAt' | 'updatedAt'>) => {
+  const createLessonPlan = useCallback(async (lessonPlan: LessonPlanPayload) => {
     dispatch(setLoading(true));
     try {
       const response = await apiClient.createLessonPlan(lessonPlan);
       if (response.success) {
-        dispatch(addLessonPlan(response.data));
-        return { success: true, data: response.data };
-      } else {
-        dispatch(setError(response.error || 'Failed to create lesson plan'));
-        return { success: false, error: response.error };
+        const dto = mapLessonPlanFromDto(response.data);
+        dispatch(addLessonPlan(dto));
+        return { success: true, data: dto };
       }
+
+      const errorMessage = response.error || response.message || 'Failed to create lesson plan';
+      dispatch(setError(errorMessage));
+      return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create lesson plan';
       dispatch(setError(errorMessage));
@@ -96,17 +107,19 @@ export const useLessonPlans = () => {
     }
   }, [dispatch]);
 
-  const updateLessonPlanById = useCallback(async (id: string, lessonPlan: Partial<LessonPlan>) => {
+  const updateLessonPlanById = useCallback(async (id: string, lessonPlan: LessonPlanPayload) => {
     dispatch(setLoading(true));
     try {
       const response = await apiClient.updateLessonPlan(id, lessonPlan);
       if (response.success) {
-        dispatch(updateLessonPlan(response.data));
-        return { success: true, data: response.data };
-      } else {
-        dispatch(setError(response.error || 'Failed to update lesson plan'));
-        return { success: false, error: response.error };
+        const dto = mapLessonPlanFromDto(response.data);
+        dispatch(updateLessonPlan(dto));
+        return { success: true, data: dto };
       }
+
+      const errorMessage = response.error || response.message || 'Failed to update lesson plan';
+      dispatch(setError(errorMessage));
+      return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to update lesson plan';
       dispatch(setError(errorMessage));
@@ -121,10 +134,11 @@ export const useLessonPlans = () => {
       if (response.success) {
         dispatch(deleteLessonPlan(id));
         return { success: true };
-      } else {
-        dispatch(setError(response.error || 'Failed to delete lesson plan'));
-        return { success: false, error: response.error };
       }
+
+      const errorMessage = response.error || response.message || 'Failed to delete lesson plan';
+      dispatch(setError(errorMessage));
+      return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to delete lesson plan';
       dispatch(setError(errorMessage));
@@ -153,6 +167,7 @@ export const useLessonPlans = () => {
     total,
     page,
     limit,
+    totalPages,
     fetchLessonPlans,
     fetchLessonPlan,
     createLessonPlan,

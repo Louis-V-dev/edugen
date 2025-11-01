@@ -2,10 +2,9 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { AdminLayout } from './components/layout/AdminLayout';
-import { ClientRoutes } from './routes';
+import { AdminRoutes, ClientRoutes } from './routes';
 
 import { LoginPage } from './pages/admin/login/Login';
-import { Dashboard } from './pages/admin/dashboard/Dashboard';
 import { AuthProvider } from './context/AuthContext.tsx';
 
 import { ThemeProvider, createTheme } from '@mui/material/styles';
@@ -68,7 +67,13 @@ function App() {
                 </ThemeProvider>
               }
             >
-              <Route index element={<Dashboard />} />
+              {AdminRoutes.map((route) =>
+                route.index ? (
+                  <Route key="admin-index" index element={route.element} />
+                ) : (
+                  <Route key={route.path} path={route.path} element={route.element} />
+                )
+              )}
             </Route>
           </Routes>
         </AuthProvider>

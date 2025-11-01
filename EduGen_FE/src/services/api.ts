@@ -1,6 +1,15 @@
-import type { ApiResponse, PaginatedResponse, LessonPlan, Question, User } from '../types';
+import type {
+  ApiResponse,
+  PaginatedResponse,
+  LessonPlanResponseDto,
+  LessonPlanPayload,
+  Question,
+  User,
+  Grade,
+  Lesson,
+} from '../types';
 
-const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
+const API_BASE_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:8080/api';
 
 class ApiClient {
   private baseURL: string;
@@ -14,7 +23,7 @@ class ApiClient {
   private async request<T>(
     endpoint: string,
     options: RequestInit = {}
-  ): Promise<ApiResponse<T>> {
+  ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`;
     const config: RequestInit = {
       headers: {
@@ -30,10 +39,13 @@ class ApiClient {
       const data = await response.json();
 
       if (!response.ok) {
-        throw new Error(data.message || 'An error occurred');
+        const message = typeof data === 'object' && data !== null && 'message' in data
+          ? String((data as { message?: unknown }).message)
+          : 'An error occurred';
+        throw new Error(message);
       }
 
-      return data;
+      return data as T;
     } catch (error) {
       throw new Error(error instanceof Error ? error.message : 'An error occurred');
     }
@@ -41,7 +53,7 @@ class ApiClient {
 
   // Auth endpoints
   async login(email: string, password: string): Promise<ApiResponse<{ user: User; token: string }>> {
-    return this.request('/auth/login', {
+    return this.request<ApiResponse<{ user: User; token: string }>>('/auth/login', {
       method: 'POST',
       body: JSON.stringify({ email, password }),
     });
@@ -52,30 +64,29 @@ class ApiClient {
     email: string;
     password: string;
   }): Promise<ApiResponse<{ user: User; token: string }>> {
-    return this.request('/auth/register', {
+    return this.request<ApiResponse<{ user: User; token: string }>>('/auth/register', {
       method: 'POST',
       body: JSON.stringify(userData),
     });
   }
 
   async logout(): Promise<ApiResponse<null>> {
-    return this.request('/auth/logout', {
+    return this.request<ApiResponse<null>>('/auth/logout', {
       method: 'POST',
     });
   }
 
   async getCurrentUser(): Promise<ApiResponse<User>> {
-    return this.request('/auth/me');
+    return this.request<ApiResponse<User>>('/auth/me');
   }
 
   // Lesson Plan endpoints
   async getLessonPlans(params?: {
     page?: number;
     limit?: number;
-    subject?: string;
     grade?: string;
     status?: string;
-  }): Promise<ApiResponse<PaginatedResponse<LessonPlan>>> {
+  }): Promise<ApiResponse<PaginatedResponse<LessonPlanResponseDto>>> {
     const searchParams = new URLSearchParams();
     if (params) {
       Object.entries(params).forEach(([key, value]) => {
@@ -84,31 +95,55 @@ class ApiClient {
         }
       });
     }
-    return this.request(`/lesson-plans?${searchParams.toString()}`);
+    const queryString = searchParams.toString();
+    const endpoint = queryString ? `/lesson-plans?${queryString}` : '/lesson-plans';
+    return this.request<ApiResponse<PaginatedResponse<LessonPlanResponseDto>>>(endpoint);
   }
 
-  async getLessonPlan(id: string): Promise<ApiResponse<LessonPlan>> {
-    return this.request(`/lesson-plans/${id}`);
+  async getLessonPlan(id: string): Promise<ApiResponse<LessonPlanResponseDto>> {
+    return this.request<ApiResponse<LessonPlanResponseDto>>(`/lesson-plans/${id}`);
   }
 
-  async createLessonPlan(lessonPlan: Omit<LessonPlan, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<LessonPlan>> {
-    return this.request('/lesson-plans', {
+  async createLessonPlan(lessonPlan: LessonPlanPayload): Promise<ApiResponse<LessonPlanResponseDto>> {
+    return this.request<ApiResponse<LessonPlanResponseDto>>('/lesson-plans', {
       method: 'POST',
       body: JSON.stringify(lessonPlan),
     });
   }
 
-  async updateLessonPlan(id: string, lessonPlan: Partial<LessonPlan>): Promise<ApiResponse<LessonPlan>> {
-    return this.request(`/lesson-plans/${id}`, {
+  async updateLessonPlan(id: string, lessonPlan: LessonPlanPayload): Promise<ApiResponse<LessonPlanResponseDto>> {
+    return this.request<ApiResponse<LessonPlanResponseDto>>(`/lesson-plans/${id}`, {
       method: 'PUT',
       body: JSON.stringify(lessonPlan),
     });
   }
 
   async deleteLessonPlan(id: string): Promise<ApiResponse<null>> {
-    return this.request(`/lesson-plans/${id}`, {
+    return this.request<ApiResponse<null>>(`/lesson-plans/${id}`, {
       method: 'DELETE',
     });
+  }
+
+  async getGrades(): Promise<Grade[]> {
+    const response = await this.request<ApiResponse<Grade[]> | Grade[]>('/grades');
+    if (Array.isArray(response)) {
+      return response;
+    }
+    if (response && Array.isArray(response.data)) {
+      return response.data;
+    }
+    return [];
+  }
+
+  async getLessons(): Promise<Lesson[]> {
+    const response = await this.request<ApiResponse<Lesson[]> | Lesson[]>('/lessons');
+    if (Array.isArray(response)) {
+      return response;
+    }
+    if (response && Array.isArray(response.data)) {
+      return response.data;
+    }
+    return [];
   }
 
   // Question endpoints
@@ -133,29 +168,29 @@ class ApiClient {
         }
       });
     }
-    return this.request(`/questions?${searchParams.toString()}`);
+    return this.request<ApiResponse<PaginatedResponse<Question>>>(`/questions?${searchParams.toString()}`);
   }
 
   async getQuestion(id: string): Promise<ApiResponse<Question>> {
-    return this.request(`/questions/${id}`);
+    return this.request<ApiResponse<Question>>(`/questions/${id}`);
   }
 
   async createQuestion(question: Omit<Question, 'id' | 'createdAt' | 'updatedAt'>): Promise<ApiResponse<Question>> {
-    return this.request('/questions', {
+    return this.request<ApiResponse<Question>>('/questions', {
       method: 'POST',
       body: JSON.stringify(question),
     });
   }
 
   async updateQuestion(id: string, question: Partial<Question>): Promise<ApiResponse<Question>> {
-    return this.request(`/questions/${id}`, {
+    return this.request<ApiResponse<Question>>(`/questions/${id}`, {
       method: 'PUT',
       body: JSON.stringify(question),
     });
   }
 
   async deleteQuestion(id: string): Promise<ApiResponse<null>> {
-    return this.request(`/questions/${id}`, {
+    return this.request<ApiResponse<null>>(`/questions/${id}`, {
       method: 'DELETE',
     });
   }
@@ -167,7 +202,12 @@ class ApiClient {
     activeUsers: number;
     completionRate: number;
   }>> {
-    return this.request('/dashboard/stats');
+    return this.request<ApiResponse<{
+      totalLessonPlans: number;
+      totalQuestions: number;
+      activeUsers: number;
+      completionRate: number;
+    }>>('/dashboard/stats');
   }
 
   async getRecentActivities(): Promise<ApiResponse<Array<{
@@ -178,7 +218,14 @@ class ApiClient {
     time: string;
     status: string;
   }>>> {
-    return this.request('/dashboard/activities');
+    return this.request<ApiResponse<Array<{
+      id: string;
+      type: string;
+      title: string;
+      user: string;
+      time: string;
+      status: string;
+    }>>>('/dashboard/activities');
   }
 
   // Utility methods

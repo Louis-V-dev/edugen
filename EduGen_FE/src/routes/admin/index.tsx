@@ -1,7 +1,9 @@
-import type { RouteObject } from "react-router-dom";
-import { Dashboard } from "../../pages/admin/dashboard/Dashboard";
+import type { RouteObject } from 'react-router-dom';
+import { Dashboard } from '../../pages/admin/dashboard/Dashboard';
+import { LessonPlanManagement } from '../../pages/admin/lesson-plans/LessonPlanManagement';
 
 export const AdminRoutes: RouteObject[] = [
-    { path: "", element: <Dashboard /> },
-    // Add more admin routes here
+  { index: true, element: <Dashboard /> },
+  { path: 'lesson-plans', element: <LessonPlanManagement /> },
+  // Add more admin routes here
 ];

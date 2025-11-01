@@ -10,6 +10,7 @@ interface LessonPlanState {
   total: number;
   page: number;
   limit: number;
+  totalPages: number;
 }
 
 const initialState: LessonPlanState = {
@@ -21,6 +22,7 @@ const initialState: LessonPlanState = {
   total: 0,
   page: 1,
   limit: 10,
+  totalPages: 0,
 };
 
 const lessonPlanSlice = createSlice({
@@ -30,9 +32,12 @@ const lessonPlanSlice = createSlice({
     setLoading: (state, action: PayloadAction<boolean>) => {
       state.isLoading = action.payload;
     },
-    setLessonPlans: (state, action: PayloadAction<{ lessonPlans: LessonPlan[]; total: number }>) => {
+    setLessonPlans: (state, action: PayloadAction<{ lessonPlans: LessonPlan[]; total: number; page: number; limit: number; totalPages: number }>) => {
       state.lessonPlans = action.payload.lessonPlans;
       state.total = action.payload.total;
+      state.page = action.payload.page;
+      state.limit = action.payload.limit;
+      state.totalPages = action.payload.totalPages;
       state.isLoading = false;
       state.error = null;
     },
@@ -55,6 +60,9 @@ const lessonPlanSlice = createSlice({
     deleteLessonPlan: (state, action: PayloadAction<string>) => {
       state.lessonPlans = state.lessonPlans.filter(lp => lp.id !== action.payload);
       state.total -= 1;
+      if (state.total < 0) {
+        state.total = 0;
+      }
       if (state.currentLessonPlan?.id === action.payload) {
         state.currentLessonPlan = null;
       }

@@ -1,0 +1,81 @@
+package fpt.edugen_be.controller;
+
+import fpt.edugen_be.base.ApiResponse;
+import fpt.edugen_be.dto.request.LessonPlanRequest;
+import fpt.edugen_be.dto.response.LessonPlanResponse;
+import fpt.edugen_be.dto.response.PaginatedResponse;
+import fpt.edugen_be.service.LessonPlanService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@Tag(name = "Quản lý giáo án", description = "API để quản lý giáo án/lesson plan")
+@RequestMapping("/api/lesson-plans")
+@RequiredArgsConstructor
+public class LessonPlanController {
+
+    private final LessonPlanService lessonPlanService;
+
+    @GetMapping
+    @Operation(summary = "Tìm kiếm và phân trang giáo án")
+    public ResponseEntity<ApiResponse<PaginatedResponse<LessonPlanResponse>>> getLessonPlans(
+            @RequestParam(name = "page", defaultValue = "1") int page,
+            @RequestParam(name = "limit", defaultValue = "10") int limit,
+            @RequestParam(name = "grade", required = false) String grade,
+            @RequestParam(name = "status", required = false) String status) {
+
+        PaginatedResponse<LessonPlanResponse> response = lessonPlanService.search(page, limit, grade, status);
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách giáo án thành công", response));
+    }
+
+    @GetMapping("/{id}")
+    @Operation(summary = "Lấy chi tiết giáo án theo ID")
+    public ResponseEntity<ApiResponse<LessonPlanResponse>> getLessonPlan(@PathVariable Long id) {
+        LessonPlanResponse response = lessonPlanService.findById(id);
+        return ResponseEntity.ok(ApiResponse.success("Lấy giáo án thành công", response));
+    }
+
+    @PostMapping
+    @Operation(summary = "Tạo mới giáo án")
+    public ResponseEntity<ApiResponse<LessonPlanResponse>> createLessonPlan(@Valid @RequestBody LessonPlanRequest request) {
+        LessonPlanResponse response = lessonPlanService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tạo giáo án thành công", response));
+    }
+
+    @PutMapping("/{id}")
+    @Operation(summary = "Cập nhật giáo án")
+    public ResponseEntity<ApiResponse<LessonPlanResponse>> updateLessonPlan(
+            @PathVariable Long id,
+            @Valid @RequestBody LessonPlanRequest request) {
+        LessonPlanResponse response = lessonPlanService.update(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật giáo án thành công", response));
+    }
+
+    @DeleteMapping("/{id}")
+    @Operation(summary = "Xóa mềm giáo án")
+    public ResponseEntity<ApiResponse<Void>> deleteLessonPlan(@PathVariable Long id) {
+        lessonPlanService.delete(id);
+        return ResponseEntity.ok(ApiResponse.success("Xóa giáo án thành công", null));
+    }
+
+    @PutMapping("/{id}/restore")
+    @Operation(summary = "Khôi phục giáo án đã xóa")
+    public ResponseEntity<ApiResponse<LessonPlanResponse>> restoreLessonPlan(@PathVariable Long id) {
+        LessonPlanResponse response = lessonPlanService.restore(id);
+        return ResponseEntity.ok(ApiResponse.success("Khôi phục giáo án thành công", response));
+    }
+}
