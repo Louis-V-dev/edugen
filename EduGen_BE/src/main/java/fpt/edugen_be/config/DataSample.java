@@ -59,15 +59,14 @@ public class DataSample implements CommandLineRunner {
     private void addAccount() {
         Role roleAdmin = roleRepository.findByRoleName(RoleEnum.ADMIN.name());
 
-        if(roleAdmin != null) {
+        if (roleAdmin != null) {
             Account account = Account
-                    .builder().
-                    email("admin@gmail.com")
+                    .builder().email("admin@gmail.com")
                     .username(adminUsername)
                     .password(passwordEncoder.encode(adminPassword))
                     .role(roleAdmin)
                     .build();
-            if(accountRepository.findByUsername(adminUsername) == null) {
+            if (accountRepository.findByUsername(adminUsername) == null) {
                 log.info("Admin account created");
                 accountRepository.save(account);
             }
@@ -76,17 +75,17 @@ public class DataSample implements CommandLineRunner {
     }
 
     private void addRole() {
-        if(roleRepository.findByRoleName(RoleEnum.ADMIN.name())== null) {
+        if (roleRepository.findByRoleName(RoleEnum.ADMIN.name()) == null) {
             Role roleAdmin = Role.builder().roleName(RoleEnum.ADMIN.name()).build();
             roleRepository.save(roleAdmin);
         }
 
-        if(roleRepository.findByRoleName(RoleEnum.STUDENT.name()) == null) {
+        if (roleRepository.findByRoleName(RoleEnum.STUDENT.name()) == null) {
             Role roleStudent = Role.builder().roleName(RoleEnum.STUDENT.name()).build();
             roleRepository.save(roleStudent);
         }
 
-        if(roleRepository.findByRoleName(RoleEnum.TEACHER.name()) == null) {
+        if (roleRepository.findByRoleName(RoleEnum.TEACHER.name()) == null) {
             Role roleTeacher = Role.builder().roleName(RoleEnum.TEACHER.name()).build();
             roleRepository.save(roleTeacher);
         }
@@ -95,38 +94,59 @@ public class DataSample implements CommandLineRunner {
     private void addGrades() {
         if (gradeRepository.count() == 0) {
             Grade grade6 = Grade.builder()
-                    .name("Lớp 6")
-                    .displayOrder(1)
+                    .gradeName("Lớp 6")
+                    .gradeLevel(6)
+                    .curriculumType("Cơ bản")
+                    .description("Khối lớp 6 - Chương trình giáo dục phổ thông")
+                    .status("active")
                     .build();
             
             Grade grade7 = Grade.builder()
-                    .name("Lớp 7")
-                    .displayOrder(2)
+                    .gradeName("Lớp 7")
+                    .gradeLevel(7)
+                    .curriculumType("Cơ bản")
+                    .description("Khối lớp 7 - Chương trình giáo dục phổ thông")
+                    .status("active")
                     .build();
             
             Grade grade8 = Grade.builder()
-                    .name("Lớp 8")
-                    .displayOrder(3)
+                    .gradeName("Lớp 8")
+                    .gradeLevel(8)
+                    .curriculumType("Cơ bản")
+                    .description("Khối lớp 8 - Chương trình giáo dục phổ thông")
+                    .status("active")
                     .build();
             
             Grade grade9 = Grade.builder()
-                    .name("Lớp 9")
-                    .displayOrder(4)
+                    .gradeName("Lớp 9")
+                    .gradeLevel(9)
+                    .curriculumType("Cơ bản")
+                    .description("Khối lớp 9 - Chương trình giáo dục phổ thông")
+                    .status("active")
                     .build();
             
             Grade grade10 = Grade.builder()
-                    .name("Lớp 10")
-                    .displayOrder(5)
+                    .gradeName("Lớp 10")
+                    .gradeLevel(10)
+                    .curriculumType("Cơ bản")
+                    .description("Khối lớp 10 - Chương trình giáo dục phổ thông")
+                    .status("active")
                     .build();
             
             Grade grade11 = Grade.builder()
-                    .name("Lớp 11")
-                    .displayOrder(6)
+                    .gradeName("Lớp 11")
+                    .gradeLevel(11)
+                    .curriculumType("Nâng cao")
+                    .description("Khối lớp 11 - Chương trình giáo dục phổ thông nâng cao")
+                    .status("active")
                     .build();
             
             Grade grade12 = Grade.builder()
-                    .name("Lớp 12")
-                    .displayOrder(7)
+                    .gradeName("Lớp 12")
+                    .gradeLevel(12)
+                    .curriculumType("Nâng cao")
+                    .description("Khối lớp 12 - Chương trình giáo dục phổ thông nâng cao")
+                    .status("active")
                     .build();
 
             gradeRepository.save(grade6);
@@ -145,29 +165,29 @@ public class DataSample implements CommandLineRunner {
                     .name("Nhận biết")
                     .displayOrder(1)
                     .build();
-            easy.setIsDeleted(false);
-            easy.setIsActive(true);
+            easy.setDeleted(false);
+            easy.setActive(true);
             
             Level medium = Level.builder()
                     .name("Thông hiểu")
                     .displayOrder(2)
                     .build();
-            medium.setIsDeleted(false);
-            medium.setIsActive(true);
+            medium.setDeleted(false);
+            medium.setActive(true);
             
             Level hard = Level.builder()
                     .name("Vận dụng")
                     .displayOrder(3)
                     .build();
-            hard.setIsDeleted(false);
-            hard.setIsActive(true);
+            hard.setDeleted(false);
+            hard.setActive(true);
             
             Level expert = Level.builder()
                     .name("Vận dụng cao")
                     .displayOrder(4)
                     .build();
-            expert.setIsDeleted(false);
-            expert.setIsActive(true);
+            expert.setDeleted(false);
+            expert.setActive(true);
 
             levelRepository.save(easy);
             levelRepository.save(medium);
@@ -179,87 +199,87 @@ public class DataSample implements CommandLineRunner {
     private void addLessons() {
         if (lessonRepository.count() == 0) {
             // Lớp 6
-            createLessonsForGrade("Lớp 6", new String[]{
-                "Truyện cổ tích", "Thần thoại về người anh hùng", "Văn bản tự sự",
-                "Văn bản thông tin", "Truyện kể", "Văn bản miêu tả",
-                "Thơ về quê hương", "Truyện ngụ ngôn", "Văn bản biểu cảm",
-                "Tục ngữ - Ca dao", "Văn bản giới thiệu", "Thơ thiếu nhi",
-                "Truyện truyền thuyết", "Văn bản hướng dẫn", "Kể chuyện về gia đình",
-                "Thơ về thiên nhiên", "Truyện cổ dân gian", "Văn bản mô tả sự vật",
-                "Ca dao Việt Nam", "Văn bản kể về kỷ niệm"
+            createLessonsForGrade("Lớp 6", new String[] {
+                    "Truyện cổ tích", "Thần thoại về người anh hùng", "Văn bản tự sự",
+                    "Văn bản thông tin", "Truyện kể", "Văn bản miêu tả",
+                    "Thơ về quê hương", "Truyện ngụ ngôn", "Văn bản biểu cảm",
+                    "Tục ngữ - Ca dao", "Văn bản giới thiệu", "Thơ thiếu nhi",
+                    "Truyện truyền thuyết", "Văn bản hướng dẫn", "Kể chuyện về gia đình",
+                    "Thơ về thiên nhiên", "Truyện cổ dân gian", "Văn bản mô tả sự vật",
+                    "Ca dao Việt Nam", "Văn bản kể về kỷ niệm"
             });
 
             // Lớp 7
-            createLessonsForGrade("Lớp 7", new String[]{
-                "Văn bản tự sự về người", "Thơ về thiên nhiên", "Văn bản thuyết minh",
-                "Truyện dân gian", "Kịch", "Văn bản nghị luận đơn giản",
-                "Thơ tứ tuyệt", "Truyện cười dân gian", "Văn bản biểu cảm",
-                "Thành ngữ - Tục ngữ", "Văn bản giới thiệu sách", "Thơ về tình cảm gia đình",
-                "Truyện ngắn thiếu nhi", "Văn bản thuyết minh về hiện tượng", "Viết thư",
-                "Thơ ca ngợi thiên nhiên", "Kịch ngắn", "Văn bản tự sự về sự kiện",
-                "Ca dao về lao động", "Nghị luận về đạo đức"
+            createLessonsForGrade("Lớp 7", new String[] {
+                    "Văn bản tự sự về người", "Thơ về thiên nhiên", "Văn bản thuyết minh",
+                    "Truyện dân gian", "Kịch", "Văn bản nghị luận đơn giản",
+                    "Thơ tứ tuyệt", "Truyện cười dân gian", "Văn bản biểu cảm",
+                    "Thành ngữ - Tục ngữ", "Văn bản giới thiệu sách", "Thơ về tình cảm gia đình",
+                    "Truyện ngắn thiếu nhi", "Văn bản thuyết minh về hiện tượng", "Viết thư",
+                    "Thơ ca ngợi thiên nhiên", "Kịch ngắn", "Văn bản tự sự về sự kiện",
+                    "Ca dao về lao động", "Nghị luận về đạo đức"
             });
 
             // Lớp 8
-            createLessonsForGrade("Lớp 8", new String[]{
-                "Văn bản tự sự về sự kiện", "Thơ Đường luật", "Văn bản nghị luận",
-                "Văn bản thuyết minh về sự vật", "Tiểu thuyết", "Kịch hiện đại",
-                "Thơ lục bát", "Truyện ngắn", "Văn bản biểu cảm",
-                "Phong cách ngôn ngữ", "Văn bản công vụ - Đơn từ", "Thơ về quê hương đất nước",
-                "Truyện ngắn về tuổi học trò", "Văn bản nghị luận xã hội", "Kịch lịch sử",
-                "Thơ hiện đại Việt Nam", "Văn xuôi tự sự", "Nghị luận văn học",
-                "Thơ ca ngợi anh hùng", "Văn bản báo chí"
+            createLessonsForGrade("Lớp 8", new String[] {
+                    "Văn bản tự sự về sự kiện", "Thơ Đường luật", "Văn bản nghị luận",
+                    "Văn bản thuyết minh về sự vật", "Tiểu thuyết", "Kịch hiện đại",
+                    "Thơ lục bát", "Truyện ngắn", "Văn bản biểu cảm",
+                    "Phong cách ngôn ngữ", "Văn bản công vụ - Đơn từ", "Thơ về quê hương đất nước",
+                    "Truyện ngắn về tuổi học trò", "Văn bản nghị luận xã hội", "Kịch lịch sử",
+                    "Thơ hiện đại Việt Nam", "Văn xuôi tự sự", "Nghị luận văn học",
+                    "Thơ ca ngợi anh hùng", "Văn bản báo chí"
             });
 
             // Lớp 9
-            createLessonsForGrade("Lớp 9", new String[]{
-                "Văn học dân gian Việt Nam", "Thơ hiện đại Việt Nam", "Văn bản nghị luận xã hội",
-                "Truyện ngắn Việt Nam hiện đại", "Kịch Việt Nam", "Thơ trung đại Việt Nam",
-                "Văn xuôi nghị luận", "Tiểu thuyết hiện đại", "Nghệ thuật nói chuyện",
-                "Nghệ thuật viết bài văn nghị luận", "Truyện Kiều - Nguyễn Du", "Thơ Hồ Chí Minh",
-                "Truyện ngắn Nam Cao", "Văn bản nghị luận văn học", "Kịch Lưu Quang Vũ",
-                "Thơ Xuân Diệu", "Tiểu thuyết Ngô Tất Tố", "Văn xuôi trữ tình",
-                "Thơ Tố Hữu", "Nghị luận về vấn đề xã hội"
+            createLessonsForGrade("Lớp 9", new String[] {
+                    "Văn học dân gian Việt Nam", "Thơ hiện đại Việt Nam", "Văn bản nghị luận xã hội",
+                    "Truyện ngắn Việt Nam hiện đại", "Kịch Việt Nam", "Thơ trung đại Việt Nam",
+                    "Văn xuôi nghị luận", "Tiểu thuyết hiện đại", "Nghệ thuật nói chuyện",
+                    "Nghệ thuật viết bài văn nghị luận", "Truyện Kiều - Nguyễn Du", "Thơ Hồ Chí Minh",
+                    "Truyện ngắn Nam Cao", "Văn bản nghị luận văn học", "Kịch Lưu Quang Vũ",
+                    "Thơ Xuân Diệu", "Tiểu thuyết Ngô Tất Tố", "Văn xuôi trữ tình",
+                    "Thơ Tố Hữu", "Nghị luận về vấn đề xã hội"
             });
 
             // Lớp 10
-            createLessonsForGrade("Lớp 10", new String[]{
-                "Văn bản truyền thông", "Văn bản nghị luận xã hội", "Văn học trung đại Việt Nam",
-                "Thơ ca hiện đại Việt Nam", "Truyện ngắn Việt Nam", "Kịch Việt Nam",
-                "Nghị luận văn học", "Thơ Đường Việt Nam", "Văn xuôi tự sự hiện đại",
-                "Văn bản công vụ", "Chiến thắng Bạch Đằng", "Thơ Nguyễn Trãi",
-                "Truyện ngắn Nguyễn Huy Tưởng", "Văn bản nghị luận về văn học", "Kịch Nguyễn Huy Tưởng",
-                "Thơ Hàn Mặc Tử", "Tiểu thuyết Vũ Trọng Phụng", "Văn xuôi hiện đại",
-                "Thơ Chế Lan Viên", "Nghị luận về giáo dục"
+            createLessonsForGrade("Lớp 10", new String[] {
+                    "Văn bản truyền thông", "Văn bản nghị luận xã hội", "Văn học trung đại Việt Nam",
+                    "Thơ ca hiện đại Việt Nam", "Truyện ngắn Việt Nam", "Kịch Việt Nam",
+                    "Nghị luận văn học", "Thơ Đường Việt Nam", "Văn xuôi tự sự hiện đại",
+                    "Văn bản công vụ", "Chiến thắng Bạch Đằng", "Thơ Nguyễn Trãi",
+                    "Truyện ngắn Nguyễn Huy Tưởng", "Văn bản nghị luận về văn học", "Kịch Nguyễn Huy Tưởng",
+                    "Thơ Hàn Mặc Tử", "Tiểu thuyết Vũ Trọng Phụng", "Văn xuôi hiện đại",
+                    "Thơ Chế Lan Viên", "Nghị luận về giáo dục"
             });
 
             // Lớp 11
-            createLessonsForGrade("Lớp 11", new String[]{
-                "Văn học dân gian Việt Nam", "Thơ văn lãng mạn Việt Nam", "Văn học hiện thực Việt Nam",
-                "Truyện ngắn hiện đại", "Tiểu thuyết Việt Nam", "Kịch văn Việt Nam",
-                "Thơ hiện đại Việt Nam", "Nghị luận văn học", "Văn xuôi trữ tình",
-                "Báo chí - Tạp chí", "Truyện Kiều - Phân tích chuyên sâu", "Thơ Nguyễn Bính",
-                "Truyện ngắn Thạch Lam", "Văn bản nghị luận phê bình", "Kịch Nguyễn Huy Tưởng",
-                "Thơ Hoàng Cầm", "Tiểu thuyết Tô Hoài", "Văn xuôi Nam Cao",
-                "Thơ Quang Dũng", "Nghị luận về văn hóa"
+            createLessonsForGrade("Lớp 11", new String[] {
+                    "Văn học dân gian Việt Nam", "Thơ văn lãng mạn Việt Nam", "Văn học hiện thực Việt Nam",
+                    "Truyện ngắn hiện đại", "Tiểu thuyết Việt Nam", "Kịch văn Việt Nam",
+                    "Thơ hiện đại Việt Nam", "Nghị luận văn học", "Văn xuôi trữ tình",
+                    "Báo chí - Tạp chí", "Truyện Kiều - Phân tích chuyên sâu", "Thơ Nguyễn Bính",
+                    "Truyện ngắn Thạch Lam", "Văn bản nghị luận phê bình", "Kịch Nguyễn Huy Tưởng",
+                    "Thơ Hoàng Cầm", "Tiểu thuyết Tô Hoài", "Văn xuôi Nam Cao",
+                    "Thơ Quang Dũng", "Nghị luận về văn hóa"
             });
 
             // Lớp 12
-            createLessonsForGrade("Lớp 12", new String[]{
-                "Văn học Việt Nam từ 1945 đến 1975", "Thơ ca kháng chiến", "Văn học miền Nam trước 1975",
-                "Truyện ngắn đương đại", "Tiểu thuyết chiến tranh", "Hồi ký - Tự truyện",
-                "Thơ ca đương đại", "Kịch đương đại", "Văn học sau 1975",
-                "Nghị luận văn học - xã hội", "Số đỏ - Vũ Trọng Phụng", "Thơ Xuân Diệu thời kỳ mới",
-                "Truyện ngắn Nguyễn Minh Châu", "Văn bản nghị luận phê bình văn học", "Kịch Lưu Quang Vũ",
-                "Thơ Nguyễn Duy", "Tiểu thuyết Bảo Ninh", "Hồi ký Tô Hoài",
-                "Thơ Hữu Thỉnh", "Nghị luận về thời đại"
+            createLessonsForGrade("Lớp 12", new String[] {
+                    "Văn học Việt Nam từ 1945 đến 1975", "Thơ ca kháng chiến", "Văn học miền Nam trước 1975",
+                    "Truyện ngắn đương đại", "Tiểu thuyết chiến tranh", "Hồi ký - Tự truyện",
+                    "Thơ ca đương đại", "Kịch đương đại", "Văn học sau 1975",
+                    "Nghị luận văn học - xã hội", "Số đỏ - Vũ Trọng Phụng", "Thơ Xuân Diệu thời kỳ mới",
+                    "Truyện ngắn Nguyễn Minh Châu", "Văn bản nghị luận phê bình văn học", "Kịch Lưu Quang Vũ",
+                    "Thơ Nguyễn Duy", "Tiểu thuyết Bảo Ninh", "Hồi ký Tô Hoài",
+                    "Thơ Hữu Thỉnh", "Nghị luận về thời đại"
             });
         }
     }
 
     private void createLessonsForGrade(String gradeName, String[] lessonNames) {
         Grade grade = gradeRepository.findAll().stream()
-                .filter(g -> g.getName().equals(gradeName))
+                .filter(g -> g.getGradeName().equals(gradeName))
                 .findFirst()
                 .orElse(null);
 
@@ -278,7 +298,7 @@ public class DataSample implements CommandLineRunner {
     private void addMatrices() {
         if (matrixRepository.count() == 0) {
             Grade grade10 = gradeRepository.findAll().stream()
-                    .filter(g -> g.getName().equals("Lớp 10"))
+                    .filter(g -> g.getGradeName().equals("Lớp 10"))
                     .findFirst()
                     .orElse(null);
 

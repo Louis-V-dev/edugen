@@ -20,16 +20,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
 @Service
 @AllArgsConstructor
 @Slf4j
 @FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
-@Transactional
 public class OptionServiceImpl implements OptionService {
 
     OptionRepository optionRepository;
@@ -37,19 +34,17 @@ public class OptionServiceImpl implements OptionService {
     QuestionOptionRepository questionOptionRepository;
 
     @Override
-    @Transactional(readOnly = true)
     public OptionResponse getOptionById(UUID id) {
         OptionEntity option = getOption(id);
         return toOptionResponse(option);
     }
 
     @Override
-    @Transactional(readOnly = true)
     public PageResponse<OptionResponse> getAllOptions(Pageable pageable) {
         Page<OptionEntity> optionPage = optionRepository.findByIsDeletedFalse(pageable);
         List<OptionResponse> optionResponses = optionPage.getContent().stream()
                 .map(this::toOptionResponse)
-                .collect(Collectors.toList());
+                .toList();
 
         return PageResponse.<OptionResponse>builder()
                 .page(optionPage.getNumber())
@@ -68,7 +63,7 @@ public class OptionServiceImpl implements OptionService {
         
         List<OptionResponse> optionResponses = optionPage.getContent().stream()
                 .map(this::toOptionResponse)
-                .collect(Collectors.toList());
+                .toList();
 
         return PageResponse.<OptionResponse>builder()
                 .page(optionPage.getNumber())
@@ -87,8 +82,8 @@ public class OptionServiceImpl implements OptionService {
                 .explanationOption(request.getExplanationOption())
                 .isCorrect(request.getIsCorrect() != null ? request.getIsCorrect() : false)
                 .build();
-        option.setIsDeleted(false);
-        option.setIsActive(true);
+        option.setDeleted(false);
+        option.setActive(true);
         
         OptionEntity savedOption = optionRepository.save(option);
         log.info("Created option with id: {}", savedOption.getOptionId());
@@ -105,10 +100,10 @@ public class OptionServiceImpl implements OptionService {
         
         // Set isDeleted và isActive nếu có
         if (request.getIsDeleted() != null) {
-            option.setIsDeleted(request.getIsDeleted());
+            option.setDeleted(request.getIsDeleted());
         }
         if (request.getIsActive() != null) {
-            option.setIsActive(request.getIsActive());
+            option.setActive(request.getIsActive());
         }
         
         OptionEntity updatedOption = optionRepository.save(option);
@@ -119,7 +114,7 @@ public class OptionServiceImpl implements OptionService {
     @Override
     public void deleteOption(UUID id) {
         OptionEntity option = getOption(id);
-        option.setIsDeleted(true);
+        option.setDeleted(true);
         optionRepository.save(option);
         log.info("Soft deleted option with id: {}", id);
     }
@@ -130,7 +125,7 @@ public class OptionServiceImpl implements OptionService {
         if (option == null) {
             throw new ResourceNotFoundException("Option not found or not deleted: " + id);
         }
-        option.setIsDeleted(false);
+        option.setDeleted(false);
         optionRepository.save(option);
         log.info("Restored option with id: {}", id);
     }
@@ -146,14 +141,14 @@ public class OptionServiceImpl implements OptionService {
         List<QuestionOption> questionOptions = questionOptionRepository.findByQuestionQuestionId(questionId);
         return questionOptions.stream()
                 .map(QuestionOption::getOption)
-                .filter(opt -> !opt.getIsDeleted())
+                .filter(opt -> !opt.isDeleted())
                 .sorted((o1, o2) -> {
                     Integer index1 = o1.getOrderIndex() != null ? o1.getOrderIndex() : 0;
                     Integer index2 = o2.getOrderIndex() != null ? o2.getOrderIndex() : 0;
                     return index1.compareTo(index2);
                 })
                 .map(this::toOptionResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -176,8 +171,8 @@ public class OptionServiceImpl implements OptionService {
                             .orderIndex(orderIndex != null ? orderIndex : 
                                 (question.getQuestionOptions() != null ? question.getQuestionOptions().size() : 0))
                             .build();
-                    questionOption.setIsDeleted(false);
-                    questionOption.setIsActive(true);
+                    questionOption.setDeleted(false);
+                    questionOption.setActive(true);
 
         questionOptionRepository.save(questionOption);
         log.info("Added option {} to question {}", optionId, questionId);
@@ -192,8 +187,8 @@ public class OptionServiceImpl implements OptionService {
                 .explanationOption(optionEntity.getExplanationOption())
                 .isCorrect(optionEntity.getIsCorrect())
                 .orderIndex(optionEntity.getOrderIndex())
-                .isDeleted(optionEntity.getIsDeleted())
-                .isActive(optionEntity.getIsActive())
+                .isDeleted(optionEntity.isDeleted())
+                .isActive(optionEntity.isActive())
                 .createdAt(optionEntity.getCreatedAt())
                 .updatedAt(optionEntity.getUpdatedAt())
                 .build();

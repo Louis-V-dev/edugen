@@ -16,23 +16,20 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class MatrixServiceImpl implements MatrixService {
 
     private final MatrixRepository matrixRepository;
     private final GradeRepository gradeRepository;
 
     @Override
-    @Transactional(readOnly = true)
     public List<MatrixResponse> findAll() {
         return matrixRepository.findAll().stream()
-                .filter(matrix -> !matrix.getIsDeleted())
+                .filter(matrix -> !matrix.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
-    @Transactional(readOnly = true)
     public MatrixResponse findById(Long id) {
         Matrix matrix = matrixRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Matrix not found with id: " + id));
@@ -59,7 +56,7 @@ public class MatrixServiceImpl implements MatrixService {
     public void delete(Long id) {
         Matrix matrix = matrixRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Matrix not found with id: " + id));
-        matrix.setIsDeleted(true);
+        matrix.setDeleted(true);
         matrixRepository.save(matrix);
     }
 
@@ -67,10 +64,10 @@ public class MatrixServiceImpl implements MatrixService {
     public MatrixResponse restore(Long id) {
         Matrix matrix = matrixRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Matrix not found with id: " + id));
-        if (!matrix.getIsDeleted()) {
+        if (!matrix.isDeleted()) {
             throw new RuntimeException("Matrix is not deleted");
         }
-        matrix.setIsDeleted(false);
+        matrix.setDeleted(false);
         Matrix restoredMatrix = matrixRepository.save(matrix);
         return toResponse(restoredMatrix);
     }
@@ -90,7 +87,7 @@ public class MatrixServiceImpl implements MatrixService {
     private MatrixResponse toResponse(Matrix matrix) {
         return MatrixResponse.builder()
                 .id(matrix.getId())
-                .gradeId(matrix.getGrade() != null ? matrix.getGrade().getId() : null)
+                .gradeId(matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null)
                 .name(matrix.getName())
                 .totalQuestions(matrix.getTotalQuestions())
                 .build();

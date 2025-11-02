@@ -8,13 +8,10 @@ import fpt.edugen_be.service.LevelService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class LevelServiceImpl implements LevelService {
 
     private final LevelRepository levelRepository;
@@ -22,10 +19,10 @@ public class LevelServiceImpl implements LevelService {
     @Override
     @Transactional(readOnly = true)
     public List<LevelResponse> findAll() {
-        // Trả về tất cả levels, không filter deleted để frontend có thể hiển thị và restore
         return levelRepository.findAll().stream()
+                .filter(level -> !level.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -40,8 +37,8 @@ public class LevelServiceImpl implements LevelService {
     public LevelResponse create(LevelRequest request) {
         Level level = toEntity(request);
         // Set default values
-        level.setIsDeleted(false);
-        level.setIsActive(true);
+        level.setDeleted(false);
+        level.setActive(true);
         Level savedLevel = levelRepository.save(level);
         return toResponse(savedLevel);
     }
@@ -59,7 +56,7 @@ public class LevelServiceImpl implements LevelService {
     public void delete(Long id) {
         Level level = levelRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Level not found with id: " + id));
-        level.setIsDeleted(true);
+        level.setDeleted(true);
         levelRepository.save(level);
     }
 
@@ -67,10 +64,10 @@ public class LevelServiceImpl implements LevelService {
     public LevelResponse restore(Long id) {
         Level level = levelRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Level not found with id: " + id));
-        if (!level.getIsDeleted()) {
+        if (!level.isDeleted()) {
             throw new RuntimeException("Level is not deleted");
         }
-        level.setIsDeleted(false);
+        level.setDeleted(false);
         Level restoredLevel = levelRepository.save(level);
         return toResponse(restoredLevel);
     }
@@ -87,8 +84,8 @@ public class LevelServiceImpl implements LevelService {
                 .id(level.getId())
                 .name(level.getName())
                 .displayOrder(level.getDisplayOrder())
-                .isDeleted(level.getIsDeleted())
-                .isActive(level.getIsActive())
+                .isDeleted(level.isDeleted())
+                .isActive(level.isActive())
                 .build();
     }
 

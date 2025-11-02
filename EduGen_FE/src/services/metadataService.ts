@@ -3,8 +3,8 @@ import type { Grade, Lesson, LevelResponse } from '../types';
 import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
-const GRADES_BASE = `${API_BASE_URL}/grades`;
-const LESSONS_BASE = `${API_BASE_URL}/lessons`;
+const GRADES_BASE = `${API_BASE_URL}/grade`;
+const LESSONS_BASE = `${API_BASE_URL}/lesson`;
 const QUESTIONS_BASE = `${API_BASE_URL}/questions`;
 
 export const metadataService = {

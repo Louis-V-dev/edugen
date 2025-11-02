@@ -35,7 +35,6 @@ import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class LessonPlanServiceImpl implements LessonPlanService {
 
     private final LessonPlanRepository lessonPlanRepository;
@@ -43,7 +42,6 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     private final LessonRepository lessonRepository;
 
     @Override
-    @Transactional(readOnly = true)
     public PaginatedResponse<LessonPlanResponse> search(int page, int limit, String grade, String status) {
         int safePage = Math.max(page, 1);
         int safeLimit = Math.max(limit, 1);
@@ -64,7 +62,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         List<LessonPlanResponse> data = result.getContent()
                 .stream()
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
 
         return PaginatedResponse.<LessonPlanResponse>builder()
                 .data(data)
@@ -79,7 +77,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     @Transactional(readOnly = true)
     public LessonPlanResponse findById(Long id) {
         LessonPlan lessonPlan = lessonPlanRepository.findById(id)
-                .filter(lp -> !lp.getIsDeleted())
+                .filter(lp -> !lp.isDeleted())
                 .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
         return toResponse(lessonPlan);
     }
@@ -98,7 +96,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         LessonPlan existing = lessonPlanRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
 
-        if (existing.getIsDeleted()) {
+        if (existing.isDeleted()) {
             throw new RuntimeException("Lesson plan is deleted and cannot be updated");
         }
 
@@ -112,8 +110,8 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     public void delete(Long id) {
         LessonPlan lessonPlan = lessonPlanRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
-        if (!lessonPlan.getIsDeleted()) {
-            lessonPlan.setIsDeleted(true);
+        if (!lessonPlan.isDeleted()) {
+            lessonPlan.setDeleted(true);
             lessonPlanRepository.save(lessonPlan);
         }
     }
@@ -122,10 +120,10 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     public LessonPlanResponse restore(Long id) {
         LessonPlan lessonPlan = lessonPlanRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
-        if (!lessonPlan.getIsDeleted()) {
+        if (!lessonPlan.isDeleted()) {
             throw new RuntimeException("Lesson plan is not deleted");
         }
-        lessonPlan.setIsDeleted(false);
+        lessonPlan.setDeleted(false);
         LessonPlan restored = lessonPlanRepository.save(lessonPlan);
         return toResponse(restored);
     }
@@ -142,7 +140,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     private void mapToEntity(LessonPlanRequest request, LessonPlan target, boolean isCreate) {
         Grade grade = gradeRepository.findById(request.getGradeId())
                 .orElseThrow(() -> new RuntimeException("Grade not found with id: " + request.getGradeId()));
-        if (grade.getIsDeleted()) {
+        if (grade.isDeleted()) {
             throw new RuntimeException("Grade is deleted");
         }
         target.setGrade(grade);
@@ -151,7 +149,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         if (request.getLessonId() != null) {
             lesson = lessonRepository.findById(request.getLessonId())
                     .orElseThrow(() -> new RuntimeException("Lesson not found with id: " + request.getLessonId()));
-            if (lesson.getIsDeleted()) {
+            if (lesson.isDeleted()) {
                 throw new RuntimeException("Lesson is deleted");
             }
         }
@@ -232,8 +230,9 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     private LessonPlanResponse toResponse(LessonPlan lessonPlan) {
         return LessonPlanResponse.builder()
                 .id(lessonPlan.getId() != null ? String.valueOf(lessonPlan.getId()) : null)
-                .gradeId(Optional.ofNullable(lessonPlan.getGrade()).map(Grade::getId).orElse(null))
-                .grade(formatGradeName(Optional.ofNullable(lessonPlan.getGrade()).map(Grade::getName).orElse(null)))
+                .gradeId(Optional.ofNullable(lessonPlan.getGrade()).map(Grade::getGradeId).orElse(null))
+                .grade(formatGradeName(
+                        Optional.ofNullable(lessonPlan.getGrade()).map(Grade::getGradeName).orElse(null)))
                 .lessonId(Optional.ofNullable(lessonPlan.getLesson()).map(Lesson::getId).orElse(null))
                 .lesson(Optional.ofNullable(lessonPlan.getLesson()).map(Lesson::getName).orElse(null))
                 .title(lessonPlan.getTitle())
@@ -252,7 +251,9 @@ public class LessonPlanServiceImpl implements LessonPlanService {
                                 .build())
                         .collect(Collectors.toList()))
                 .assessment(LessonPlanAssessmentResponse.builder()
-                        .type(lessonPlan.getAssessmentType() != null ? lessonPlan.getAssessmentType().name().toLowerCase() : null)
+                        .type(lessonPlan.getAssessmentType() != null
+                                ? lessonPlan.getAssessmentType().name().toLowerCase()
+                                : null)
                         .questions(new ArrayList<>(lessonPlan.getAssessmentQuestions()))
                         .criteria(new ArrayList<>(lessonPlan.getAssessmentCriteria()))
                         .points(lessonPlan.getAssessmentPoints())
@@ -312,4 +313,3 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         }
     }
 }
-

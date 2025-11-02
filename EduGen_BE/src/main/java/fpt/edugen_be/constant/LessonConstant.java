@@ -8,7 +8,8 @@ public class LessonConstant {
 
 
     
-    public static final String API_BASE_PATH = "/api/lessons";
+    public static final String RESOURCE_PATH = "/lesson";
+    public static final String API_BASE_PATH = ApiConstant.API_BASE + RESOURCE_PATH;
     public static final String RESTORE_PATH = "/{id}/restore";
     
 

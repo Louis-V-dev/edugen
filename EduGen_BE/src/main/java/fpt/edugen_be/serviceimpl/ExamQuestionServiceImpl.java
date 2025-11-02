@@ -26,9 +26,9 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     @Transactional(readOnly = true)
     public List<ExamQuestionResponse> findAll() {
         return examQuestionRepository.findAll().stream()
-                .filter(examQuestion -> !examQuestion.getIsDeleted())
+                .filter(examQuestion -> !examQuestion.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -59,7 +59,7 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     public void delete(Long id) {
         ExamQuestion examQuestion = examQuestionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ExamQuestion not found with id: " + id));
-        examQuestion.setIsDeleted(true);
+        examQuestion.setDeleted(true);
         examQuestionRepository.save(examQuestion);
     }
 
@@ -67,10 +67,10 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     public ExamQuestionResponse restore(Long id) {
         ExamQuestion examQuestion = examQuestionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ExamQuestion not found with id: " + id));
-        if (!examQuestion.getIsDeleted()) {
+        if (!examQuestion.isDeleted()) {
             throw new RuntimeException("ExamQuestion is not deleted");
         }
-        examQuestion.setIsDeleted(false);
+        examQuestion.setDeleted(false);
         ExamQuestion restoredExamQuestion = examQuestionRepository.save(examQuestion);
         return toResponse(restoredExamQuestion);
     }
@@ -79,9 +79,9 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     @Transactional(readOnly = true)
     public List<ExamQuestionResponse> findByExamId(Long examId) {
         return examQuestionRepository.findByExamId(examId).stream()
-                .filter(examQuestion -> !examQuestion.getIsDeleted())
+                .filter(examQuestion -> !examQuestion.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     // Mapping methods
@@ -104,8 +104,8 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
                 .questionText(examQuestion.getQuestionText())
                 .displayOrder(examQuestion.getDisplayOrder())
                 .points(examQuestion.getPoints())
-                .isDeleted(examQuestion.getIsDeleted())
-                .isActive(examQuestion.getIsActive())
+                .isDeleted(examQuestion.isDeleted())
+                .isActive(examQuestion.isActive())
                 .createdAt(examQuestion.getCreatedAt())
                 .updatedAt(examQuestion.getUpdatedAt())
                 .createdBy(examQuestion.getCreatedBy())

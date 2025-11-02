@@ -24,16 +24,14 @@ public class ExamServiceImpl implements ExamService {
     private final MatrixRepository matrixRepository;
 
     @Override
-    @Transactional(readOnly = true)
     public List<ExamResponse> findAll() {
         return examRepository.findAll().stream()
-                .filter(exam -> !exam.getIsDeleted())
+                .filter(exam -> !exam.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
-    @Transactional(readOnly = true)
     public ExamResponse findById(Long id) {
         Exam exam = examRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Exam not found with id: " + id));
@@ -60,7 +58,7 @@ public class ExamServiceImpl implements ExamService {
     public void delete(Long id) {
         Exam exam = examRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Exam not found with id: " + id));
-        exam.setIsDeleted(true);
+        exam.setDeleted(true);
         examRepository.save(exam);
     }
 
@@ -68,21 +66,20 @@ public class ExamServiceImpl implements ExamService {
     public ExamResponse restore(Long id) {
         Exam exam = examRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Exam not found with id: " + id));
-        if (!exam.getIsDeleted()) {
+        if (!exam.isDeleted()) {
             throw new RuntimeException("Exam is not deleted");
         }
-        exam.setIsDeleted(false);
+        exam.setDeleted(false);
         Exam restoredExam = examRepository.save(exam);
         return toResponse(restoredExam);
     }
 
     @Override
-    @Transactional(readOnly = true)
     public List<ExamResponse> findByMatrixId(Long matrixId) {
         return examRepository.findByMatrixId(matrixId).stream()
-                .filter(exam -> !exam.getIsDeleted())
+                .filter(exam -> !exam.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     // Mapping methods
@@ -105,7 +102,7 @@ public class ExamServiceImpl implements ExamService {
             Matrix matrix = exam.getMatrix();
             matrixResponse = MatrixResponse.builder()
                     .id(matrix.getId())
-                    .gradeId(matrix.getGrade() != null ? matrix.getGrade().getId() : null)
+                    .gradeId(matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null)
                     .name(matrix.getName())
                     .totalQuestions(matrix.getTotalQuestions())
                     .build();
@@ -118,8 +115,8 @@ public class ExamServiceImpl implements ExamService {
                 .description(exam.getDescription())
                 .durationMinutes(exam.getDurationMinutes())
                 .totalPoints(exam.getTotalPoints())
-                .isDeleted(exam.getIsDeleted())
-                .isActive(exam.getIsActive())
+                .isDeleted(exam.isDeleted())
+                .isActive(exam.isActive())
                 .createdAt(exam.getCreatedAt())
                 .updatedAt(exam.getUpdatedAt())
                 .createdBy(exam.getCreatedBy())
@@ -139,4 +136,3 @@ public class ExamServiceImpl implements ExamService {
         exam.setTotalPoints(request.getTotalPoints());
     }
 }
-

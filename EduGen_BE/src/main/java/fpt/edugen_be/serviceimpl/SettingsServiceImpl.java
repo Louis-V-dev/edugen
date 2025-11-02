@@ -10,30 +10,25 @@ import fpt.edugen_be.service.SettingsService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.Optional;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class SettingsServiceImpl implements SettingsService {
 
     private final SettingsRepository settingsRepository;
 
     @Override
-    @Transactional(readOnly = true)
     public List<SettingsResponseDTO> getAll() {
         return settingsRepository.findAll().stream()
-                .filter(settings -> !settings.getIsDeleted())
+                .filter(settings -> !settings.isDeleted())
                 .map(this::toResponse)
                 .toList();
     }
 
     @Override
-    @Transactional(readOnly = true)
     public SettingsResponseDTO getById(Long id) {
         log.info(SettingsConstant.LOG_INFO_SHOWING_SETTINGS, id);
         Settings settings = getSettingsEntityById(id);
@@ -41,11 +36,10 @@ public class SettingsServiceImpl implements SettingsService {
     }
 
     @Override
-    @Transactional(readOnly = true)
     public Optional<SettingsResponseDTO> getBySectionKey(String sectionKey) {
         log.info(SettingsConstant.LOG_INFO_SHOWING_SETTINGS_BY_KEY, sectionKey);
         return settingsRepository.findBySectionKey(sectionKey)
-                .filter(settings -> !settings.getIsDeleted())
+                .filter(settings -> !settings.isDeleted())
                 .map(this::toResponse);
     }
 
@@ -59,8 +53,8 @@ public class SettingsServiceImpl implements SettingsService {
         }
         
         Settings settings = toEntity(request);
-        settings.setIsDeleted(false);
-        settings.setIsActive(true);
+        settings.setDeleted(false);
+        settings.setActive(true);
         Settings savedSettings = settingsRepository.save(settings);
         log.info(SettingsConstant.LOG_SUCCESS_CREATE_SETTINGS, savedSettings.getId());
         return toResponse(savedSettings);
@@ -72,7 +66,7 @@ public class SettingsServiceImpl implements SettingsService {
         
         Settings settings = getSettingsEntityById(id);
         
-        if (settings.getIsDeleted()) {
+        if (settings.isDeleted()) {
             log.warn(SettingsConstant.LOG_FAILED_SETTINGS_NOT_FOUND, id);
             throw new IllegalStateException(SettingsConstant.MESSAGE_FAILED_INVALID_UPDATE_DELETED);
         }
@@ -88,7 +82,7 @@ public class SettingsServiceImpl implements SettingsService {
         log.info(SettingsConstant.LOG_INFO_UPDATING_SETTINGS, sectionKey);
         Optional<Settings> existingSettings = settingsRepository.findBySectionKey(sectionKey);
         
-        if (existingSettings.isEmpty() || existingSettings.get().getIsDeleted()) {
+        if (existingSettings.isEmpty() || existingSettings.get().isDeleted()) {
             // Create new if not exists
             return create(request);
         }
@@ -105,7 +99,7 @@ public class SettingsServiceImpl implements SettingsService {
         log.info(SettingsConstant.LOG_INFO_DELETING_SETTINGS, id);
         
         Settings settings = getSettingsEntityById(id);
-        settings.setIsDeleted(true);
+        settings.setDeleted(true);
         settingsRepository.save(settings);
         
         log.info(SettingsConstant.LOG_SUCCESS_DELETE_SETTINGS, id);
@@ -116,11 +110,11 @@ public class SettingsServiceImpl implements SettingsService {
         log.info(SettingsConstant.LOG_INFO_RESTORING_SETTINGS, id);
         
         Settings settings = getSettingsEntityById(id);
-        if (!settings.getIsDeleted()) {
+        if (!settings.isDeleted()) {
             log.warn(SettingsConstant.LOG_FAILED_RESTORE_SETTINGS, id);
             throw new IllegalStateException(SettingsConstant.MESSAGE_FAILED_INVALID_SETTINGS_NOT_DELETED);
         }
-        settings.setIsDeleted(false);
+        settings.setDeleted(false);
         settingsRepository.save(settings);
         
         log.info(SettingsConstant.LOG_SUCCESS_RESTORE_SETTINGS, id);
@@ -149,8 +143,8 @@ public class SettingsServiceImpl implements SettingsService {
                 .sectionKey(settings.getSectionKey())
                 .sectionName(settings.getSectionName())
                 .contentJson(settings.getContentJson())
-                .isDeleted(settings.getIsDeleted())
-                .isActive(settings.getIsActive())
+                .isDeleted(settings.isDeleted())
+                .isActive(settings.isActive())
                 .createdAt(settings.getCreatedAt())
                 .updatedAt(settings.getUpdatedAt())
                 .createdBy(settings.getCreatedBy())

@@ -1,5 +1,6 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.constant.MatrixDetailConstant;
 import fpt.edugen_be.dto.request.MatrixDetailRequest;
 import fpt.edugen_be.dto.response.MatrixDetailResponse;
 import fpt.edugen_be.service.MatrixDetailService;
@@ -15,7 +16,7 @@ import java.util.List;
 
 @RestController
 @Tag(name = "Quản lý chi tiết ma trận", description = "API để quản lý chi tiết ma trận")
-@RequestMapping("/api/matrix-details")
+@RequestMapping(MatrixDetailConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class MatrixDetailController {
 

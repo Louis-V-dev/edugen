@@ -7,7 +7,8 @@ public class SettingsConstant {
     }
 
     // API Paths
-    public static final String API_BASE_PATH = "/api/settings";
+    public static final String RESOURCE_PATH = "/settings";
+    public static final String API_BASE_PATH = ApiConstant.API_BASE + RESOURCE_PATH;
     public static final String RESTORE_PATH = "/{id}/restore";
 
     // Swagger

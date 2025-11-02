@@ -1,6 +1,5 @@
 package fpt.edugen_be;
 
-import fpt.edugen_be.config.AuditorAwareConfig;
 import io.github.cdimascio.dotenv.Dotenv;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.SpringApplication;

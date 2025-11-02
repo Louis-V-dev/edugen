@@ -14,9 +14,8 @@ import fpt.edugen_be.service.MatrixDetailService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
-import java.util.stream.Collectors;
+
 
 @Service
 @RequiredArgsConstructor
@@ -32,9 +31,9 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
     @Transactional(readOnly = true)
     public List<MatrixDetailResponse> findAll() {
         return matrixDetailRepository.findAll().stream()
-                .filter(matrixDetail -> !matrixDetail.getIsDeleted())
+                .filter(matrixDetail -> !matrixDetail.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -65,7 +64,7 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
     public void delete(Long id) {
         MatrixDetail matrixDetail = matrixDetailRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("MatrixDetail not found with id: " + id));
-        matrixDetail.setIsDeleted(true);
+        matrixDetail.setDeleted(true);
         matrixDetailRepository.save(matrixDetail);
     }
 
@@ -73,10 +72,10 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
     public MatrixDetailResponse restore(Long id) {
         MatrixDetail matrixDetail = matrixDetailRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("MatrixDetail not found with id: " + id));
-        if (!matrixDetail.getIsDeleted()) {
+        if (!matrixDetail.isDeleted()) {
             throw new RuntimeException("MatrixDetail is not deleted");
         }
-        matrixDetail.setIsDeleted(false);
+        matrixDetail.setDeleted(false);
         MatrixDetail restoredMatrixDetail = matrixDetailRepository.save(matrixDetail);
         return toResponse(restoredMatrixDetail);
     }

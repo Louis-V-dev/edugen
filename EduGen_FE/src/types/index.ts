@@ -3,6 +3,7 @@ export * from './user';
 export * from './lesson-plan';
 export * from './question';
 export * from './level';
+export * from './grade';
 export * from './question-type';
 export * from './api';
 export * from './form';

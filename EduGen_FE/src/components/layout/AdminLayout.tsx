@@ -12,7 +12,8 @@ import {
   X,
   ChevronDown,
   Layers,
-  Tag
+  Tag,
+  GraduationCap
 } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
@@ -101,6 +102,12 @@ export const AdminLayout: React.FC = () => {
       href: '/admin',
       icon: LayoutDashboard,
       current: location.pathname === '/admin'
+    },
+    {
+      name: 'Quản lý khối lớp',
+      href: '/admin/grades',
+      icon: GraduationCap,
+      current: location.pathname.startsWith('/admin/grades')
     },
     {
       name: 'Quản lý giáo án',

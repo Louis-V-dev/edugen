@@ -1,6 +1,7 @@
 package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
+import fpt.edugen_be.constant.AccountConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import fpt.edugen_be.service.AccountService;
@@ -17,7 +18,7 @@ import java.util.UUID;
 
 @RestController
 @Tag(name = "Quản lý tài khoản", description = "API để quản lý thông tin tài khoản")
-@RequestMapping("/api/accounts")
+@RequestMapping(AccountConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class AccountController {
 

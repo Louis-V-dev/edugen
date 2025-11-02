@@ -1,6 +1,7 @@
 package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
+import fpt.edugen_be.constant.AuthConstant;
 import fpt.edugen_be.dto.request.LoginRequest;
 import fpt.edugen_be.dto.response.LoginResponse;
 import fpt.edugen_be.service.AuthenticateService;
@@ -14,8 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Tag(name = "Xác thực người dùng", description = "API để xác thực người dùng")
-@RequestMapping("/api/auth")
+@Tag(name = AuthConstant.SWAGGER_TAG_NAME, description = AuthConstant.SWAGGER_TAG_DESCRIPTION)
+@RequestMapping(AuthConstant.API_BASE_PATH)
 public class AuthController {
 
     @Autowired

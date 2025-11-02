@@ -2,7 +2,14 @@ package fpt.edugen_be.constant;
 
 public class QuestionConstant {
 
-    //Mesage
+    private QuestionConstant() {
+        throw new IllegalStateException("Utility class");
+    }
+
+    public static final String RESOURCE_PATH = "/questions";
+    public static final String API_BASE_PATH = ApiConstant.API_BASE + RESOURCE_PATH;
+
+
 
     // Failed Message
     public static final String MESSAGE_FAILED_QUESTION_NOT_FOUND = "Không tìm thấy câu hỏi";
@@ -18,9 +25,7 @@ public class QuestionConstant {
     public static final String MESSAGE_SUCCESS_DELETE_QUESTION = "Xóa câu hỏi thành công";
     public static final String MESSAGE_SUCCESS_GET_QUESTION = "Lấy thông tin câu hỏi thành công";
 
-    // =====================================
-    // Log
-    // =====================================
+
 
     // Failed Log
     public static final String LOG_FAILED_QUESTION_NOT_FOUND = "Question not found: {}";
@@ -44,8 +49,4 @@ public class QuestionConstant {
     public static final String LOG_SUCCESS_DELETE_QUESTION = "Question deleted successfully: {}";
     public static final String LOG_SUCCESS_VALID_QUESTION_TYPE = "Valid question type: {}";
     public static final String LOG_SUCCESS_VALID_LEVEL = "Valid question level: {}";
-
-
-    //BASE URL
-
 }

@@ -12,13 +12,10 @@ import fpt.edugen_be.service.StudentAnswersService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class StudentAnswersServiceImpl implements StudentAnswersService {
 
     private final StudentAnswersRepository studentAnswersRepository;
@@ -26,16 +23,14 @@ public class StudentAnswersServiceImpl implements StudentAnswersService {
     private final ExamQuestionRepository examQuestionRepository;
 
     @Override
-    @Transactional(readOnly = true)
     public List<StudentAnswersResponse> findAll() {
         return studentAnswersRepository.findAll().stream()
-                .filter(answer -> !answer.getIsDeleted())
+                .filter(answer -> !answer.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
-    @Transactional(readOnly = true)
     public StudentAnswersResponse findById(Long id) {
         StudentAnswers answer = studentAnswersRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("StudentAnswer not found with id: " + id));
@@ -62,7 +57,7 @@ public class StudentAnswersServiceImpl implements StudentAnswersService {
     public void delete(Long id) {
         StudentAnswers answer = studentAnswersRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("StudentAnswer not found with id: " + id));
-        answer.setIsDeleted(true);
+        answer.setDeleted(true);
         studentAnswersRepository.save(answer);
     }
 
@@ -70,10 +65,10 @@ public class StudentAnswersServiceImpl implements StudentAnswersService {
     public StudentAnswersResponse restore(Long id) {
         StudentAnswers answer = studentAnswersRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("StudentAnswer not found with id: " + id));
-        if (!answer.getIsDeleted()) {
+        if (!answer.isDeleted()) {
             throw new RuntimeException("StudentAnswer is not deleted");
         }
-        answer.setIsDeleted(false);
+        answer.setDeleted(false);
         StudentAnswers restoredAnswer = studentAnswersRepository.save(answer);
         return toResponse(restoredAnswer);
     }
@@ -82,18 +77,18 @@ public class StudentAnswersServiceImpl implements StudentAnswersService {
     @Transactional(readOnly = true)
     public List<StudentAnswersResponse> findByAttemptId(Long attemptId) {
         return studentAnswersRepository.findByAttemptId(attemptId).stream()
-                .filter(answer -> !answer.getIsDeleted())
+                .filter(answer -> !answer.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<StudentAnswersResponse> findByExamQuestionId(Long examQuestionId) {
         return studentAnswersRepository.findByExamQuestionId(examQuestionId).stream()
-                .filter(answer -> !answer.getIsDeleted())
+                .filter(answer -> !answer.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     // Mapping methods
@@ -121,8 +116,8 @@ public class StudentAnswersServiceImpl implements StudentAnswersService {
                 .answerText(answer.getAnswerText())
                 .isCorrect(answer.getIsCorrect())
                 .pointsEarned(answer.getPointsEarned())
-                .isDeleted(answer.getIsDeleted())
-                .isActive(answer.getIsActive())
+                .isDeleted(answer.isDeleted())
+                .isActive(answer.isActive())
                 .createdAt(answer.getCreatedAt())
                 .updatedAt(answer.getUpdatedAt())
                 .createdBy(answer.getCreatedBy())

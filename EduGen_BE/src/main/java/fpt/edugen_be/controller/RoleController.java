@@ -1,6 +1,7 @@
 package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
+import fpt.edugen_be.constant.RoleConstant;
 import fpt.edugen_be.dto.response.RoleResponse;
 import fpt.edugen_be.service.RoleService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,7 +15,7 @@ import java.util.List;
 
 @RestController
 @Tag(name = "Quản lý vai trò", description = "API để quản lý thông tin vai trò")
-@RequestMapping("/api/roles")
+@RequestMapping(RoleConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class RoleController {
 

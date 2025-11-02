@@ -21,6 +21,7 @@ import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer';
 import QuizIcon from '@mui/icons-material/Quiz';
 import SchoolIcon from '@mui/icons-material/School';
 import DescriptionIcon from '@mui/icons-material/Description';
+import ClassIcon from '@mui/icons-material/Class';
 import { Link } from 'react-router-dom';
 
 const drawerWidth = 240;
@@ -89,6 +90,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/admin' },
+    { text: 'Quản lý khối lớp', icon: <ClassIcon />, path: '/admin/grades' },
     { text: 'Quản lý Giáo án', icon: <AssignmentIcon />, path: '/admin/lesson-plans' },
     { text: 'Ngân hàng Câu hỏi', icon: <QuestionAnswerIcon />, path: '/admin/question-bank' },
     { text: 'Tạo Đề thi', icon: <QuizIcon />, path: '/admin/exam-creation' },

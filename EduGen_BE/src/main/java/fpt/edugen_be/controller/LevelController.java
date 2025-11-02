@@ -1,5 +1,6 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.constant.LevelConstant;
 import fpt.edugen_be.dto.request.LevelRequest;
 import fpt.edugen_be.dto.response.LevelResponse;
 import fpt.edugen_be.service.LevelService;
@@ -15,8 +16,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
 @RestController
-@Tag(name = "Quản lý mức độ", description = "API để quản lý mức độ")
-@RequestMapping("/api/levels")
+@Tag(name = LevelConstant.SWAGGER_TAG_NAME, description = LevelConstant.SWAGGER_TAG_DESCRIPTION)
+@RequestMapping(LevelConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class LevelController {
 
