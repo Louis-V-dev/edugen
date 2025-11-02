@@ -3,6 +3,8 @@ package fpt.edugen_be.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -35,4 +37,8 @@ public class Account {
     @Column(name = "deleted", nullable = false, columnDefinition = "boolean default false")
     @Builder.Default
     private boolean deleted = false;
+
+    @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<Attempts> attempts = new ArrayList<>();
 }

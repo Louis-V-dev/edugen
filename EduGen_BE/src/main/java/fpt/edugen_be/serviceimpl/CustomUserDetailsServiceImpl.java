@@ -20,6 +20,7 @@ public class CustomUserDetailsServiceImpl implements UserDetailsService {
     private AccountRepository accountRepository;
 
     @Override
+    @Transactional
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
         Account account = accountRepository.findByUsername(username);
 
@@ -41,7 +42,7 @@ public class CustomUserDetailsServiceImpl implements UserDetailsService {
 
         CustomUserDetails userDetails = new CustomUserDetails(account);
         System.out.println("UserDetails authorities: " + userDetails.getAuthorities());
-        
+
         return userDetails;
     }
 }
