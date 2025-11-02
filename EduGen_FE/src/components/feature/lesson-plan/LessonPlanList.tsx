@@ -1,4 +1,4 @@
-import { LessonPlanCard } from '../LessonPlanCard';
+import { LessonPlanCard } from './LessonPlanCard';
 import type { LessonPlan } from '../../../types';
 
 interface LessonPlanListProps {

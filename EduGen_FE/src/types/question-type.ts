@@ -8,5 +8,6 @@ export interface QuestionTypeDetail {
   name: string;
   displayName: string;
   description: string;
+  requiresOptions: boolean;
 }
 

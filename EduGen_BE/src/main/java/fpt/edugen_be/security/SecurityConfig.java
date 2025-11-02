@@ -66,6 +66,7 @@ public class SecurityConfig {
                                 "/api/lesson-plans/**",
                                 "/api/matrices/**",
                                 "/api/matrix-details/**",
+                                "/api/settings/section/**",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html"
@@ -75,7 +76,8 @@ public class SecurityConfig {
                                 "/api/levels/**",
                                 "/api/question-types/**",
                                 "/api/questions/**",
-                                "/api/options/**"
+                                "/api/options/**",
+                                "/api/settings/**"
                         ).authenticated()
                         .anyRequest().authenticated()
                 );

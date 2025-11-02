@@ -5,6 +5,7 @@ import { QuestionManagement } from '../../pages/admin/questions/QuestionManageme
 import { LevelManagement } from '../../pages/admin/levels/LevelManagement';
 import { QuestionTypeManagement } from '../../pages/admin/question-types/QuestionTypeManagement';
 import { LessonManagement } from '../../pages/admin/lessons/LessonManagement';
+import { SettingsManagement } from '../../pages/admin/settings/SettingsManagement';
 
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
@@ -13,5 +14,6 @@ export const AdminRoutes: RouteObject[] = [
   { path: 'questions', element: <QuestionManagement /> },
   { path: 'levels', element: <LevelManagement /> },
   { path: 'question-types', element: <QuestionTypeManagement /> },
+  { path: 'settings', element: <SettingsManagement /> },
   // Add more admin routes here
 ];

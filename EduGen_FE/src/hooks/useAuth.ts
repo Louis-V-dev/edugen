@@ -52,14 +52,18 @@ export function useAuth(options: UseAuthOptions = {}) {
         console.log('Login failed:', response?.data.message);
         notify.error(response?.data.message || 'Đăng nhập thất bại');
       }
-    } catch (error) {
-      const axiosError = error as AxiosError;
-      if (axiosError.response && axiosError.response.data) {
-        const errorData = axiosError.response.data as any;
-        notify.error(errorData.message || 'Đăng nhập thất bại');
-      } else {
-        notify.error(axiosError?.message || 'Đăng nhập thất bại');
+    } catch (error: any) {
+      // Handle both AxiosError and direct error data from interceptor
+      let errorMessage = 'Đăng nhập thất bại';
+      
+      if (error.response && error.response.data) {
+        errorMessage = error.response.data.message || errorMessage;
+      } else if (error.message) {
+        errorMessage = error.message;
       }
+      
+      notify.error(errorMessage);
+      throw error; // Re-throw để component có thể xử lý
     } finally {
       setIsLoading(false);
     }

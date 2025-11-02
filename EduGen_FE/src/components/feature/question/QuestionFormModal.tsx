@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import { X, Plus, Trash2, Save } from 'lucide-react';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
-import type { Question, QuestionForm } from '../../../types';
+import { ImageUpload } from '../../common/ImageUpload';
+import { useCloudinary } from '../../../hooks/useCloudinary';
+import type { Question, QuestionForm, LevelResponse, QuestionTypeDetail } from '../../../types';
 
 interface QuestionFormModalProps {
   isOpen: boolean;
@@ -12,13 +14,7 @@ interface QuestionFormModalProps {
   question?: Question | null;
   submitting: boolean;
   questionLevels: LevelResponse[];
-  questionTypes: string[];
-}
-
-interface LevelResponse {
-  id: number;
-  name: string;
-  displayOrder?: number;
+  questionTypeDetails: QuestionTypeDetail[];
 }
 
 export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
@@ -29,8 +25,9 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   question,
   submitting,
   questionLevels,
-  questionTypes,
+  questionTypeDetails,
 }) => {
+  const { upload, isUploading } = useCloudinary();
   const [formData, setFormData] = useState<QuestionForm>({
     questionType: '',
     questionText: '',
@@ -39,16 +36,20 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     levelId: 0,
     options: [],
   });
+  const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string>('');
 
   useEffect(() => {
     if (isOpen) {
+      setUploadError('');
+      setSelectedImageFile(null);
       if (mode === 'edit' && question) {
         setFormData({
           questionType: question.questionType || '',
           questionText: question.questionText || '',
           explanationText: question.explanationText || '',
           imgUrl: question.imgUrl || '',
-          levelId: question.level?.id || 0, // Extract levelId from LevelResponse object
+          levelId: question.level?.id || 0,
           options: question.options?.map(opt => ({
             optionText: opt.optionText || '',
             explanationOption: opt.explanationOption || '',
@@ -78,7 +79,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
       if (!newOptions[index]) {
         newOptions[index] = { optionText: '', explanationOption: '', isCorrect: false };
       }
-      newOptions[index][field] = value;
+      (newOptions[index] as any)[field] = value;
       return { ...prev, options: newOptions };
     });
   };
@@ -114,29 +115,33 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
       alert('Vui lòng chọn mức độ');
       return;
     }
-    if (formData.questionType === 'MULTIPLE_CHOICE' && (!formData.options || formData.options.length < 2)) {
-      alert('Câu hỏi trắc nghiệm cần ít nhất 2 lựa chọn');
+    const selectedType = questionTypeDetails.find(t => t.name === formData.questionType);
+    const needsOptions = selectedType?.requiresOptions || false;
+    
+    if (needsOptions && (!formData.options || formData.options.length < 2)) {
+      alert(`${selectedType?.displayName || 'Loại câu hỏi này'} cần ít nhất 2 lựa chọn`);
       return;
     }
-    if (formData.questionType === 'MULTIPLE_CHOICE' && !formData.options?.some(opt => opt.isCorrect)) {
-      alert('Câu hỏi trắc nghiệm cần ít nhất 1 đáp án đúng');
+    if (needsOptions && !formData.options?.some(opt => opt.isCorrect)) {
+      alert(`${selectedType?.displayName || 'Loại câu hỏi này'} cần ít nhất 1 đáp án đúng`);
       return;
     }
 
-    await onSubmit(formData);
+
+    let finalImgUrl = formData.imgUrl;
+    if (selectedImageFile) {
+      const uploadedUrl = await upload(selectedImageFile, 'questions');
+      if (!uploadedUrl) {
+        setUploadError('Tải ảnh lên thất bại');
+        return;
+      }
+      finalImgUrl = uploadedUrl;
+    }
+
+    await onSubmit({ ...formData, imgUrl: finalImgUrl });
   };
 
   if (!isOpen) return null;
-
-  // No need for mapping, levels already have names from backend
-
-  const getTypeDisplayName = (type: string) => {
-    const mapping: Record<string, string> = {
-      'MULTIPLE_CHOICE': 'Trắc nghiệm',
-      'ESSAY': 'Tự luận',
-    };
-    return mapping[type] || type;
-  };
 
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
@@ -174,9 +179,9 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                     required
                   >
                     <option value="">Chọn loại câu hỏi</option>
-                    {questionTypes.map((type) => (
-                      <option key={type} value={type}>
-                        {getTypeDisplayName(type)}
+                    {questionTypeDetails.map((type) => (
+                      <option key={type.name} value={type.name}>
+                        {type.displayName}
                       </option>
                     ))}
                   </select>
@@ -229,21 +234,26 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                   />
                 </div>
 
-                {/* Image URL */}
+                {/* Image Upload */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    URL hình ảnh (tùy chọn)
+                    Hình ảnh (tùy chọn)
                   </label>
-                  <Input
-                    value={formData.imgUrl}
-                    onChange={(e) => handleChange('imgUrl', e.target.value)}
-                    placeholder="https://..."
-                    type="url"
+                  <ImageUpload
+                    value={selectedImageFile || formData.imgUrl}
+                    onChange={(file) => setSelectedImageFile(file)}
+                    onError={(error) => setUploadError(error)}
                   />
+                  {uploadError && (
+                    <p className="mt-1 text-sm text-red-600">{uploadError}</p>
+                  )}
                 </div>
 
-                {/* Options - Only for MULTIPLE_CHOICE */}
-                {formData.questionType === 'MULTIPLE_CHOICE' && (
+                {/* Options - Only for question types that require options */}
+                {(() => {
+                  const selectedType = questionTypeDetails.find(t => t.name === formData.questionType);
+                  return selectedType?.requiresOptions || false;
+                })() && (
                   <div>
                     <div className="flex items-center justify-between mb-2">
                       <label className="block text-sm font-medium text-gray-700">
@@ -351,11 +361,11 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
               </Button>
               <Button
                 type="submit"
-                disabled={submitting}
+                disabled={submitting || isUploading}
                 className="flex items-center gap-2"
               >
                 <Save className="h-4 w-4" />
-                {submitting ? 'Đang lưu...' : mode === 'create' ? 'Tạo câu hỏi' : 'Cập nhật'}
+                {isUploading ? 'Đang tải ảnh...' : submitting ? 'Đang lưu...' : mode === 'create' ? 'Tạo câu hỏi' : 'Cập nhật'}
               </Button>
             </div>
           </form>

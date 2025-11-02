@@ -9,3 +9,4 @@ export * from './form';
 export * from './filters';
 export * from './dashboard';
 export * from './notification';
+export * from './settings';

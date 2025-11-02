@@ -1,16 +1,43 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Button } from '../common/Button';
 import { Menu, X, BookOpen, User, LogOut } from 'lucide-react';
+import { settingsService } from '../../services/settingsService';
+import type { HeaderContent } from '../../types';
 
 export const Header: React.FC = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const navigate = useNavigate();
+  const [headerContent, setHeaderContent] = useState<HeaderContent | null>(null);
+
+  useEffect(() => {
+    loadHeaderSettings();
+  }, []);
+
+  const loadHeaderSettings = async () => {
+    try {
+      const data = await settingsService.getBySectionKey('header');
+      if (data?.contentJson) {
+        setHeaderContent(JSON.parse(data.contentJson));
+      }
+    } catch (err) {
+      console.error('Error loading header settings:', err);
+    }
+  };
 
   const handleLogout = () => {
     // TODO: Implement logout logic
     navigate('/login');
   };
+
+  const logoText = headerContent?.logoText || 'EduGen';
+  const logoUrl = headerContent?.logoUrl;
+  const navLinks = headerContent?.navLinks || [
+    { text: 'Trang chủ', url: '/' },
+    { text: 'Giáo án', url: '/lesson-plans' },
+    { text: 'Câu hỏi', url: '/questions' },
+    { text: 'Tài liệu', url: '/resources' },
+  ];
 
   return (
     <header className="bg-white shadow-sm border-b border-gray-200">
@@ -18,36 +45,25 @@ export const Header: React.FC = () => {
         <div className="flex justify-between items-center h-16">
           {/* Logo */}
           <Link to="/" className="flex items-center space-x-2">
-            <BookOpen className="h-8 w-8 text-primary-600" />
-            <span className="text-xl font-bold text-gray-900">EduGen</span>
+            {logoUrl ? (
+              <img src={logoUrl} alt={logoText} className="h-8 w-auto object-contain" />
+            ) : (
+              <BookOpen className="h-8 w-8 text-primary-600" />
+            )}
+            <span className="text-xl font-bold text-gray-900">{logoText}</span>
           </Link>
 
           {/* Desktop Navigation */}
           <nav className="hidden md:flex items-center space-x-8">
-            <Link 
-              to="/" 
-              className="text-gray-700 hover:text-primary-600 transition-colors duration-200"
-            >
-              Trang chủ
-            </Link>
-            <Link 
-              to="/lesson-plans" 
-              className="text-gray-700 hover:text-primary-600 transition-colors duration-200"
-            >
-              Giáo án
-            </Link>
-            <Link 
-              to="/questions" 
-              className="text-gray-700 hover:text-primary-600 transition-colors duration-200"
-            >
-              Câu hỏi
-            </Link>
-            <Link 
-              to="/resources" 
-              className="text-gray-700 hover:text-primary-600 transition-colors duration-200"
-            >
-              Tài liệu
-            </Link>
+            {navLinks.map((link, index) => (
+              <Link 
+                key={index}
+                to={link.url}
+                className="text-gray-700 hover:text-primary-600 transition-colors duration-200"
+              >
+                {link.text}
+              </Link>
+            ))}
           </nav>
 
           {/* Desktop User Menu */}
@@ -75,34 +91,16 @@ export const Header: React.FC = () => {
         {isMenuOpen && (
           <div className="md:hidden">
             <div className="px-2 pt-2 pb-3 space-y-1 bg-white border-t border-gray-200">
-              <Link
-                to="/"
-                className="block px-3 py-2 text-gray-700 hover:text-primary-600 hover:bg-gray-50 rounded-md"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                Trang chủ
-              </Link>
-              <Link
-                to="/lesson-plans"
-                className="block px-3 py-2 text-gray-700 hover:text-primary-600 hover:bg-gray-50 rounded-md"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                Giáo án
-              </Link>
-              <Link
-                to="/questions"
-                className="block px-3 py-2 text-gray-700 hover:text-primary-600 hover:bg-gray-50 rounded-md"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                Câu hỏi
-              </Link>
-              <Link
-                to="/resources"
-                className="block px-3 py-2 text-gray-700 hover:text-primary-600 hover:bg-gray-50 rounded-md"
-                onClick={() => setIsMenuOpen(false)}
-              >
-                Tài liệu
-              </Link>
+              {navLinks.map((link, index) => (
+                <Link
+                  key={index}
+                  to={link.url}
+                  className="block px-3 py-2 text-gray-700 hover:text-primary-600 hover:bg-gray-50 rounded-md"
+                  onClick={() => setIsMenuOpen(false)}
+                >
+                  {link.text}
+                </Link>
+              ))}
               <div className="border-t border-gray-200 pt-3 mt-3">
                 <div className="flex items-center px-3 py-2">
                   <User className="h-5 w-5 text-gray-500 mr-2" />

@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Filter, RotateCw } from 'lucide-react';
 import { Button } from '../../common/Button';
-import type { Grade, LessonPlanFilters } from '../../../types';
+import type { Grade, LessonPlanFilters as LessonPlanFiltersType } from '../../../types';
 
 interface LessonPlanFiltersProps {
-  filters: LessonPlanFilters;
+  filters: LessonPlanFiltersType;
   grades: Grade[];
-  onApply: (filters: LessonPlanFilters) => void;
+  onApply: (filters: LessonPlanFiltersType) => void;
   onReset: () => void;
   isLoading?: boolean;
 }
@@ -25,13 +25,13 @@ export const LessonPlanFilters = ({
   onReset,
   isLoading = false,
 }: LessonPlanFiltersProps) => {
-  const [localFilters, setLocalFilters] = useState<LessonPlanFilters>(filters);
+  const [localFilters, setLocalFilters] = useState<LessonPlanFiltersType>(filters);
 
   useEffect(() => {
     setLocalFilters(filters);
   }, [filters]);
 
-  const handleChange = (key: keyof LessonPlanFilters, value: string | number | undefined | '') => {
+  const handleChange = (key: keyof LessonPlanFiltersType, value: string | number | undefined | '') => {
     setLocalFilters((prev) => ({
       ...prev,
       [key]: value,
@@ -86,7 +86,7 @@ export const LessonPlanFilters = ({
           <select
             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
             value={localFilters.status ?? ''}
-            onChange={(event) => handleChange('status', event.target.value as LessonPlanFilters['status'])}
+            onChange={(event) => handleChange('status', event.target.value as LessonPlanFiltersType['status'])}
           >
             {statusOptions.map((status) => (
               <option key={status.value} value={status.value}>

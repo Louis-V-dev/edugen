@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback } from 'react';
 import { metadataService } from '../services/metadataService';
 import { questionTypeService } from '../services/questionTypeService';
-import type { LevelResponse } from '../types';
+import type { LevelResponse, QuestionTypeDetail } from '../types';
 
 interface QuestionMetadataState {
   questionLevels: LevelResponse[];
-  questionTypes: string[];
+  questionTypeDetails: QuestionTypeDetail[];
   isLoading: boolean;
   error: string | null;
 }
@@ -13,7 +13,7 @@ interface QuestionMetadataState {
 export const useQuestionMetadata = () => {
   const [state, setState] = useState<QuestionMetadataState>({
     questionLevels: [],
-    questionTypes: [],
+    questionTypeDetails: [],
     isLoading: false,
     error: null,
   });
@@ -22,14 +22,14 @@ export const useQuestionMetadata = () => {
     setState((prev) => ({ ...prev, isLoading: true, error: null }));
 
     try {
-      const [levels, types] = await Promise.all([
+      const [levels, typeDetails] = await Promise.all([
         metadataService.getQuestionLevels(),
-        questionTypeService.getQuestionTypes(),
+        questionTypeService.getQuestionTypeDetails(),
       ]);
 
       setState({
         questionLevels: levels,
-        questionTypes: types,
+        questionTypeDetails: typeDetails,
         isLoading: false,
         error: null,
       });
@@ -49,7 +49,7 @@ export const useQuestionMetadata = () => {
 
   return {
     questionLevels: state.questionLevels,
-    questionTypes: state.questionTypes,
+    questionTypeDetails: state.questionTypeDetails,
     isLoading: state.isLoading,
     error: state.error,
     reload: loadMetadata,
