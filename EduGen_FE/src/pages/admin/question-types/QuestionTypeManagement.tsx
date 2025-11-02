@@ -1,47 +1,16 @@
-import { useEffect, useState } from 'react';
 import { RefreshCcw, Info } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
-import { apiClient } from '../../../services/api';
-
-interface QuestionTypeDetail {
-  name: string;
-  displayName: string;
-  description: string;
-}
+import { useQuestionTypes } from '../../../hooks/useQuestionTypes';
 
 export const QuestionTypeManagement = () => {
-  const [questionTypes, setQuestionTypes] = useState<string[]>([]);
-  const [questionTypeDetails, setQuestionTypeDetails] = useState<QuestionTypeDetail[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchQuestionTypes = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const [typesRes, detailsRes] = await Promise.all([
-        apiClient.getQuestionTypes(),
-        apiClient.getQuestionTypeDetails(),
-      ]);
-
-      if (typesRes.success && typesRes.data) {
-        setQuestionTypes(typesRes.data);
-      }
-
-      if (detailsRes.success && detailsRes.data) {
-        setQuestionTypeDetails(detailsRes.data);
-      }
-    } catch (err) {
-      console.error('Error fetching question types:', err);
-      setError(err instanceof Error ? err.message : 'Không thể tải danh sách loại câu hỏi');
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchQuestionTypes();
-  }, []);
+  const {
+    questionTypes,
+    questionTypeDetails,
+    isLoading,
+    error,
+    fetchQuestionTypes,
+    clearError,
+  } = useQuestionTypes();
 
   return (
     <div className="space-y-6">
@@ -72,7 +41,7 @@ export const QuestionTypeManagement = () => {
           <p>{error}</p>
           <Button
             variant="ghost"
-            onClick={() => setError(null)}
+            onClick={clearError}
             className="mt-2 text-sm"
           >
             Đóng

@@ -1,5 +1,5 @@
 import { useEffect, useState, useCallback } from 'react';
-import { apiClient } from '../services/api';
+import { metadataService } from '../services/metadataService';
 import type { Grade, Lesson } from '../types';
 
 interface LessonPlanMetadataState {
@@ -22,8 +22,8 @@ export const useLessonPlanMetadata = () => {
 
     try {
       const [grades, lessons] = await Promise.all([
-        apiClient.getGrades(),
-        apiClient.getLessons(),
+        metadataService.getGrades(),
+        metadataService.getLessons(),
       ]);
 
       setState({

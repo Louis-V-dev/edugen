@@ -1,19 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
-import { apiClient } from '../services/api';
-import type { ApiResponse, PaginatedResponse, Question } from '../types';
+import { useCallback, useState } from 'react';
+import { questionService } from '../services/questionService';
+import type { ApiResponse, Question } from '../types';
+import type { SearchQuestionsParams, CreateQuestionPayload, UpdateQuestionPayload, PageResponse } from '../services/questionService';
 
 interface QuestionParams {
   keyword?: string;
   page?: number;
   size?: number;
-}
-
-interface QuestionListResponse {
-  page: number;
-  size: number;
-  totalPages: number;
-  totalElements: number;
-  data: Question[];
 }
 
 export const useQuestions = () => {
@@ -30,29 +23,21 @@ export const useQuestions = () => {
     setIsLoading(true);
     setError(null);
     try {
-      // Check if user is authenticated
-      const token = typeof window !== 'undefined' ? window.localStorage.getItem('access_token') : null;
-      if (!token) {
-        const errorMsg = 'Bạn cần đăng nhập để truy cập tính năng này. Vui lòng đăng nhập với tài khoản ADMIN hoặc TEACHER.';
-        setError(errorMsg);
-        console.error('No access token found');
-        setIsLoading(false);
-        return;
-      }
-
-      const searchParams = {
+      const searchParams: SearchQuestionsParams = {
         keyword: params?.keyword ?? keyword ?? '',
         page: params?.page ?? page ?? 0,
         size: params?.size ?? size ?? 10,
       };
       
       console.log('Fetching questions with params:', searchParams);
-      const response = await apiClient.searchQuestions(searchParams);
+      const response = await questionService.searchQuestions(searchParams);
       console.log('Search questions response:', response);
       
-      if (response.success && response.data) {
+      // Response from axios is AxiosResponse<ApiResponse<PageResponse<Question>>>
+      // So we access: response.data (ApiResponse), response.data.data (PageResponse), response.data.data.data (Question[])
+      if (response.data?.success && response.data.data) {
         // Backend returns PageResponse<T> with structure: { data: T[], page, size, totalElements, totalPages, last }
-        const pageResponse = response.data as any;
+        const pageResponse = response.data.data as PageResponse<Question>;
         
         const questionsData = pageResponse.data || [];
         const totalElements = pageResponse.totalElements || 0;
@@ -73,7 +58,7 @@ export const useQuestions = () => {
         }
       } else {
         console.error('Failed to fetch questions:', response);
-        setError(response.message || 'Không thể tải danh sách câu hỏi');
+        setError(response.data?.message || 'Không thể tải danh sách câu hỏi');
         setQuestions([]);
       }
     } catch (err) {
@@ -88,8 +73,19 @@ export const useQuestions = () => {
 
   const fetchQuestion = useCallback(async (id: string): Promise<ApiResponse<Question>> => {
     try {
-      const response = await apiClient.getQuestion(id);
-      return response;
+      const response = await questionService.getQuestion(id);
+      if (response.data?.success && response.data.data) {
+        return {
+          success: true,
+          data: response.data.data,
+          message: response.data.message,
+        };
+      }
+      return {
+        success: false,
+        data: {} as Question,
+        message: response.data?.message || 'Không thể tải câu hỏi',
+      };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Đã xảy ra lỗi';
       return {
@@ -100,11 +96,21 @@ export const useQuestions = () => {
     }
   }, []);
 
-  const createQuestion = useCallback(async (questionData: any): Promise<ApiResponse<void>> => {
+  const createQuestion = useCallback(async (questionData: CreateQuestionPayload): Promise<ApiResponse<void>> => {
     try {
-      const response = await apiClient.createQuestion(questionData);
-      // Don't auto-refresh here, let the component handle it to avoid double refresh
-      return response;
+      const response = await questionService.createQuestion(questionData);
+      if (response.data?.success) {
+        return {
+          success: true,
+          data: undefined,
+          message: response.data.message,
+        };
+      }
+      return {
+        success: false,
+        data: undefined,
+        message: response.data?.message || 'Không thể tạo câu hỏi',
+      };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Đã xảy ra lỗi';
       setError(message);
@@ -116,15 +122,24 @@ export const useQuestions = () => {
     }
   }, []);
 
-  const updateQuestion = useCallback(async (id: string, questionData: any): Promise<ApiResponse<void>> => {
+  const updateQuestion = useCallback(async (id: string, questionData: UpdateQuestionPayload): Promise<ApiResponse<void>> => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await apiClient.updateQuestion(id, questionData);
-      if (response.success) {
+      const response = await questionService.updateQuestion(id, questionData);
+      if (response.data?.success) {
         await fetchQuestions({ keyword, page, size });
+        return {
+          success: true,
+          data: undefined,
+          message: response.data.message,
+        };
       }
-      return response;
+      return {
+        success: false,
+        data: undefined,
+        message: response.data?.message || 'Không thể cập nhật câu hỏi',
+      };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Đã xảy ra lỗi';
       setError(message);
@@ -142,11 +157,20 @@ export const useQuestions = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await apiClient.deleteQuestion(id);
-      if (response.success) {
+      const response = await questionService.deleteQuestion(id);
+      if (response.data?.success) {
         await fetchQuestions({ keyword, page, size });
+        return {
+          success: true,
+          data: undefined,
+          message: response.data.message,
+        };
       }
-      return response;
+      return {
+        success: false,
+        data: undefined,
+        message: response.data?.message || 'Không thể xóa câu hỏi',
+      };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Đã xảy ra lỗi';
       setError(message);
@@ -164,11 +188,20 @@ export const useQuestions = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await apiClient.restoreQuestion(id);
-      if (response.success) {
+      const response = await questionService.restoreQuestion(id);
+      if (response.data?.success) {
         await fetchQuestions({ keyword, page, size });
+        return {
+          success: true,
+          data: undefined,
+          message: response.data.message,
+        };
       }
-      return response;
+      return {
+        success: false,
+        data: undefined,
+        message: response.data?.message || 'Không thể khôi phục câu hỏi',
+      };
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Đã xảy ra lỗi';
       setError(message);

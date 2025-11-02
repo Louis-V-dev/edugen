@@ -14,22 +14,22 @@ public interface QuestionMapper {
 
     @Mapping(target = "questionId", ignore = true)
     @Mapping(target = "questionOptions", ignore = true)
-    @Mapping(target = "level", ignore = true) // Sẽ được set thủ công trong service
-    @Mapping(target = "questionType", ignore = true) // Sẽ được set thủ công trong service
+    @Mapping(target = "level", ignore = true)
+    @Mapping(target = "questionType", ignore = true)
     @Mapping(target = "search", ignore = true)
     @Mapping(target = "creator", ignore = true)
     @Mapping(target = "category", ignore = true)
     @Mapping(target = "points", ignore = true)
     QuestionEntity toEntity(CreationQuestionRequest question);
 
-    @Mapping(target = "options", ignore = true) // Sẽ được set thủ công
-    @Mapping(target = "level", ignore = true) // Sẽ được set thủ công từ Level entity
+    @Mapping(target = "options", ignore = true)
+    @Mapping(target = "level", ignore = true)
     QuestionResponse toResponse(QuestionEntity question);
 
     @Mapping(target = "questionId", ignore = true)
     @Mapping(target = "questionOptions", ignore = true)
-    @Mapping(target = "level", ignore = true) // Sẽ được set thủ công trong service
-    @Mapping(target = "questionType", ignore = true) // Sẽ được set thủ công trong service
+    @Mapping(target = "level", ignore = true)
+    @Mapping(target = "questionType", ignore = true)
     @Mapping(target = "search", ignore = true)
     @Mapping(target = "creator", ignore = true)
     @Mapping(target = "category", ignore = true)

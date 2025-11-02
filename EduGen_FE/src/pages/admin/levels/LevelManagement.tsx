@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, RefreshCcw, Edit, Trash2, RotateCcw, X } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { apiClient } from '../../../services/api';
+import { useLevels } from '../../../hooks/useLevels';
 import type { LevelResponse } from '../../../types';
 
 interface LevelForm {
@@ -10,9 +10,18 @@ interface LevelForm {
 }
 
 export const LevelManagement = () => {
-  const [levels, setLevels] = useState<LevelResponse[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    levels,
+    isLoading,
+    error,
+    fetchLevels,
+    createLevel,
+    updateLevel,
+    deleteLevel,
+    restoreLevel,
+    clearError,
+  } = useLevels();
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingLevel, setEditingLevel] = useState<LevelResponse | null>(null);
@@ -20,24 +29,9 @@ export const LevelManagement = () => {
   const [formData, setFormData] = useState<LevelForm>({ name: '' });
   const [showDeletedOnly, setShowDeletedOnly] = useState(false);
 
-  const fetchLevels = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await apiClient.getLevels();
-      setLevels(data || []);
-    } catch (err) {
-      console.error('Error fetching levels:', err);
-      setError(err instanceof Error ? err.message : 'Không thể tải danh sách mức độ');
-      setLevels([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
     fetchLevels();
-  }, []);
+  }, [fetchLevels]);
 
   const handleCreate = () => {
     setFormMode('create');
@@ -56,8 +50,7 @@ export const LevelManagement = () => {
   const handleDelete = async (id: number) => {
     if (window.confirm('Bạn có chắc chắn muốn xóa mức độ này?')) {
       try {
-        await apiClient.deleteLevel(id);
-        await fetchLevels();
+        await deleteLevel(id);
       } catch (err) {
         console.error('Error deleting level:', err);
         alert(err instanceof Error ? err.message : 'Không thể xóa mức độ');
@@ -67,8 +60,7 @@ export const LevelManagement = () => {
 
   const handleRestore = async (id: number) => {
     try {
-      await apiClient.restoreLevel(id);
-      await fetchLevels();
+      await restoreLevel(id);
     } catch (err) {
       console.error('Error restoring level:', err);
       alert(err instanceof Error ? err.message : 'Không thể khôi phục mức độ');
@@ -86,15 +78,20 @@ export const LevelManagement = () => {
     setSubmitting(true);
     try {
       if (formMode === 'create') {
-        await apiClient.createLevel({ name: formData.name.trim() });
+        const created = await createLevel({ name: formData.name.trim() });
+        if (created) {
+          setIsFormOpen(false);
+          setEditingLevel(null);
+          setFormData({ name: '' });
+        }
       } else if (editingLevel) {
-        await apiClient.updateLevel(editingLevel.id, { name: formData.name.trim() });
+        const updated = await updateLevel(editingLevel.id, { name: formData.name.trim() });
+        if (updated) {
+          setIsFormOpen(false);
+          setEditingLevel(null);
+          setFormData({ name: '' });
+        }
       }
-      
-      setIsFormOpen(false);
-      setEditingLevel(null);
-      setFormData({ name: '' });
-      await fetchLevels();
     } catch (err) {
       console.error('Error submitting level:', err);
       alert(err instanceof Error ? err.message : 'Có lỗi xảy ra');
@@ -139,7 +136,7 @@ export const LevelManagement = () => {
           <p>{error}</p>
           <Button
             variant="ghost"
-            onClick={() => setError(null)}
+            onClick={clearError}
             className="mt-2 text-sm"
           >
             Đóng
