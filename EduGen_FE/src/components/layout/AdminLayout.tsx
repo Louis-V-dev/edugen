@@ -109,6 +109,12 @@ export const AdminLayout: React.FC = () => {
       current: location.pathname.startsWith('/admin/lesson-plans')
     },
     {
+      name: 'Quản lý bài học',
+      href: '/admin/lessons',
+      icon: BookOpen,
+      current: location.pathname.startsWith('/admin/lessons')
+    },
+    {
       name: 'Ngân hàng câu hỏi',
       href: '/admin/questions',
       icon: HelpCircle,

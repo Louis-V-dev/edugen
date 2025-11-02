@@ -1,162 +1,203 @@
-import { useDispatch } from 'react-redux';
-import type { AppDispatch } from '../store';
-import { useCallback } from 'react';
-import {
-  setLoading,
-  setLessonPlans,
-  setCurrentLessonPlan,
-  addLessonPlan,
-  updateLessonPlan,
-  deleteLessonPlan,
-  setFilters,
-  setPage,
-  setError,
-  clearError,
-} from '../store/slices/lessonPlanSlice';
-import { apiClient } from '../services/api';
+import { useState, useCallback } from 'react';
+import { lessonPlanService } from '../services/lessonPlanService';
 import type { LessonPlan, LessonPlanFilters, LessonPlanPayload } from '../types';
 import { mapLessonPlanFromDto } from '../utils/lessonPlans';
-import { useAppSelector } from './useTypedSelector';
-
-interface LessonPlanState {
-  lessonPlans: LessonPlan[];
-  currentLessonPlan: LessonPlan | null;
-  filters: LessonPlanFilters;
-  isLoading: boolean;
-  error: string | null;
-  total: number;
-  page: number;
-  limit: number;
-  totalPages: number;
-}
+import type { GetLessonPlansParams } from '../services/lessonPlanService';
 
 export const useLessonPlans = () => {
-  const dispatch = useDispatch<AppDispatch>();
-  const lessonPlanState = useAppSelector((state) => state.lessonPlans) as LessonPlanState;
-  const { lessonPlans, currentLessonPlan, filters, isLoading, error, total, page, limit, totalPages } = lessonPlanState;
+  const [lessonPlans, setLessonPlans] = useState<LessonPlan[]>([]);
+  const [currentLessonPlan, setCurrentLessonPlan] = useState<LessonPlan | null>(null);
+  const [filters, setFilters] = useState<LessonPlanFilters>({});
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [limit] = useState(10);
+  const [totalPages, setTotalPages] = useState(0);
 
-  const fetchLessonPlans = useCallback(async (params?: {
-    page?: number;
-    limit?: number;
-    grade?: string;
-    status?: string;
-  }) => {
-    dispatch(setLoading(true));
+  const fetchLessonPlans = useCallback(async (params?: GetLessonPlansParams) => {
+    setIsLoading(true);
+    setError(null);
     try {
-      const response = await apiClient.getLessonPlans(params);
-      if (response.success) {
-        const payload = response.data;
-        const lessons = (payload?.data ?? []).map(mapLessonPlanFromDto);
-        dispatch(setLessonPlans({
-          lessonPlans: lessons,
-          total: payload?.total ?? lessons.length,
-          page: payload?.page ?? params?.page ?? 1,
-          limit: payload?.limit ?? params?.limit ?? 10,
-          totalPages: payload?.totalPages ?? 1,
-        }));
+      const response = await lessonPlanService.getLessonPlans(params);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || response.data?.errorCode || `HTTP ${response.status}: ${response.statusText}`;
+        setError(errorMessage);
+        setIsLoading(false);
+        return { success: false, error: errorMessage };
+      }
+
+      if (response.data.success && response.data.data) {
+        const payload = response.data.data;
+        const lessons = (payload.data ?? []).map(mapLessonPlanFromDto);
+        setLessonPlans(lessons);
+        setTotal(payload.total ?? lessons.length);
+        setPage(payload.page ?? params?.page ?? 1);
+        setTotalPages(payload.totalPages ?? 1);
+        setIsLoading(false);
         return { success: true };
       }
 
-      const errorMessage = response.error || response.message || 'Failed to fetch lesson plans';
-      dispatch(setError(errorMessage));
+      const errorMessage = response.data?.message || response.data?.errorCode || 'Failed to fetch lesson plans';
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch lesson plans';
-      dispatch(setError(errorMessage));
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     }
-  }, [dispatch]);
+  }, []);
 
   const fetchLessonPlan = useCallback(async (id: string) => {
-    dispatch(setLoading(true));
+    setIsLoading(true);
+    setError(null);
     try {
-      const response = await apiClient.getLessonPlan(id);
-      if (response.success) {
-        const dto = mapLessonPlanFromDto(response.data);
-        dispatch(setCurrentLessonPlan(dto));
+      const response = await lessonPlanService.getLessonPlan(id);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || response.data?.errorCode || `HTTP ${response.status}: ${response.statusText}`;
+        setError(errorMessage);
+        setIsLoading(false);
+        return { success: false, error: errorMessage };
+      }
+
+      if (response.data.success && response.data.data) {
+        const dto = mapLessonPlanFromDto(response.data.data);
+        setCurrentLessonPlan(dto);
+        setIsLoading(false);
         return { success: true, data: dto };
       }
 
-      const errorMessage = response.error || response.message || 'Failed to fetch lesson plan';
-      dispatch(setError(errorMessage));
+      const errorMessage = response.data?.message || response.data?.errorCode || 'Failed to fetch lesson plan';
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch lesson plan';
-      dispatch(setError(errorMessage));
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     }
-  }, [dispatch]);
+  }, []);
 
   const createLessonPlan = useCallback(async (lessonPlan: LessonPlanPayload) => {
-    dispatch(setLoading(true));
+    setIsLoading(true);
+    setError(null);
     try {
-      const response = await apiClient.createLessonPlan(lessonPlan);
-      if (response.success) {
-        const dto = mapLessonPlanFromDto(response.data);
-        dispatch(addLessonPlan(dto));
+      const response = await lessonPlanService.createLessonPlan(lessonPlan);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || response.data?.errorCode || `HTTP ${response.status}: ${response.statusText}`;
+        setError(errorMessage);
+        setIsLoading(false);
+        return { success: false, error: errorMessage };
+      }
+
+      if (response.data.success && response.data.data) {
+        const dto = mapLessonPlanFromDto(response.data.data);
+        setLessonPlans(prev => [dto, ...prev]);
+        setTotal(prev => prev + 1);
+        setIsLoading(false);
         return { success: true, data: dto };
       }
 
-      const errorMessage = response.error || response.message || 'Failed to create lesson plan';
-      dispatch(setError(errorMessage));
+      const errorMessage = response.data?.message || response.data?.errorCode || 'Failed to create lesson plan';
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create lesson plan';
-      dispatch(setError(errorMessage));
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     }
-  }, [dispatch]);
+  }, []);
 
   const updateLessonPlanById = useCallback(async (id: string, lessonPlan: LessonPlanPayload) => {
-    dispatch(setLoading(true));
+    setIsLoading(true);
+    setError(null);
     try {
-      const response = await apiClient.updateLessonPlan(id, lessonPlan);
-      if (response.success) {
-        const dto = mapLessonPlanFromDto(response.data);
-        dispatch(updateLessonPlan(dto));
+      const response = await lessonPlanService.updateLessonPlan(id, lessonPlan);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || response.data?.errorCode || `HTTP ${response.status}: ${response.statusText}`;
+        setError(errorMessage);
+        setIsLoading(false);
+        return { success: false, error: errorMessage };
+      }
+
+      if (response.data.success && response.data.data) {
+        const dto = mapLessonPlanFromDto(response.data.data);
+        setLessonPlans(prev => prev.map(lp => lp.id === id ? dto : lp));
+        if (currentLessonPlan?.id === id) {
+          setCurrentLessonPlan(dto);
+        }
+        setIsLoading(false);
         return { success: true, data: dto };
       }
 
-      const errorMessage = response.error || response.message || 'Failed to update lesson plan';
-      dispatch(setError(errorMessage));
+      const errorMessage = response.data?.message || response.data?.errorCode || 'Failed to update lesson plan';
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to update lesson plan';
-      dispatch(setError(errorMessage));
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     }
-  }, [dispatch]);
+  }, [currentLessonPlan]);
 
   const deleteLessonPlanById = useCallback(async (id: string) => {
-    dispatch(setLoading(true));
+    setIsLoading(true);
+    setError(null);
     try {
-      const response = await apiClient.deleteLessonPlan(id);
-      if (response.success) {
-        dispatch(deleteLessonPlan(id));
+      const response = await lessonPlanService.deleteLessonPlan(id);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || response.data?.errorCode || `HTTP ${response.status}: ${response.statusText}`;
+        setError(errorMessage);
+        setIsLoading(false);
+        return { success: false, error: errorMessage };
+      }
+
+      if (response.data.success) {
+        setLessonPlans(prev => prev.filter(lp => lp.id !== id));
+        setTotal(prev => Math.max(0, prev - 1));
+        if (currentLessonPlan?.id === id) {
+          setCurrentLessonPlan(null);
+        }
+        setIsLoading(false);
         return { success: true };
       }
 
-      const errorMessage = response.error || response.message || 'Failed to delete lesson plan';
-      dispatch(setError(errorMessage));
+      const errorMessage = response.data?.message || response.data?.errorCode || 'Failed to delete lesson plan';
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to delete lesson plan';
-      dispatch(setError(errorMessage));
+      setError(errorMessage);
+      setIsLoading(false);
       return { success: false, error: errorMessage };
     }
-  }, [dispatch]);
+  }, [currentLessonPlan]);
 
   const applyFilters = useCallback((newFilters: LessonPlanFilters) => {
-    dispatch(setFilters(newFilters));
-  }, [dispatch]);
+    setFilters(newFilters);
+    setPage(1); 
+  }, []);
 
   const changePage = useCallback((newPage: number) => {
-    dispatch(setPage(newPage));
-  }, [dispatch]);
+    setPage(newPage);
+  }, []);
 
   const clearLessonPlanError = useCallback(() => {
-    dispatch(clearError());
-  }, [dispatch]);
+    setError(null);
+  }, []);
 
   return {
     lessonPlans,

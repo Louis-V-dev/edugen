@@ -79,7 +79,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     @Transactional(readOnly = true)
     public LessonPlanResponse findById(Long id) {
         LessonPlan lessonPlan = lessonPlanRepository.findById(id)
-                .filter(lp -> !Boolean.TRUE.equals(lp.getIsDeleted()))
+                .filter(lp -> !lp.getIsDeleted())
                 .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
         return toResponse(lessonPlan);
     }
@@ -98,7 +98,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         LessonPlan existing = lessonPlanRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
 
-        if (Boolean.TRUE.equals(existing.getIsDeleted())) {
+        if (existing.getIsDeleted()) {
             throw new RuntimeException("Lesson plan is deleted and cannot be updated");
         }
 
@@ -112,7 +112,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     public void delete(Long id) {
         LessonPlan lessonPlan = lessonPlanRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
-        if (!Boolean.TRUE.equals(lessonPlan.getIsDeleted())) {
+        if (!lessonPlan.getIsDeleted()) {
             lessonPlan.setIsDeleted(true);
             lessonPlanRepository.save(lessonPlan);
         }
@@ -122,7 +122,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     public LessonPlanResponse restore(Long id) {
         LessonPlan lessonPlan = lessonPlanRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
-        if (!Boolean.TRUE.equals(lessonPlan.getIsDeleted())) {
+        if (!lessonPlan.getIsDeleted()) {
             throw new RuntimeException("Lesson plan is not deleted");
         }
         lessonPlan.setIsDeleted(false);
@@ -142,7 +142,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     private void mapToEntity(LessonPlanRequest request, LessonPlan target, boolean isCreate) {
         Grade grade = gradeRepository.findById(request.getGradeId())
                 .orElseThrow(() -> new RuntimeException("Grade not found with id: " + request.getGradeId()));
-        if (Boolean.TRUE.equals(grade.getIsDeleted())) {
+        if (grade.getIsDeleted()) {
             throw new RuntimeException("Grade is deleted");
         }
         target.setGrade(grade);
@@ -151,7 +151,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         if (request.getLessonId() != null) {
             lesson = lessonRepository.findById(request.getLessonId())
                     .orElseThrow(() -> new RuntimeException("Lesson not found with id: " + request.getLessonId()));
-            if (Boolean.TRUE.equals(lesson.getIsDeleted())) {
+            if (lesson.getIsDeleted()) {
                 throw new RuntimeException("Lesson is deleted");
             }
         }

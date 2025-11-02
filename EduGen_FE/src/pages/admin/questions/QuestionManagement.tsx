@@ -5,8 +5,8 @@ import { QuestionFilters } from '../../../components/feature/question/QuestionFi
 import { QuestionList } from '../../../components/feature/question/QuestionList';
 import { QuestionFormModal } from '../../../components/feature/question/QuestionFormModal';
 import { useQuestions } from '../../../hooks/useQuestions';
-import { apiClient } from '../../../services/api';
-import type { Question, QuestionForm, QuestionFilters as FilterType, LevelResponse } from '../../../types';
+import { useQuestionMetadata } from '../../../hooks/useQuestionMetadata';
+import type { Question, QuestionForm, QuestionFilters as FilterType } from '../../../types';
 
 export const QuestionManagement = () => {
   const {
@@ -30,6 +30,8 @@ export const QuestionManagement = () => {
     clearError,
   } = useQuestions();
 
+  const { questionLevels, questionTypes, isLoading: isMetadataLoading, error: metadataError } = useQuestionMetadata();
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
@@ -37,29 +39,6 @@ export const QuestionManagement = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [filters, setFilters] = useState<FilterType>({});
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [questionLevels, setQuestionLevels] = useState<LevelResponse[]>([]);
-  const [questionTypes, setQuestionTypes] = useState<string[]>([]);
-
-  // Load metadata
-  useEffect(() => {
-    const loadMetadata = async () => {
-      try {
-        const [levelsRes, typesRes] = await Promise.all([
-          apiClient.getQuestionLevels(),
-          apiClient.getQuestionTypes(),
-        ]);
-        if (levelsRes.success && levelsRes.data) {
-          setQuestionLevels(levelsRes.data);
-        }
-        if (typesRes.success && typesRes.data) {
-          setQuestionTypes(typesRes.data);
-        }
-      } catch (err) {
-        console.error('Error loading metadata:', err);
-      }
-    };
-    loadMetadata();
-  }, []);
 
   // Fetch questions when filters or pagination change
   useEffect(() => {

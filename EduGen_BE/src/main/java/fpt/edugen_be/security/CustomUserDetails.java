@@ -1,7 +1,6 @@
 package fpt.edugen_be.security;
 
 import fpt.edugen_be.entity.Account;
-import fpt.edugen_be.entity.Role;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -12,9 +11,13 @@ import java.util.Collections;
 public class CustomUserDetails implements UserDetails {
 
     private Account account;
+    private String roleName;
 
     public CustomUserDetails(Account account) {
         this.account = account;
+        if (account != null && account.getRole() != null) {
+            this.roleName = account.getRole().getRoleName();
+        }
     }
 
     public CustomUserDetails() {
@@ -22,9 +25,8 @@ public class CustomUserDetails implements UserDetails {
 
     @Override
     public Collection<? extends GrantedAuthority> getAuthorities() {
-        Role role = account.getRole();
-        if(role != null) {
-            return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + role.getRoleName().toUpperCase()));
+        if (roleName != null && !roleName.isEmpty()) {
+            return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + roleName.toUpperCase()));
         }
         return Collections.emptyList();
     }

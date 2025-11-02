@@ -13,22 +13,15 @@ import {
 import {
   Login as LoginIcon,
 } from '@mui/icons-material';
-import { useNavigate, useLocation } from 'react-router-dom';
-import { apiClient } from '../../../services/api';
-
-interface LoginRequest {
-  username: string;
-  password: string;
-}
+import { useAuth } from '../../../hooks/useAuth';
+import type { LoginRequest } from '../../../types/admin/auth';
 
 export const LoginPage: React.FC = () => {
-  const navigate = useNavigate();
-  const location = useLocation();
+  const { login, isLoading } = useAuth({ type: 'admin' });
   const [formData, setFormData] = useState<LoginRequest>({
     username: '',
     password: '',
   });
-  const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleInputChange = (field: keyof LoginRequest, value: string) => {
@@ -59,37 +52,8 @@ export const LoginPage: React.FC = () => {
     }
 
     try {
-      setLoading(true);
       setError(null);
-      
-      console.log('Attempting admin login with:', { username: formData.username });
-      
-      // Call real API
-      const response = await apiClient.login(formData.username, formData.password);
-      
-      if (response.success && response.data?.token) {
-        console.log('Admin login successful', { role: response.data.role });
-        
-        // Store token (using access_token key to match what AdminLayout expects)
-        localStorage.setItem('access_token', response.data.token);
-        
-        // Store role if available
-        if (response.data.role) {
-          localStorage.setItem('user_role', response.data.role);
-          console.log('User role stored:', response.data.role);
-        }
-        
-        console.log('Admin token stored:', response.data.token);
-        
-        // Get the redirect path from location state (if redirected from protected route)
-        const from = (location.state as any)?.from || '/admin';
-        
-        // Redirect to admin dashboard or the original requested page
-        navigate(from, { replace: true });
-      } else {
-        throw new Error(response.message || 'Đăng nhập thất bại');
-      }
-      
+      await login(formData);
     } catch (err: any) {
       console.error('Error logging in:', err);
       
@@ -105,8 +69,6 @@ export const LoginPage: React.FC = () => {
       }
       
       setError(errorMessage);
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -231,7 +193,7 @@ export const LoginPage: React.FC = () => {
                   onChange={(e) => handleInputChange('username', e.target.value)}
                   required
                   placeholder="Tên đăng nhập admin"
-                  disabled={loading}
+                  disabled={isLoading}
                   sx={{
                     '& .MuiOutlinedInput-root': {
                       borderRadius: 2,
@@ -268,7 +230,7 @@ export const LoginPage: React.FC = () => {
                   onChange={(e) => handleInputChange('password', e.target.value)}
                   required
                   placeholder="Mật khẩu admin"
-                  disabled={loading}
+                  disabled={isLoading}
                   sx={{
                     '& .MuiOutlinedInput-root': {
                       borderRadius: 2,
@@ -303,7 +265,7 @@ export const LoginPage: React.FC = () => {
                   variant="outlined"
                   size="small"
                   onClick={handleFillAdmin}
-                  disabled={loading}
+                  disabled={isLoading}
                   sx={{ 
                     mb: 1,
                     py: 0.4,
@@ -332,8 +294,8 @@ export const LoginPage: React.FC = () => {
                   fullWidth
                   variant="contained"
                   size="large"
-                  disabled={loading}
-                  startIcon={loading ? <CircularProgress size={20} /> : <LoginIcon />}
+                  disabled={isLoading}
+                  startIcon={isLoading ? <CircularProgress size={20} /> : <LoginIcon />}
                   sx={{
                     py: 0.6,
                     fontSize: '0.85rem',
@@ -352,7 +314,7 @@ export const LoginPage: React.FC = () => {
                     }
                   }}
                 >
-                  {loading ? 'Đang đăng nhập...' : 'Đăng nhập Admin'}
+                  {isLoading ? 'Đang đăng nhập...' : 'Đăng nhập Admin'}
                 </Button>
               </Box>
             </CardContent>
