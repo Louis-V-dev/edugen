@@ -73,17 +73,30 @@ export function useAuth(options: UseAuthOptions = {}) {
     setIsLoading(true);
     try {
       const response = await authService.registerUser(data);
+      
       if (response?.data?.success === true && response.data.data) {
         notify.success(response?.data?.message || 'Đăng ký thành công');
+
+        // Extract token from response (register returns token + role)
+        const { token, role } = response.data.data;
+        console.log('Register response received:', { token, role });
         
-        // For client: auto-login after registration (admin doesn't auto-login)
-        if (type === 'client') {
-          // Note: Register endpoint may not return token, might need to login separately
-          console.log('Registration successful, redirecting to login');
-          navigate('/client/login');
+        // Save token to localStorage
+        localStorage.setItem('access_token', token);
+        
+        // Set token in axios headers
+        apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
+        
+        // Store role if available
+        if (role) {
+          localStorage.setItem('user_role', role);
+        }
+        
+        // Auto-login after registration - redirect based on type
+        if (type === 'admin') {
+          navigate('/admin');
         } else {
-          // Admin: just show success message
-          navigate('/admin/login');
+          navigate('/client');
         }
       } else {
         notify.error(response?.data?.message || 'Đăng ký thất bại');

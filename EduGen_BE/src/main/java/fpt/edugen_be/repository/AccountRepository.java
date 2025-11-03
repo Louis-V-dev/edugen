@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -19,4 +20,7 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
     Optional<Account> findByEmail(@Param("email") String email);
     
     boolean existsByEmail(String email);
+
+    @Query("SELECT a FROM Account a JOIN FETCH a.role WHERE a.role.roleName = :roleName AND a.deleted = false")
+    List<Account> findAllByRoleName(@Param("roleName") String roleName);
 }

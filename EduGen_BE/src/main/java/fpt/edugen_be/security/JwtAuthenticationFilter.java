@@ -36,13 +36,6 @@
                     String username = jwtTokenProvider.getUsernameFromJWT(jwt);
                     UserDetails userDetails = customUserDetailsService.loadUserByUsername(username);
 
-                    // Add debug logging
-                    System.out.println("User Authorities: " + userDetails.getAuthorities());
-                    System.out.println("Username: " + username);
-                    userDetails.getAuthorities().forEach(authority -> {
-                        System.out.println("Authority: " + authority.getAuthority());
-                    });
-
                     UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
 
                     authenticationToken.setDetails(

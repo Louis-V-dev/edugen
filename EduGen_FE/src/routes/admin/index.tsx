@@ -9,6 +9,8 @@ import { LessonManagement } from '../../pages/admin/lessons/LessonManagement';
 import { MatrixManagement } from '../../pages/admin/matrices/MatrixManagement';
 import { MatrixDetailManagement } from '../../pages/admin/matrix-details/MatrixDetailManagement';
 import { SettingsManagement } from '../../pages/admin/settings/SettingsManagement';
+import { TeacherAccountManagement } from '../../pages/admin/accounts/TeacherAccountManagement';
+import { StudentAccountManagement } from '../../pages/admin/accounts/StudentAccountManagement';
 
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
@@ -21,4 +23,6 @@ export const AdminRoutes: RouteObject[] = [
   { path: 'matrices', element: <MatrixManagement /> },
   { path: 'matrix-details', element: <MatrixDetailManagement /> },
   { path: 'settings', element: <SettingsManagement /> },
+  { path: 'accounts/teachers', element: <TeacherAccountManagement /> },
+  { path: 'accounts/students', element: <StudentAccountManagement /> },
 ];
