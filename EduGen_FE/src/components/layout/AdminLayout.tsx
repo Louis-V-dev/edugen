@@ -1,19 +1,19 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  BookOpen, 
-  HelpCircle, 
-  Users, 
-  Settings, 
-  BarChart3,
-  LogOut,
-  Menu,
-  X,
-  ChevronDown,
-  Layers,
-  Tag,
-  GraduationCap
+import {
+    LayoutDashboard,
+    BookOpen,
+    HelpCircle,
+    Users,
+    Settings,
+    BarChart3,
+    LogOut,
+    Menu,
+    X,
+    ChevronDown,
+    Layers,
+    Tag,
+    GraduationCap, Grid2x2Icon
 } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
@@ -138,6 +138,12 @@ export const AdminLayout: React.FC = () => {
       href: '/admin/question-types',
       icon: Tag,
       current: location.pathname.startsWith('/admin/question-types')
+    },
+    {
+      name: 'Quản lý ma trận',
+      href: '/admin/matrices',
+      icon: Grid2x2Icon,
+      current: location.pathname.startsWith('/admin/matrices')
     },
     {
       name: 'Quản lý người dùng',

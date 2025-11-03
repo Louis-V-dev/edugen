@@ -6,6 +6,8 @@ import { QuestionManagement } from '../../pages/admin/questions/QuestionManageme
 import { LevelManagement } from '../../pages/admin/levels/LevelManagement';
 import { QuestionTypeManagement } from '../../pages/admin/question-types/QuestionTypeManagement';
 import { LessonManagement } from '../../pages/admin/lessons/LessonManagement';
+import { MatrixManagement } from '../../pages/admin/matrices/MatrixManagement';
+import { MatrixDetailManagement } from '../../pages/admin/matrix-details/MatrixDetailManagement';
 import { SettingsManagement } from '../../pages/admin/settings/SettingsManagement';
 
 export const AdminRoutes: RouteObject[] = [
@@ -16,6 +18,7 @@ export const AdminRoutes: RouteObject[] = [
   { path: 'questions', element: <QuestionManagement /> },
   { path: 'levels', element: <LevelManagement /> },
   { path: 'question-types', element: <QuestionTypeManagement /> },
+  { path: 'matrices', element: <MatrixManagement /> },
+  { path: 'matrix-details', element: <MatrixDetailManagement /> },
   { path: 'settings', element: <SettingsManagement /> },
-  // Add more admin routes here
 ];

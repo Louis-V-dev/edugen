@@ -5,6 +5,7 @@ export * from './question';
 export * from './level';
 export * from './grade';
 export * from './question-type';
+export * from './matrix';
 export * from './api';
 export * from './form';
 export * from './filters';
