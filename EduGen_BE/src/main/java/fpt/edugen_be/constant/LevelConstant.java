@@ -1,15 +1,20 @@
 package fpt.edugen_be.constant;
 
 public class LevelConstant {
+    // API Paths
+    public static final String API_BASE_PATH = "/api/levels";
+    public static final String RESTORE_PATH = "/{id}/restore";
 
-    private LevelConstant() {
-        throw new IllegalStateException("Utility class");
-    }
+    // Swagger
+    public static final String SWAGGER_TAG_NAME = "Level Management";
+    public static final String SWAGGER_TAG_DESCRIPTION = "APIs quản lý mức độ (Level)";
 
-    public static final String RESOURCE_PATH = "/levels";
-    public static final String API_BASE_PATH = ApiConstant.API_BASE + RESOURCE_PATH;
-
-    public static final String SWAGGER_TAG_NAME = "Quản lý mức độ";
-    public static final String SWAGGER_TAG_DESCRIPTION = "API để quản lý mức độ";
+    // Messages
+    public static final String MESSAGE_SUCCESS_GET_ALL_LEVELS = "Lấy danh sách mức độ thành công";
+    public static final String MESSAGE_SUCCESS_GET_LEVEL = "Lấy thông tin mức độ thành công";
+    public static final String MESSAGE_SUCCESS_CREATE_LEVEL = "Tạo mức độ thành công";
+    public static final String MESSAGE_SUCCESS_UPDATE_LEVEL = "Cập nhật mức độ thành công";
+    public static final String MESSAGE_SUCCESS_DELETE_LEVEL = "Xóa mức độ thành công";
+    public static final String MESSAGE_SUCCESS_RESTORE_LEVEL = "Khôi phục mức độ thành công";
 }
 

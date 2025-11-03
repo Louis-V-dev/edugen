@@ -1,5 +1,6 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.MatrixDetailConstant;
 import fpt.edugen_be.dto.request.MatrixDetailRequest;
 import fpt.edugen_be.dto.response.MatrixDetailResponse;
@@ -10,12 +11,13 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
-@Tag(name = "Quản lý chi tiết ma trận", description = "API để quản lý chi tiết ma trận")
+@Tag(name = MatrixDetailConstant.SWAGGER_TAG_NAME, description = MatrixDetailConstant.SWAGGER_TAG_DESCRIPTION)
 @RequestMapping(MatrixDetailConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class MatrixDetailController {
@@ -23,39 +25,73 @@ public class MatrixDetailController {
     private final MatrixDetailService matrixDetailService;
 
     @GetMapping
-    @Operation(summary = "Lấy danh sách tất cả chi tiết ma trận")
-    public ResponseEntity<List<MatrixDetailResponse>> getAllMatrixDetails() {
-        return ResponseEntity.ok(matrixDetailService.findAll());
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy danh sách tất cả chi tiết ma trận đề")
+    public ResponseEntity<ApiResponse<List<MatrixDetailResponse>>> getAllMatrixDetails() {
+        List<MatrixDetailResponse> matrixDetails = matrixDetailService.findAll();
+        return ResponseEntity.ok(ApiResponse.<List<MatrixDetailResponse>>builder()
+                .success(true)
+                .message(MatrixDetailConstant.MESSAGE_SUCCESS_GET_ALL_MATRIX_DETAILS)
+                .data(matrixDetails)
+                .build());
     }
 
     @GetMapping("/{id}")
-    @Operation(summary = "Lấy thông tin chi tiết ma trận theo ID")
-    public ResponseEntity<MatrixDetailResponse> getMatrixDetailById(@PathVariable Long id) {
-        return ResponseEntity.ok(matrixDetailService.findById(id));
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy thông tin chi tiết ma trận đề theo ID")
+    public ResponseEntity<ApiResponse<MatrixDetailResponse>> getMatrixDetailById(@PathVariable Long id) {
+        MatrixDetailResponse matrixDetail = matrixDetailService.findById(id);
+        return ResponseEntity.ok(ApiResponse.<MatrixDetailResponse>builder()
+                .success(true)
+                .message(MatrixDetailConstant.MESSAGE_SUCCESS_GET_MATRIX_DETAIL)
+                .data(matrixDetail)
+                .build());
     }
 
     @PostMapping
-    @Operation(summary = "Tạo mới chi tiết ma trận")
-    public ResponseEntity<MatrixDetailResponse> createMatrixDetail(@Valid @RequestBody MatrixDetailRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(matrixDetailService.create(request));
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tạo mới chi tiết ma trận đề")
+    public ResponseEntity<ApiResponse<Void>> createMatrixDetail(@Valid @RequestBody MatrixDetailRequest request) {
+        matrixDetailService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.<Void>builder()
+                        .success(true)
+                        .message(MatrixDetailConstant.MESSAGE_SUCCESS_CREATE_MATRIX_DETAIL)
+                        .build());
     }
 
     @PutMapping("/{id}")
-    @Operation(summary = "Cập nhật chi tiết ma trận")
-    public ResponseEntity<MatrixDetailResponse> updateMatrixDetail(@PathVariable Long id, @Valid @RequestBody MatrixDetailRequest request) {
-        return ResponseEntity.ok(matrixDetailService.update(id, request));
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Cập nhật chi tiết ma trận đề")
+    public ResponseEntity<ApiResponse<Void>> updateMatrixDetail(@PathVariable Long id,
+            @Valid @RequestBody MatrixDetailRequest request) {
+        matrixDetailService.update(id, request);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message(MatrixDetailConstant.MESSAGE_SUCCESS_UPDATE_MATRIX_DETAIL)
+                .build());
     }
 
     @DeleteMapping("/{id}")
-    @Operation(summary = "Xóa mềm chi tiết ma trận")
-    public ResponseEntity<Void> deleteMatrixDetail(@PathVariable Long id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Xóa mềm chi tiết ma trận đề")
+    public ResponseEntity<ApiResponse<Void>> deleteMatrixDetail(@PathVariable Long id) {
         matrixDetailService.delete(id);
-        return ResponseEntity.noContent().build();
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message(MatrixDetailConstant.MESSAGE_SUCCESS_DELETE_MATRIX_DETAIL)
+                .build());
     }
 
-    @PutMapping("/{id}/restore")
-    @Operation(summary = "Khôi phục chi tiết ma trận đã xóa")
-    public ResponseEntity<MatrixDetailResponse> restoreMatrixDetail(@PathVariable Long id) {
-        return ResponseEntity.ok(matrixDetailService.restore(id));
+    @PutMapping(MatrixDetailConstant.RESTORE_PATH)
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Khôi phục chi tiết ma trận đề đã xóa")
+    public ResponseEntity<ApiResponse<Void>> restoreMatrixDetail(@PathVariable Long id) {
+        matrixDetailService.restore(id);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message(MatrixDetailConstant.MESSAGE_SUCCESS_RESTORE_MATRIX_DETAIL)
+                .build());
     }
 }
+
