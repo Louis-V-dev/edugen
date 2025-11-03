@@ -54,7 +54,7 @@ public class QuestionServiceImpl implements QuestionService {
 
     @Override
     public List<LevelResponse> getLevelList() {
-        return levelService.findAll();
+        return levelService.getAll();
     }
 
     @Override
