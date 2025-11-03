@@ -6,8 +6,8 @@ import fpt.edugen_be.dto.response.LevelResponse;
 import java.util.List;
 
 public interface LevelService {
-    List<LevelResponse> findAll();
-    LevelResponse findById(Long id);
+    List<LevelResponse> getAll();
+    LevelResponse getById(Long id);
     LevelResponse create(LevelRequest request);
     LevelResponse update(Long id, LevelRequest request);
     void delete(Long id);
