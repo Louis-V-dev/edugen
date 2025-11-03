@@ -13,13 +13,9 @@ public class LessonConstant {
     public static final String RESTORE_PATH = "/{id}/restore";
     
 
-
     public static final String SWAGGER_TAG_NAME = "Quản lý bài học";
     public static final String SWAGGER_TAG_DESCRIPTION = "API để quản lý bài học";
 
-    // =====================================
-    // Message
-    // =====================================
 
     // Failed Message
     public static final String MESSAGE_FAILED_LESSON_NOT_FOUND = "Không tìm thấy bài học";
@@ -36,9 +32,6 @@ public class LessonConstant {
     public static final String MESSAGE_SUCCESS_GET_ALL_LESSONS = "Lấy danh sách bài học thành công";
     public static final String MESSAGE_SUCCESS_RESTORE_LESSON = "Khôi phục bài học thành công";
 
-    // =====================================
-    // Log
-    // =====================================
 
     // Failed Log
     public static final String LOG_FAILED_LESSON_NOT_FOUND = "Lesson not found: {}";
@@ -59,9 +52,5 @@ public class LessonConstant {
     public static final String LOG_SUCCESS_UPDATE_LESSON = "Lesson updated successfully with ID: {}";
     public static final String LOG_SUCCESS_DELETE_LESSON = "Lesson deleted successfully with ID: {}";
     public static final String LOG_SUCCESS_RESTORE_LESSON = "Lesson restored successfully with ID: {}";
-    
-    // Validation Messages
-    public static final String MESSAGE_FAILED_INVALID_LESSON_NOT_FOUND = "Bài học không tồn tại";
-    public static final String MESSAGE_FAILED_INVALID_LESSON_NOT_DELETED = "Bài học chưa được xóa";
 }
 

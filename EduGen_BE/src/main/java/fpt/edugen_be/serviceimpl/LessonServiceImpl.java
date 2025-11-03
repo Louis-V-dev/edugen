@@ -104,7 +104,7 @@ public class LessonServiceImpl implements LessonService {
         Lesson lesson = getLessonEntityById(id);
         if (!lesson.isDeleted()) {
             log.warn(LessonConstant.LOG_FAILED_RESTORE_LESSON, id);
-            throw new IllegalStateException(LessonConstant.MESSAGE_FAILED_INVALID_LESSON_NOT_DELETED);
+            throw new IllegalStateException(LessonConstant.MESSAGE_FAILED_RESTORE_LESSON);
         }
         lesson.setDeleted(false);
         lessonRepository.save(lesson);
@@ -116,7 +116,7 @@ public class LessonServiceImpl implements LessonService {
         return lessonRepository.findById(id)
                 .orElseThrow(() -> {
                     log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, id);
-                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_INVALID_LESSON_NOT_FOUND);
+                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
                 });
     }
 
