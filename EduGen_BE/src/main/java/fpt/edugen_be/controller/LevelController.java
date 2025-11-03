@@ -28,7 +28,7 @@ public class LevelController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách tất cả mức độ")
     public ResponseEntity<ApiResponse<List<LevelResponse>>> getAllLevels() {
-        List<LevelResponse> levels = levelService.getAll();
+        List<LevelResponse> levels = levelService.findAll();
         return ResponseEntity.ok(ApiResponse.<List<LevelResponse>>builder()
                 .success(true)
                 .message(LevelConstant.MESSAGE_SUCCESS_GET_ALL_LEVELS)
@@ -40,7 +40,7 @@ public class LevelController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy thông tin mức độ theo ID")
     public ResponseEntity<ApiResponse<LevelResponse>> getLevelById(@PathVariable Long id) {
-        LevelResponse level = levelService.getById(id);
+        LevelResponse level = levelService.findById(id);
         return ResponseEntity.ok(ApiResponse.<LevelResponse>builder()
                 .success(true)
                 .message(LevelConstant.MESSAGE_SUCCESS_GET_LEVEL)
