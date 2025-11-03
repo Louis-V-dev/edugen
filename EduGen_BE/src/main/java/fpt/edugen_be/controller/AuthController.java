@@ -2,12 +2,14 @@ package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.AuthConstant;
+import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.request.LoginRequest;
-import fpt.edugen_be.dto.response.LoginResponse;
-import fpt.edugen_be.service.AuthenticateService;
+import fpt.edugen_be.dto.response.AuthResponseDTO;
+import fpt.edugen_be.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.AllArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -17,18 +19,29 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Tag(name = AuthConstant.SWAGGER_TAG_NAME, description = AuthConstant.SWAGGER_TAG_DESCRIPTION)
 @RequestMapping(AuthConstant.API_BASE_PATH)
+@AllArgsConstructor
 public class AuthController {
 
-    @Autowired
-    private AuthenticateService authenticateService;
+    private final AuthService authService;
 
     @Operation(summary = "Đăng nhập người dùng", description = "Xác thực người dùng và trả về JWT token nếu thành công.")
     @PostMapping("/login")
-    public ResponseEntity<ApiResponse<LoginResponse>> login(@RequestBody LoginRequest loginRequest) {
-        return ResponseEntity.ok(ApiResponse.<LoginResponse>builder()
-                .data(authenticateService.login(loginRequest))
+    public ResponseEntity<ApiResponse<AuthResponseDTO>> login(@RequestBody LoginRequest loginRequest) {
+        return ResponseEntity.ok(ApiResponse.<AuthResponseDTO>builder()
+                .data(authService.login(loginRequest))
                 .success(true)
-                .message("Login Thành Công")
+                .message(AuthConstant.MESSAGE_SUCCESS_LOGIN)
                 .build());
+    }
+
+    @Operation(summary = "Đăng ký tài khoản mới", description = "Tạo tài khoản học sinh mới trong hệ thống.")
+    @PostMapping("/register")
+    public ResponseEntity<ApiResponse<AuthResponseDTO>> register(@RequestBody AccountRequest registerRequest) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.<AuthResponseDTO>builder()
+                        .data(authService.register(registerRequest))
+                        .success(true)
+                        .message(AuthConstant.MESSAGE_SUCCESS_REGISTER)
+                        .build());
     }
 }

@@ -1,5 +1,6 @@
 package fpt.edugen_be.security;
 
+import fpt.edugen_be.entity.Account;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
@@ -29,22 +30,30 @@ public class JwtTokenProvider {
     }
 
     public String generateToken(Authentication authentication) {
-        //lớp tự định nghĩa (implement UserDetails) để lưu thông tin user
-
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
-
         Date now = new Date();
+        Date expiryDate = new Date(now.getTime() + jwtExpirationInMs);
+        return Jwts.builder()
+                .setSubject(userDetails.getUsername())
+                .claim("role", userDetails.getAuthorities())
+                .setExpiration(expiryDate)
+                .setIssuedAt(now)
+                .signWith(key)
+                .compact();
+    }
 
-        //expiryDate: thời gian token hết hạn (current time + thời gian sống của token).
+    public String generateTokenByAccount(Account account) {
+        CustomUserDetails userDetails = new CustomUserDetails(account);
+        Date now = new Date();
         Date expiryDate = new Date(now.getTime() + jwtExpirationInMs);
 
         return Jwts.builder()
-                .setSubject(userDetails.getUsername()) // thông tin chính của token
-                .claim("role", userDetails.getAuthorities()) // thêm role vào payload, userDetails.getAuthorities(): lấy danh sách quyền của user
-                .setExpiration(expiryDate) // thời gian hết hạn
-                .setIssuedAt(now) // thời gian phát hành
-                .signWith(key) // ký token bằng key
-                .compact(); // trả về token dạng String
+                .setSubject(userDetails.getUsername())
+                .claim("role", userDetails.getAuthorities())
+                .setExpiration(expiryDate)
+                .setIssuedAt(now)
+                .signWith(key)
+                .compact();
     }
 
     public String getUsernameFromJWT(String token) {

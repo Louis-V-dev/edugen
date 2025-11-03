@@ -7,7 +7,7 @@ import lombok.*;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class LoginResponse {
+public class AuthResponseDTO {
     private String token;
     private String role; // Role name (ADMIN, TEACHER, STUDENT)
 }

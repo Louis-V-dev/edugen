@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useForm, Controller } from 'react-hook-form';
 import {
   Box,
   Card,
@@ -14,130 +15,55 @@ import {
   PersonAdd as RegisterIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../../hooks/useAuth';
+import type { RegisterUserRequest } from '../../../types/admin/auth';
 
-// Mock data for testing
-const mockUsers = [
-  { username: 'admin', password: 'admin123', role: 'admin' },
-  { username: 'teacher', password: 'teacher123', role: 'teacher' },
-  { username: 'student', password: 'student123', role: 'student' },
-  { username: 'user1', password: '123456', role: 'student' },
-  { username: 'user2', password: '123456', role: 'teacher' },
-  { username: 'test', password: 'test123', role: 'student' },
-];
-
-interface RegisterRequest {
+interface RegisterFormData {
   username: string;
   email: string;
   password: string;
   confirmPassword: string;
-  fullName: string;
-}
-
-interface RegisterResponse {
-  data: {
-    token: string;
-    user: {
-      username: string;
-      email: string;
-      fullName: string;
-      role: string;
-    };
-  };
 }
 
 const ClientRegister: React.FC = () => {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState<RegisterRequest>({
-    username: '',
-    email: '',
-    password: '',
-    confirmPassword: '',
-    fullName: '',
-  });
-  const [loading, setLoading] = useState<boolean>(false);
+  const { registerUser, isLoading } = useAuth({ type: 'client' });
   const [error, setError] = useState<string | null>(null);
 
-  const handleInputChange = (field: keyof RegisterRequest, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
+  const {
+    control,
+    handleSubmit,
+    watch,
+    formState: { errors },
+  } = useForm<RegisterFormData>({
+    defaultValues: {
+      username: '',
+      email: '',
+      password: '',
+      confirmPassword: '',
+    },
+  });
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    // Validation
-    if (!formData.username.trim()) {
-      setError('Vui lòng nhập tên đăng nhập');
-      return;
-    }
-    
-    if (!formData.email.trim()) {
-      setError('Vui lòng nhập email');
-      return;
-    }
-    
-    if (!formData.fullName.trim()) {
-      setError('Vui lòng nhập họ tên');
-      return;
-    }
-    
-    if (!formData.password.trim()) {
-      setError('Vui lòng nhập mật khẩu');
-      return;
-    }
-    
-    if (formData.password !== formData.confirmPassword) {
-      setError('Mật khẩu xác nhận không khớp');
-      return;
-    }
-    
-    if (formData.password.length < 6) {
-      setError('Mật khẩu phải có ít nhất 6 ký tự');
-      return;
-    }
+  const password = watch('password');
 
+  const onSubmit = async (data: RegisterFormData) => {
+    setError(null);
     try {
-      setLoading(true);
-      setError(null);
-      
-      console.log('Attempting register with:', formData);
-      
-      // Mock register logic - check if username already exists
-      const existingUser = mockUsers.find(u => u.username === formData.username);
-      if (existingUser) {
-        throw new Error('Tên đăng nhập đã tồn tại');
-      }
-      
-      // Mock successful registration
-      const mockResponse: RegisterResponse = {
-        data: {
-          token: `mock-token-${formData.username}-${Date.now()}`,
-          user: {
-            username: formData.username,
-            email: formData.email,
-            fullName: formData.fullName,
-            role: 'student', // Default role for new users
-          }
-        }
+      const registerData: RegisterUserRequest = {
+        username: data.username.trim(),
+        email: data.email.trim(),
+        password: data.password,
+       
       };
       
-      console.log('Register response:', mockResponse);
-      
-      // Store token and user info
-      localStorage.setItem('token', mockResponse.data.token);
-      localStorage.setItem('user', JSON.stringify(mockResponse.data.user));
-      console.log('Token stored:', mockResponse.data.token);
-      
-      // Redirect to home
-      navigate('/');
-      
-    } catch (err) {
+      await registerUser(registerData);
+
+    } catch (err: any) {
       console.error('Error registering:', err);
-      setError(err instanceof Error ? err.message : 'Có lỗi xảy ra khi đăng ký');
-    } finally {
-      setLoading(false);
+      // Error message đã được notify trong useAuth hook
+      if (err.response?.data?.message) {
+        setError(err.response.data.message);
+      }
     }
   };
 
@@ -258,188 +184,218 @@ const ClientRegister: React.FC = () => {
               )}
 
               {/* Form */}
-              <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 0.8 }}>
-                {/* Full Name */}
-                <TextField
-                  fullWidth
-                  value={formData.fullName}
-                  onChange={(e) => handleInputChange('fullName', e.target.value)}
-                  required
-                  placeholder="Họ và tên"
-                  disabled={loading}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: 2,
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      border: 'none',
-                      borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                      },
-                      '&.Mui-focused': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                        borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                      },
-                      '& fieldset': {
-                        border: 'none'
-                      }
-                    },
-                    '& .MuiInputBase-input': {
-                      color: 'white',
-                      '&::placeholder': {
-                        color: 'rgba(255, 255, 255, 0.7)',
-                        opacity: 1
-                      }
-                    },
+              <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ display: 'flex', flexDirection: 'column', gap: 0.8 }}>
+                {/* Username */}
+                <Controller
+                  name="username"
+                  control={control}
+                  rules={{ 
+                    required: 'Vui lòng nhập tên đăng nhập',
+                    minLength: {
+                      value: 3,
+                      message: 'Tên đăng nhập phải có ít nhất 3 ký tự'
+                    }
                   }}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      fullWidth
+                      required
+                      placeholder="Tên đăng nhập"
+                      disabled={isLoading}
+                      error={!!errors.username}
+                      helperText={errors.username?.message}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          border: 'none',
+                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
+                          },
+                          '&.Mui-focused': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
+                          },
+                          '& fieldset': {
+                            border: 'none'
+                          }
+                        },
+                        '& .MuiInputBase-input': {
+                          color: 'white',
+                          '&::placeholder': {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            opacity: 1
+                          }
+                        },
+                        '& .MuiFormHelperText-root': {
+                          color: 'rgba(255, 255, 255, 0.8)'
+                        }
+                      }}
+                    />
+                  )}
                 />
 
                 {/* Email */}
-                <TextField
-                  fullWidth
-                  type="email"
-                  value={formData.email}
-                  onChange={(e) => handleInputChange('email', e.target.value)}
-                  required
-                  placeholder="Email"
-                  disabled={loading}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: 2,
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      border: 'none',
-                      borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                      },
-                      '&.Mui-focused': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                        borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                      },
-                      '& fieldset': {
-                        border: 'none'
-                      }
-                    },
-                    '& .MuiInputBase-input': {
-                      color: 'white',
-                      '&::placeholder': {
-                        color: 'rgba(255, 255, 255, 0.7)',
-                        opacity: 1
-                      }
-                    },
+                <Controller
+                  name="email"
+                  control={control}
+                  rules={{ 
+                    required: 'Vui lòng nhập email',
+                    pattern: {
+                      value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                      message: 'Email không hợp lệ'
+                    }
                   }}
-                />
-
-                {/* Username */}
-                <TextField
-                  fullWidth
-                  value={formData.username}
-                  onChange={(e) => handleInputChange('username', e.target.value)}
-                  required
-                  placeholder="Tên đăng nhập"
-                  disabled={loading}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: 2,
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      border: 'none',
-                      borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                      },
-                      '&.Mui-focused': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                        borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                      },
-                      '& fieldset': {
-                        border: 'none'
-                      }
-                    },
-                    '& .MuiInputBase-input': {
-                      color: 'white',
-                      '&::placeholder': {
-                        color: 'rgba(255, 255, 255, 0.7)',
-                        opacity: 1
-                      }
-                    },
-                  }}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      fullWidth
+                      type="email"
+                      required
+                      placeholder="Email"
+                      disabled={isLoading}
+                      error={!!errors.email}
+                      helperText={errors.email?.message}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          border: 'none',
+                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
+                          },
+                          '&.Mui-focused': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
+                          },
+                          '& fieldset': {
+                            border: 'none'
+                          }
+                        },
+                        '& .MuiInputBase-input': {
+                          color: 'white',
+                          '&::placeholder': {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            opacity: 1
+                          }
+                        },
+                        '& .MuiFormHelperText-root': {
+                          color: 'rgba(255, 255, 255, 0.8)'
+                        }
+                      }}
+                    />
+                  )}
                 />
 
                 {/* Password */}
-                <TextField
-                  fullWidth
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) => handleInputChange('password', e.target.value)}
-                  required
-                  placeholder="Mật khẩu"
-                  disabled={loading}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: 2,
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      border: 'none',
-                      borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                      },
-                      '&.Mui-focused': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                        borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                      },
-                      '& fieldset': {
-                        border: 'none'
-                      }
-                    },
-                    '& .MuiInputBase-input': {
-                      color: 'white',
-                      '&::placeholder': {
-                        color: 'rgba(255, 255, 255, 0.7)',
-                        opacity: 1
-                      }
-                    },
+                <Controller
+                  name="password"
+                  control={control}
+                  rules={{ 
+                    required: 'Vui lòng nhập mật khẩu',
+                    minLength: {
+                      value: 6,
+                      message: 'Mật khẩu phải có ít nhất 6 ký tự'
+                    }
                   }}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      fullWidth
+                      type="password"
+                      required
+                      placeholder="Mật khẩu"
+                      disabled={isLoading}
+                      error={!!errors.password}
+                      helperText={errors.password?.message}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          border: 'none',
+                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
+                          },
+                          '&.Mui-focused': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
+                          },
+                          '& fieldset': {
+                            border: 'none'
+                          }
+                        },
+                        '& .MuiInputBase-input': {
+                          color: 'white',
+                          '&::placeholder': {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            opacity: 1
+                          }
+                        },
+                        '& .MuiFormHelperText-root': {
+                          color: 'rgba(255, 255, 255, 0.8)'
+                        }
+                      }}
+                    />
+                  )}
                 />
 
                 {/* Confirm Password */}
-                <TextField
-                  fullWidth
-                  type="password"
-                  value={formData.confirmPassword}
-                  onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
-                  required
-                  placeholder="Xác nhận mật khẩu"
-                  disabled={loading}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: 2,
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      border: 'none',
-                      borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                      },
-                      '&.Mui-focused': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                        borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                      },
-                      '& fieldset': {
-                        border: 'none'
-                      }
-                    },
-                    '& .MuiInputBase-input': {
-                      color: 'white',
-                      '&::placeholder': {
-                        color: 'rgba(255, 255, 255, 0.7)',
-                        opacity: 1
-                      }
-                    },
+                <Controller
+                  name="confirmPassword"
+                  control={control}
+                  rules={{ 
+                    required: 'Vui lòng xác nhận mật khẩu',
+                    validate: (value) => 
+                      value === password || 'Mật khẩu xác nhận không khớp'
                   }}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      fullWidth
+                      type="password"
+                      required
+                      placeholder="Xác nhận mật khẩu"
+                      disabled={isLoading}
+                      error={!!errors.confirmPassword}
+                      helperText={errors.confirmPassword?.message}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          border: 'none',
+                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
+                          },
+                          '&.Mui-focused': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
+                          },
+                          '& fieldset': {
+                            border: 'none'
+                          }
+                        },
+                        '& .MuiInputBase-input': {
+                          color: 'white',
+                          '&::placeholder': {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            opacity: 1
+                          }
+                        },
+                        '& .MuiFormHelperText-root': {
+                          color: 'rgba(255, 255, 255, 0.8)'
+                        }
+                      }}
+                    />
+                  )}
                 />
 
                 {/* Submit Button */}
@@ -448,8 +404,8 @@ const ClientRegister: React.FC = () => {
                   fullWidth
                   variant="contained"
                   size="large"
-                  disabled={loading}
-                  startIcon={loading ? <CircularProgress size={20} /> : <RegisterIcon />}
+                  disabled={isLoading}
+                  startIcon={isLoading ? <CircularProgress size={20} /> : <RegisterIcon />}
                   sx={{
                     py: 0.6,
                     fontSize: '0.85rem',
@@ -468,7 +424,7 @@ const ClientRegister: React.FC = () => {
                     }
                   }}
                 >
-                  {loading ? 'Đang đăng ký...' : 'Đăng ký'}
+                  {isLoading ? 'Đang đăng ký...' : 'Đăng ký'}
                 </Button>
 
                 {/* Login Button */}
@@ -476,7 +432,7 @@ const ClientRegister: React.FC = () => {
                   fullWidth
                   variant="outlined"
                   onClick={handleLogin}
-                  disabled={loading}
+                  disabled={isLoading}
                   sx={{ 
                     py: 0.6,
                     fontSize: '0.85rem',

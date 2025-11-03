@@ -28,7 +28,7 @@ public class MatrixController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách tất cả ma trận đề")
     public ResponseEntity<ApiResponse<List<MatrixResponse>>> getAllMatrices() {
-        List<MatrixResponse> matrices = matrixService.findAll();
+        List<MatrixResponse> matrices = matrixService.getAll();
         return ResponseEntity.ok(ApiResponse.<List<MatrixResponse>>builder()
                 .success(true)
                 .message(MatrixConstant.MESSAGE_SUCCESS_GET_ALL_MATRICES)
@@ -40,7 +40,7 @@ public class MatrixController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy thông tin ma trận đề theo ID")
     public ResponseEntity<ApiResponse<MatrixResponse>> getMatrixById(@PathVariable Long id) {
-        MatrixResponse matrix = matrixService.findById(id);
+        MatrixResponse matrix = matrixService.getById(id);
         return ResponseEntity.ok(ApiResponse.<MatrixResponse>builder()
                 .success(true)
                 .message(MatrixConstant.MESSAGE_SUCCESS_GET_MATRIX)

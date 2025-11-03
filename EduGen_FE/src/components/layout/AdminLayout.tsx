@@ -1,19 +1,21 @@
 import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import {
-    LayoutDashboard,
-    BookOpen,
-    HelpCircle,
-    Users,
-    Settings,
-    BarChart3,
-    LogOut,
-    Menu,
-    X,
-    ChevronDown,
-    Layers,
-    Tag,
-    GraduationCap, Grid2x2Icon
+import { 
+  LayoutDashboard, 
+  BookOpen, 
+  HelpCircle, 
+  Users, 
+  Settings, 
+  BarChart3,
+  LogOut,
+  Menu,
+  X,
+  ChevronDown,
+  Layers,
+  Tag,
+  GraduationCap,
+  UserCheck,
+  UserCog, Grid2x2Icon
 } from 'lucide-react';
 
 export const AdminLayout: React.FC = () => {
@@ -140,16 +142,22 @@ export const AdminLayout: React.FC = () => {
       current: location.pathname.startsWith('/admin/question-types')
     },
     {
+      name: 'Quản lý tài khoản giáo viên',
+      href: '/admin/accounts/teachers',
+      icon: UserCheck,
+      current: location.pathname.startsWith('/admin/accounts/teachers')
+    },
+    {
+      name: 'Quản lý tài khoản học sinh',
+      href: '/admin/accounts/students',
+      icon: UserCog,
+      current: location.pathname.startsWith('/admin/accounts/students')
+    },
+    {
       name: 'Quản lý ma trận',
       href: '/admin/matrices',
       icon: Grid2x2Icon,
       current: location.pathname.startsWith('/admin/matrices')
-    },
-    {
-      name: 'Quản lý người dùng',
-      href: '/admin/users',
-      icon: Users,
-      current: location.pathname.startsWith('/admin/users')
     },
     {
       name: 'Báo cáo thống kê',

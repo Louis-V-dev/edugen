@@ -17,11 +17,8 @@ export interface RegisterUserRequest {
 }
 
 export interface RegisterUserResponse {
-  id: string;
-  username: string;
-  email: string;
-  roleName: string;
-  deleted: boolean;
+  token: string;
+  role: string; // ADMIN, TEACHER, STUDENT
 }
 
 export interface LogoutRequest {

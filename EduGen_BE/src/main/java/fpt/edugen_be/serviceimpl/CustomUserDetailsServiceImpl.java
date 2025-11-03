@@ -33,16 +33,6 @@ public class CustomUserDetailsServiceImpl implements UserDetailsService {
             throw new UsernameNotFoundException("User account has been deleted: " + username);
         }
 
-        // Log role information for debugging
-        if (account.getRole() != null) {
-            System.out.println("Account role name: " + account.getRole().getRoleName());
-        } else {
-            System.out.println("WARNING: Account role is null for username: " + username);
-        }
-
-        CustomUserDetails userDetails = new CustomUserDetails(account);
-        System.out.println("UserDetails authorities: " + userDetails.getAuthorities());
-
-        return userDetails;
+        return new CustomUserDetails(account);
     }
 }
