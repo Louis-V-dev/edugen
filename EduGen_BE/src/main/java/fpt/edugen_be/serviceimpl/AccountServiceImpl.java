@@ -8,10 +8,13 @@ import fpt.edugen_be.entity.Role;
 import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.AccountRepository;
+import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.service.AccountService;
 import fpt.edugen_be.service.RoleService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import java.util.List;
@@ -102,6 +105,27 @@ public class AccountServiceImpl implements AccountService {
         Account account = toEntity(request, role);
         accountRepository.save(account);
         log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
+    }
+
+    @Override
+    public AccountResponse getCurrentAccount() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        
+        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails)) {
+            log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
+            throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+        }
+        
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        Account account = userDetails.getAccount();
+        
+        if (account == null) {
+            log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
+            throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+        }
+        
+        log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_FOUND, account.getId());
+        return toResponse(account);
     }
 
 

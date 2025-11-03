@@ -11,6 +11,7 @@ import { MatrixDetailManagement } from '../../pages/admin/matrix-details/MatrixD
 import { SettingsManagement } from '../../pages/admin/settings/SettingsManagement';
 import { TeacherAccountManagement } from '../../pages/admin/accounts/TeacherAccountManagement';
 import { StudentAccountManagement } from '../../pages/admin/accounts/StudentAccountManagement';
+import { Profile } from '../../pages/admin/profile/Profile';
 
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
@@ -25,4 +26,5 @@ export const AdminRoutes: RouteObject[] = [
   { path: 'settings', element: <SettingsManagement /> },
   { path: 'accounts/teachers', element: <TeacherAccountManagement /> },
   { path: 'accounts/students', element: <StudentAccountManagement /> },
+  { path: 'profile', element: <Profile /> },
 ];

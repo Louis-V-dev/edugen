@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { notify } from '../components/common/Toast';
 import { AxiosError } from 'axios';
-import { apiClient } from '../services/api';
+import { useAuthStore } from '../store/useAuthStore';
 import type { LoginRequest, RegisterUserRequest, LogoutRequest } from '../types/admin/auth';
 import { API_BASE_URL } from '../constants/apiConstants';
 
@@ -31,16 +31,15 @@ export function useAuth(options: UseAuthOptions = {}) {
         const { token, role } = response.data.data;
         console.log('Tokens received:', { token, role });
         
-        // Save token to localStorage
-        localStorage.setItem('access_token', token);
-        
-        // Set token in axios headers
-        apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-        
-        // Store role if available
-        if (role) {
-          localStorage.setItem('user_role', role);
-        }
+        // Save to Zustand store
+        useAuthStore.getState().setAuth(
+          token,
+          null, // refreshToken not provided in login response
+          {
+            username: data.username,
+            role: role || 'STUDENT',
+          }
+        );
         
         // Redirect based on type
         if (type === 'admin') {
@@ -81,16 +80,16 @@ export function useAuth(options: UseAuthOptions = {}) {
         const { token, role } = response.data.data;
         console.log('Register response received:', { token, role });
         
-        // Save token to localStorage
-        localStorage.setItem('access_token', token);
-        
-        // Set token in axios headers
-        apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-        
-        // Store role if available
-        if (role) {
-          localStorage.setItem('user_role', role);
-        }
+        // Save to Zustand store
+        useAuthStore.getState().setAuth(
+          token,
+          null, // refreshToken not provided in register response
+          {
+            username: data.username,
+            email: data.email,
+            role: role || 'STUDENT',
+          }
+        );
         
         // Auto-login after registration - redirect based on type
         if (type === 'admin') {
@@ -119,23 +118,14 @@ export function useAuth(options: UseAuthOptions = {}) {
   const logout = async () => {
     setIsLoading(true);
     try {
-      // Get user from localStorage to get userId if needed
-      const userStr = localStorage.getItem('user');
-      let userId: string | undefined;
+      // Get user from store to get userId if needed
+      const user = useAuthStore.getState().user;
+      const token = useAuthStore.getState().token;
       
-      if (userStr) {
-        try {
-          const user = JSON.parse(userStr);
-          userId = user.id;
-        } catch {
-          // Ignore parse errors
-        }
-      }
-      
-      if (userId) {
+      if (user?.id && token) {
         // Call logout API if userId available
         try {
-          const logoutData: LogoutRequest = { token: localStorage.getItem('access_token') || undefined };
+          const logoutData: LogoutRequest = { token };
           const response = await authService.logout(logoutData);
           if (response?.data?.success) {
             notify.success(response?.data?.message || 'Đăng xuất thành công');
@@ -149,12 +139,8 @@ export function useAuth(options: UseAuthOptions = {}) {
       console.error('Logout error:', error);
       // Continue with client-side logout even if there's an error
     } finally {
-      // Clear tokens and user data
-      delete apiClient.defaults.headers.common['Authorization'];
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
-      localStorage.removeItem('user');
-      localStorage.removeItem('user_role');
+      // Clear auth from Zustand store
+      useAuthStore.getState().clearAuth();
       setIsLoading(false);
       
       // Redirect based on type

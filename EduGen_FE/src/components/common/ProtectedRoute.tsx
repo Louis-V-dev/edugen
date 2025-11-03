@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
+import { useAuthStore } from '../../store/useAuthStore';
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -18,7 +19,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
 
   useEffect(() => {
     const checkAuthentication = async () => {
-      const token = window.localStorage.getItem('access_token');
+      const token = useAuthStore.getState().token;
       
       if (!token) {
         console.warn('⚠️ No access token found, redirecting to login');

@@ -24,4 +24,6 @@ public interface AccountService {
 
     void createStudent(AccountRequest request);
 
+    AccountResponse getCurrentAccount();
+
 }

@@ -90,5 +90,16 @@ export const accountService = {
       throw new Error(response.data?.message || 'Không thể tạo tài khoản học sinh');
     }
   },
+
+  getCurrentUser: async (): Promise<AccountResponse> => {
+    const response = await apiClient.get<ApiResponse<AccountResponse>>(`${API_BASE}/me`);
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+    if (response.data?.success && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response.data?.message || 'Không thể tải thông tin tài khoản');
+  },
 };
 

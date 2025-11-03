@@ -1,12 +1,16 @@
 import React from 'react';
 import { Outlet } from 'react-router-dom';
+import { Header } from './Header';
+import { Footer } from './Footer';
 
 export const LayoutClient: React.FC = () => {
   return (
-    <div>
-      <header>Client Header</header>
-      <Outlet />
-      <footer>Client Footer</footer>
+    <div className="min-h-screen flex flex-col">
+      <Header />
+      <main className="flex-1">
+        <Outlet />
+      </main>
+      <Footer />
     </div>
   );
 };
