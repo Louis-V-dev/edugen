@@ -1,104 +1,68 @@
 package fpt.edugen_be.controller;
 
-import fpt.edugen_be.base.ApiResponse;
-import fpt.edugen_be.constant.QuestionTypeConstant;
-import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.dto.request.QuestionTypeRequest;
+import fpt.edugen_be.dto.response.QuestionTypeResponse;
+import fpt.edugen_be.service.QuestionTypeService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.Arrays;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping(QuestionTypeConstant.API_BASE_PATH)
+@Tag(name = "Quản lý loại câu hỏi", description = "API để quản lý loại câu hỏi")
+@RequestMapping("/api/question-types")
 @RequiredArgsConstructor
-@Slf4j
 public class QuestionTypeController {
 
+    private final QuestionTypeService questionTypeService;
+
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public ResponseEntity<ApiResponse<List<String>>> getAllQuestionTypes() {
-        List<String> questionTypes = Arrays.stream(QuestionTypeEnums.values())
-                .map(Enum::name)
-                .collect(Collectors.toList());
-        
-        return ResponseEntity.ok(ApiResponse.<List<String>>builder()
-                .success(true)
-                .message("Lấy danh sách loại câu hỏi thành công")
-                .data(questionTypes)
-                .build());
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Lấy danh sách tất cả loại câu hỏi")
+    public ResponseEntity<List<QuestionTypeResponse>> getAllQuestionTypes() {
+        return ResponseEntity.ok(questionTypeService.findAll());
     }
 
-    @GetMapping("/details")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public ResponseEntity<ApiResponse<List<QuestionTypeDetail>>> getQuestionTypeDetails() {
-        List<QuestionTypeDetail> details = Arrays.stream(QuestionTypeEnums.values())
-                .map(type -> QuestionTypeDetail.builder()
-                        .name(type.name())
-                        .displayName(getDisplayName(type))
-                        .description(getDescription(type))
-                        .build())
-                .collect(Collectors.toList());
-        
-        return ResponseEntity.ok(ApiResponse.<List<QuestionTypeDetail>>builder()
-                .success(true)
-                .message("Lấy chi tiết loại câu hỏi thành công")
-                .data(details)
-                .build());
+    @GetMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Lấy thông tin loại câu hỏi theo ID")
+    public ResponseEntity<QuestionTypeResponse> getQuestionTypeById(@PathVariable Long id) {
+        return ResponseEntity.ok(questionTypeService.findById(id));
     }
 
-    @GetMapping("/{name}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public ResponseEntity<ApiResponse<QuestionTypeDetail>> getQuestionTypeByName(
-            @PathVariable String name) {
-        try {
-            QuestionTypeEnums type = QuestionTypeEnums.valueOf(name.toUpperCase());
-            QuestionTypeDetail detail = QuestionTypeDetail.builder()
-                    .name(type.name())
-                    .displayName(getDisplayName(type))
-                    .description(getDescription(type))
-                    .build();
-            
-            return ResponseEntity.ok(ApiResponse.<QuestionTypeDetail>builder()
-                    .success(true)
-                    .message("Lấy thông tin loại câu hỏi thành công")
-                    .data(detail)
-                    .build());
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest()
-                    .body(ApiResponse.<QuestionTypeDetail>builder()
-                            .success(false)
-                            .message("Loại câu hỏi không hợp lệ: " + name)
-                            .build());
-        }
+    @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Tạo mới loại câu hỏi")
+    public ResponseEntity<QuestionTypeResponse> createQuestionType(@Valid @RequestBody QuestionTypeRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(questionTypeService.create(request));
     }
 
-    private String getDisplayName(QuestionTypeEnums type) {
-        return switch (type) {
-            case MULTIPLE_CHOICE -> "Trắc nghiệm";
-            case ESSAY -> "Tự luận";
-        };
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Cập nhật loại câu hỏi")
+    public ResponseEntity<QuestionTypeResponse> updateQuestionType(@PathVariable Long id, @Valid @RequestBody QuestionTypeRequest request) {
+        return ResponseEntity.ok(questionTypeService.update(id, request));
     }
 
-    private String getDescription(QuestionTypeEnums type) {
-        return switch (type) {
-            case MULTIPLE_CHOICE -> "Câu hỏi trắc nghiệm với nhiều lựa chọn, chỉ có một hoặc nhiều đáp án đúng";
-            case ESSAY -> "Câu hỏi tự luận, học sinh cần viết câu trả lời chi tiết";
-        };
+    @DeleteMapping("/{id}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Xóa mềm loại câu hỏi")
+    public ResponseEntity<Void> deleteQuestionType(@PathVariable Long id) {
+        questionTypeService.delete(id);
+        return ResponseEntity.noContent().build();
     }
 
-    @lombok.Data
-    @lombok.Builder
-    @lombok.AllArgsConstructor
-    @lombok.NoArgsConstructor
-    public static class QuestionTypeDetail {
-        private String name;
-        private String displayName;
-        private String description;
+    @PutMapping("/{id}/restore")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Khôi phục loại câu hỏi đã xóa")
+    public ResponseEntity<QuestionTypeResponse> restoreQuestionType(@PathVariable Long id) {
+        return ResponseEntity.ok(questionTypeService.restore(id));
     }
 }
 

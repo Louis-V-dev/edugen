@@ -38,6 +38,9 @@ public class DataSample implements CommandLineRunner {
     @Autowired
     private MatrixDetailRepository matrixDetailRepository;
 
+    @Autowired
+    private QuestionTypeRepository questionTypeRepository;
+
     @Value("${spring.security.user.password}")
     private String adminPassword;
 
@@ -51,6 +54,7 @@ public class DataSample implements CommandLineRunner {
         addAccount();
         addGrades();
         addLevels();
+        addQuestionTypes();
         addLessons();
         addMatrices();
         addMatrixDetails();
@@ -193,6 +197,31 @@ public class DataSample implements CommandLineRunner {
             levelRepository.save(medium);
             levelRepository.save(hard);
             levelRepository.save(expert);
+        }
+    }
+
+    private void addQuestionTypes() {
+        if (questionTypeRepository.count() == 0) {
+            QuestionType multipleChoice = QuestionType.builder()
+                    .name("MULTIPLE_CHOICE")
+                    .displayName("Trắc nghiệm")
+                    .description("Câu hỏi trắc nghiệm với nhiều lựa chọn, chỉ có một hoặc nhiều đáp án đúng")
+                    .displayOrder(1)
+                    .build();
+            multipleChoice.setIsDeleted(false);
+            multipleChoice.setIsActive(true);
+            
+            QuestionType essay = QuestionType.builder()
+                    .name("ESSAY")
+                    .displayName("Tự luận")
+                    .description("Câu hỏi tự luận, học sinh cần viết câu trả lời chi tiết")
+                    .displayOrder(2)
+                    .build();
+            essay.setIsDeleted(false);
+            essay.setIsActive(true);
+
+            questionTypeRepository.save(multipleChoice);
+            questionTypeRepository.save(essay);
         }
     }
 
