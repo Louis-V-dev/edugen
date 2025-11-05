@@ -26,6 +26,7 @@ public class SettingsController {
     private final SettingsService settingsService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách tất cả settings")
     public ResponseEntity<ApiResponse<List<SettingsResponseDTO>>> getAllSettings() {
         List<SettingsResponseDTO> settings = settingsService.getAll();
@@ -33,6 +34,7 @@ public class SettingsController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy thông tin settings theo ID")
     public ResponseEntity<ApiResponse<SettingsResponseDTO>> getSettingsById(@PathVariable Long id) {
         SettingsResponseDTO settings = settingsService.getById(id);
@@ -40,6 +42,7 @@ public class SettingsController {
     }
 
     @GetMapping("/section/{sectionKey}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy thông tin settings theo section key")
     public ResponseEntity<ApiResponse<SettingsResponseDTO>> getSettingsBySectionKey(@PathVariable String sectionKey) {
         Optional<SettingsResponseDTO> settings = settingsService.getBySectionKey(sectionKey);

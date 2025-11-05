@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -24,36 +25,42 @@ public class AttemptsController {
     private final AttemptsService attemptsService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách tất cả bài làm")
     public ResponseEntity<List<AttemptsResponse>> getAllAttempts() {
         return ResponseEntity.ok(attemptsService.findAll());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Lấy thông tin bài làm theo ID")
     public ResponseEntity<AttemptsResponse> getAttemptById(@PathVariable Long id) {
         return ResponseEntity.ok(attemptsService.findById(id));
     }
 
     @GetMapping("/user/{userId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Lấy danh sách bài làm theo người dùng")
     public ResponseEntity<List<AttemptsResponse>> getAttemptsByUserId(@PathVariable UUID userId) {
         return ResponseEntity.ok(attemptsService.findByUserId(userId));
     }
 
     @GetMapping("/exam/{examId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách bài làm theo đề thi")
     public ResponseEntity<List<AttemptsResponse>> getAttemptsByExamId(@PathVariable Long examId) {
         return ResponseEntity.ok(attemptsService.findByExamId(examId));
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Tạo mới bài làm")
     public ResponseEntity<AttemptsResponse> createAttempt(@Valid @RequestBody AttemptsRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(attemptsService.create(request));
     }
 
     @PostMapping("/start")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Bắt đầu làm bài")
     public ResponseEntity<AttemptsResponse> startAttempt(
             @RequestParam UUID userId,
@@ -62,6 +69,7 @@ public class AttemptsController {
     }
 
     @PutMapping("/{id}/complete")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Hoàn thành bài làm")
     public ResponseEntity<AttemptsResponse> completeAttempt(
             @PathVariable Long id,
@@ -70,12 +78,14 @@ public class AttemptsController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Cập nhật bài làm")
     public ResponseEntity<AttemptsResponse> updateAttempt(@PathVariable Long id, @Valid @RequestBody AttemptsRequest request) {
         return ResponseEntity.ok(attemptsService.update(id, request));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xóa mềm bài làm")
     public ResponseEntity<Void> deleteAttempt(@PathVariable Long id) {
         attemptsService.delete(id);
@@ -83,6 +93,7 @@ public class AttemptsController {
     }
 
     @PutMapping("/{id}/restore")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Khôi phục bài làm đã xóa")
     public ResponseEntity<AttemptsResponse> restoreAttempt(@PathVariable Long id) {
         return ResponseEntity.ok(attemptsService.restore(id));

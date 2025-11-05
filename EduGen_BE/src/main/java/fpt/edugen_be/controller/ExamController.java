@@ -10,6 +10,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,36 +24,42 @@ public class ExamController {
     private final ExamService examService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Lấy danh sách tất cả đề thi")
     public ResponseEntity<List<ExamResponse>> getAllExams() {
         return ResponseEntity.ok(examService.findAll());
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Lấy thông tin đề thi theo ID")
     public ResponseEntity<ExamResponse> getExamById(@PathVariable Long id) {
         return ResponseEntity.ok(examService.findById(id));
     }
 
     @GetMapping("/matrix/{matrixId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách đề thi theo ma trận")
     public ResponseEntity<List<ExamResponse>> getExamsByMatrixId(@PathVariable Long matrixId) {
         return ResponseEntity.ok(examService.findByMatrixId(matrixId));
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tạo mới đề thi")
     public ResponseEntity<ExamResponse> createExam(@Valid @RequestBody ExamRequest request) {
         return ResponseEntity.status(HttpStatus.CREATED).body(examService.create(request));
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Cập nhật đề thi")
     public ResponseEntity<ExamResponse> updateExam(@PathVariable Long id, @Valid @RequestBody ExamRequest request) {
         return ResponseEntity.ok(examService.update(id, request));
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xóa mềm đề thi")
     public ResponseEntity<Void> deleteExam(@PathVariable Long id) {
         examService.delete(id);
@@ -60,6 +67,7 @@ public class ExamController {
     }
 
     @PutMapping("/{id}/restore")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Khôi phục đề thi đã xóa")
     public ResponseEntity<ExamResponse> restoreExam(@PathVariable Long id) {
         return ResponseEntity.ok(examService.restore(id));

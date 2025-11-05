@@ -12,6 +12,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -31,6 +32,7 @@ public class LessonPlanController {
     private final LessonPlanService lessonPlanService;
 
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tìm kiếm và phân trang giáo án")
     public ResponseEntity<ApiResponse<PaginatedResponse<LessonPlanResponse>>> getLessonPlans(
             @RequestParam(name = "page", defaultValue = "1") int page,
@@ -43,6 +45,7 @@ public class LessonPlanController {
     }
 
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy chi tiết giáo án theo ID")
     public ResponseEntity<ApiResponse<LessonPlanResponse>> getLessonPlan(@PathVariable Long id) {
         LessonPlanResponse response = lessonPlanService.findById(id);
@@ -50,6 +53,7 @@ public class LessonPlanController {
     }
 
     @PostMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tạo mới giáo án")
     public ResponseEntity<ApiResponse<LessonPlanResponse>> createLessonPlan(@Valid @RequestBody LessonPlanRequest request) {
         LessonPlanResponse response = lessonPlanService.create(request);
@@ -58,6 +62,7 @@ public class LessonPlanController {
     }
 
     @PutMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Cập nhật giáo án")
     public ResponseEntity<ApiResponse<LessonPlanResponse>> updateLessonPlan(
             @PathVariable Long id,
@@ -67,6 +72,7 @@ public class LessonPlanController {
     }
 
     @DeleteMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xóa mềm giáo án")
     public ResponseEntity<ApiResponse<Void>> deleteLessonPlan(@PathVariable Long id) {
         lessonPlanService.delete(id);
@@ -74,6 +80,7 @@ public class LessonPlanController {
     }
 
     @PutMapping("/{id}/restore")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Khôi phục giáo án đã xóa")
     public ResponseEntity<ApiResponse<LessonPlanResponse>> restoreLessonPlan(@PathVariable Long id) {
         LessonPlanResponse response = lessonPlanService.restore(id);

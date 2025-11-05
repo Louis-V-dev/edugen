@@ -102,6 +102,7 @@ public class AccountController {
     }
 
     @GetMapping("/me")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Lấy thông tin tài khoản hiện tại", 
                description = "Lấy thông tin của user đang đăng nhập. Quyền truy cập: Tất cả user đã đăng nhập")
     public ResponseEntity<ApiResponse<AccountResponse>> getCurrentAccount() {
