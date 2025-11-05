@@ -43,8 +43,8 @@ public class QuestionTypeServiceImpl implements QuestionTypeService {
         }
 
         QuestionType questionType = toEntity(request);
-        questionType.setIsDeleted(false);
-        questionType.setIsActive(true);
+        questionType.setDeleted(false);
+        questionType.setActive(true);
         QuestionType savedQuestionType = questionTypeRepository.save(questionType);
         return toResponse(savedQuestionType);
     }
@@ -71,7 +71,7 @@ public class QuestionTypeServiceImpl implements QuestionTypeService {
     public void delete(Long id) {
         QuestionType questionType = questionTypeRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("QuestionType not found with id: " + id));
-        questionType.setIsDeleted(true);
+        questionType.setDeleted(true);
         questionTypeRepository.save(questionType);
     }
 
@@ -79,10 +79,10 @@ public class QuestionTypeServiceImpl implements QuestionTypeService {
     public QuestionTypeResponse restore(Long id) {
         QuestionType questionType = questionTypeRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("QuestionType not found with id: " + id));
-        if (!questionType.getIsDeleted()) {
+        if (!questionType.isDeleted()) {
             throw new RuntimeException("QuestionType is not deleted");
         }
-        questionType.setIsDeleted(false);
+        questionType.setDeleted(false);
         QuestionType restoredQuestionType = questionTypeRepository.save(questionType);
         return toResponse(restoredQuestionType);
     }
@@ -104,8 +104,8 @@ public class QuestionTypeServiceImpl implements QuestionTypeService {
                 .displayName(questionType.getDisplayName())
                 .description(questionType.getDescription())
                 .displayOrder(questionType.getDisplayOrder())
-                .isDeleted(questionType.getIsDeleted())
-                .isActive(questionType.getIsActive())
+                .isDeleted(questionType.isDeleted())
+                .isActive(questionType.isActive())
                 .build();
     }
 

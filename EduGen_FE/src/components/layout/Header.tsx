@@ -33,8 +33,11 @@ export const Header: React.FC = () => {
       if (data?.contentJson) {
         setHeaderContent(JSON.parse(data.contentJson));
       }
-    } catch (err) {
-      console.error('Error loading header settings:', err);
+    } catch (err: any) {
+      // 404 is expected when header settings don't exist yet - don't log it
+      if (err?.response?.status !== 404) {
+        console.error('Error loading header settings:', err);
+      }
     }
   };
 

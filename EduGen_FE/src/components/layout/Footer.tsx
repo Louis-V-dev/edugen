@@ -17,8 +17,11 @@ export const Footer: React.FC = () => {
       if (data?.contentJson) {
         setFooterContent(JSON.parse(data.contentJson));
       }
-    } catch (err) {
-      console.error('Error loading footer settings:', err);
+    } catch (err: any) {
+      // 404 is expected when footer settings don't exist yet - don't log it
+      if (err?.response?.status !== 404) {
+        console.error('Error loading footer settings:', err);
+      }
     }
   };
 

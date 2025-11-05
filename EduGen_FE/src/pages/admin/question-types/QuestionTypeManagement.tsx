@@ -2,8 +2,10 @@ import { useEffect, useState } from 'react';
 import { Plus, RefreshCcw, Edit, Trash2, RotateCcw, X } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
-import { apiClient } from '../../../services/api';
+import { useQuestionTypes } from '../../../hooks/useQuestionTypes';
 import type { QuestionTypeResponse } from '../../../types';
+import type { QuestionTypeRequest } from '../../../services/questionTypeService';
+import { notify } from '../../../components/common/Toast';
 
 interface QuestionTypeForm {
   name: string;
@@ -13,9 +15,18 @@ interface QuestionTypeForm {
 }
 
 export const QuestionTypeManagement = () => {
-  const [questionTypes, setQuestionTypes] = useState<QuestionTypeResponse[]>([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const {
+    questionTypes,
+    isLoading,
+    error,
+    fetchQuestionTypes,
+    createQuestionType,
+    updateQuestionType,
+    deleteQuestionType,
+    restoreQuestionType,
+    clearError,
+  } = useQuestionTypes();
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingQuestionType, setEditingQuestionType] = useState<QuestionTypeResponse | null>(null);
@@ -28,24 +39,9 @@ export const QuestionTypeManagement = () => {
   });
   const [showDeletedOnly, setShowDeletedOnly] = useState(false);
 
-  const fetchQuestionTypes = async () => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const data = await apiClient.getQuestionTypes();
-      setQuestionTypes(data || []);
-    } catch (err) {
-      console.error('Error fetching question types:', err);
-      setError(err instanceof Error ? err.message : 'Không thể tải danh sách loại câu hỏi');
-      setQuestionTypes([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
   useEffect(() => {
     fetchQuestionTypes();
-  }, []);
+  }, [fetchQuestionTypes]);
 
   const handleCreate = () => {
     setFormMode('create');
@@ -72,24 +68,34 @@ export const QuestionTypeManagement = () => {
   };
 
   const handleDelete = async (id: number) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa loại câu hỏi này?')) {
+    const questionTypeToDelete = questionTypes.find(qt => qt.id === id);
+    const questionTypeName = questionTypeToDelete?.displayName || 'loại câu hỏi này';
+    
+    if (window.confirm(`Bạn có chắc chắn muốn xóa "${questionTypeName}"?`)) {
       try {
-        await apiClient.deleteQuestionType(id);
-        await fetchQuestionTypes();
+        await deleteQuestionType(id);
+        notify.success('Xóa loại câu hỏi thành công!', { autoClose: 2000 });
       } catch (err) {
         console.error('Error deleting question type:', err);
-        alert(err instanceof Error ? err.message : 'Không thể xóa loại câu hỏi');
+        const errorMessage = err instanceof Error ? err.message : 'Không thể xóa loại câu hỏi';
+        notify.error(errorMessage);
       }
     }
   };
 
   const handleRestore = async (id: number) => {
-    try {
-      await apiClient.restoreQuestionType(id);
-      await fetchQuestionTypes();
-    } catch (err) {
-      console.error('Error restoring question type:', err);
-      alert(err instanceof Error ? err.message : 'Không thể khôi phục loại câu hỏi');
+    const questionTypeToRestore = questionTypes.find(qt => qt.id === id);
+    const questionTypeName = questionTypeToRestore?.displayName || 'loại câu hỏi này';
+    
+    if (window.confirm(`Bạn có chắc chắn muốn khôi phục "${questionTypeName}"?`)) {
+      try {
+        await restoreQuestionType(id);
+        notify.success('Khôi phục loại câu hỏi thành công!', { autoClose: 2000 });
+      } catch (err) {
+        console.error('Error restoring question type:', err);
+        const errorMessage = err instanceof Error ? err.message : 'Không thể khôi phục loại câu hỏi';
+        notify.error(errorMessage);
+      }
     }
   };
 
@@ -108,7 +114,7 @@ export const QuestionTypeManagement = () => {
 
     setSubmitting(true);
     try {
-      const payload = {
+      const payload: QuestionTypeRequest = {
         name: formData.name.trim().toUpperCase(),
         displayName: formData.displayName.trim(),
         description: formData.description.trim() || undefined,
@@ -116,23 +122,36 @@ export const QuestionTypeManagement = () => {
       };
 
       if (formMode === 'create') {
-        await apiClient.createQuestionType(payload);
+        const created = await createQuestionType(payload);
+        if (created) {
+          notify.success('Tạo loại câu hỏi thành công!', { autoClose: 2000 });
+          setIsFormOpen(false);
+          setEditingQuestionType(null);
+          setFormData({
+            name: '',
+            displayName: '',
+            description: '',
+            displayOrder: null,
+          });
+        }
       } else if (editingQuestionType) {
-        await apiClient.updateQuestionType(editingQuestionType.id, payload);
+        const updated = await updateQuestionType(editingQuestionType.id, payload);
+        if (updated) {
+          notify.success('Cập nhật loại câu hỏi thành công!', { autoClose: 2000 });
+          setIsFormOpen(false);
+          setEditingQuestionType(null);
+          setFormData({
+            name: '',
+            displayName: '',
+            description: '',
+            displayOrder: null,
+          });
+        }
       }
-      
-      setIsFormOpen(false);
-      setEditingQuestionType(null);
-      setFormData({
-        name: '',
-        displayName: '',
-        description: '',
-        displayOrder: null,
-      });
-      await fetchQuestionTypes();
     } catch (err) {
       console.error('Error submitting question type:', err);
-      alert(err instanceof Error ? err.message : 'Có lỗi xảy ra');
+      const errorMessage = err instanceof Error ? err.message : 'Có lỗi xảy ra';
+      notify.error(errorMessage);
     } finally {
       setSubmitting(false);
     }
@@ -174,7 +193,7 @@ export const QuestionTypeManagement = () => {
           <p>{error}</p>
           <Button
             variant="ghost"
-            onClick={() => setError(null)}
+            onClick={clearError}
             className="mt-2 text-sm"
           >
             Đóng

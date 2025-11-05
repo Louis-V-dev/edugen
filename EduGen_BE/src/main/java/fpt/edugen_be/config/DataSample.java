@@ -208,8 +208,8 @@ public class DataSample implements CommandLineRunner {
                     .description("Câu hỏi trắc nghiệm với nhiều lựa chọn, chỉ có một hoặc nhiều đáp án đúng")
                     .displayOrder(1)
                     .build();
-            multipleChoice.setIsDeleted(false);
-            multipleChoice.setIsActive(true);
+            multipleChoice.setDeleted(false);
+            multipleChoice.setActive(true);
             
             QuestionType essay = QuestionType.builder()
                     .name("ESSAY")
@@ -217,8 +217,8 @@ public class DataSample implements CommandLineRunner {
                     .description("Câu hỏi tự luận, học sinh cần viết câu trả lời chi tiết")
                     .displayOrder(2)
                     .build();
-            essay.setIsDeleted(false);
-            essay.setIsActive(true);
+            essay.setDeleted(false);
+            essay.setActive(true);
 
             questionTypeRepository.save(multipleChoice);
             questionTypeRepository.save(essay);

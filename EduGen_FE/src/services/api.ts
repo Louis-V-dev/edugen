@@ -17,15 +17,13 @@ apiClient.interceptors.request.use(
   (config) => {
     const token = useAuthStore.getState().getToken();
 
-    // Log URL để debug
-    const finalUrl = config.baseURL 
-      ? (config.url?.startsWith('/') ? `${config.baseURL}${config.url}` : `${config.baseURL}/${config.url}`)
-      : config.url;
-    console.log("🟢 Request URL:", {
-      baseURL: config.baseURL,
-      url: config.url,
-      finalURL: finalUrl
-    });
+    // Log URL để debug (chỉ trong development mode)
+    if (import.meta.env.DEV) {
+      const finalUrl = config.baseURL 
+        ? (config.url?.startsWith('/') ? `${config.baseURL}${config.url}` : `${config.baseURL}/${config.url}`)
+        : config.url;
+      console.log(`🟢 Request: ${config.method?.toUpperCase()} ${finalUrl}`);
+    }
 
     if (token) {
       config.headers = config.headers ?? {};
@@ -35,7 +33,9 @@ apiClient.interceptors.request.use(
     return config;
   },
   (error) => {
-    console.error("❌ Lỗi trong request interceptor:", error);
+    if (import.meta.env.DEV) {
+      console.error("❌ Lỗi trong request interceptor:", error);
+    }
     return Promise.reject(error);
   }
 );
@@ -59,6 +59,18 @@ const processQueue = (error: any, token: string | null = null) => {
 apiClient.interceptors.response.use(
   (response) => response,
   async (error) => {
+    // Suppress 404 console errors for settings endpoints (expected when settings don't exist)
+    // These errors are handled gracefully by the calling code
+    if (error.response?.status === 404 && error.config?.url?.includes('/settings/section/')) {
+      // Silently reject - the service will handle it
+      return Promise.reject(error);
+    }
+    
+    // Log other errors in dev mode
+    if (import.meta.env.DEV && error.response) {
+      console.error(`❌ API Error: ${error.response.status} ${error.config?.method?.toUpperCase()} ${error.config?.url}`);
+    }
+    
     const originalRequest = error.config;
 
     // If error is 401 and we haven't tried to refresh yet
