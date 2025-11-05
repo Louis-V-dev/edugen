@@ -6,9 +6,10 @@ import { LessonPlanList } from '../../../components/feature/lesson-plan/LessonPl
 import { LessonPlanFormModal } from '../../../components/feature/lesson-plan/LessonPlanFormModal';
 import { LessonPlanPreviewModal } from '../../../components/feature/lesson-plan/LessonPlanPreviewModal';
 import { useLessonPlans } from '../../../hooks/useLessonPlans';
-import { useLessonPlanMetadata } from '../../../hooks/useLessonPlanMetadata';
+import { useLessons } from '../../../hooks/useLessons';
+import { useGrades } from '../../../hooks/useGrades';
 import { buildLessonPlanPayload } from '../../../utils/lessonPlans';
-import type { LessonPlan, LessonPlanForm, LessonPlanFilters as FilterType } from '../../../types';
+import type { LessonPlan, LessonPlanForm, LessonPlanFilters as FilterType, Grade } from '../../../types';
 
 export const LessonPlanManagement = () => {
   const {
@@ -30,7 +31,20 @@ export const LessonPlanManagement = () => {
     clearError,
   } = useLessonPlans();
 
-  const { grades, lessons, isLoading: isMetadataLoading, error: metadataError, reload } = useLessonPlanMetadata();
+  const { lessons, isLoading: isLessonsLoading, error: lessonsError, fetchLessons, clearError: clearLessonsError } = useLessons();
+  const { grades: gradeResponses, isLoading: isGradesLoading, error: gradesError, fetchGrades, clearError: clearGradesError } = useGrades();
+
+  // Chuyển đổi GradeResponse[] thành Grade[] để tương thích với component
+  const grades: Grade[] = useMemo(() => {
+    return gradeResponses
+      .filter(grade => grade.status === 'active')
+      .map(grade => ({
+        id: grade.gradeId,
+        name: grade.gradeName,
+        displayOrder: grade.gradeLevel,
+      }))
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+  }, [gradeResponses]);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
@@ -52,6 +66,15 @@ export const LessonPlanManagement = () => {
   useEffect(() => {
     void fetchLessonPlans(currentParams);
   }, [fetchLessonPlans, currentParams]);
+
+  useEffect(() => {
+    void fetchGrades();
+  }, [fetchGrades]);
+
+  useEffect(() => {
+    // Fetch tất cả bài học (không filter) để có đầy đủ dữ liệu cho dropdown
+    void fetchLessons();
+  }, [fetchLessons]);
 
   const handleApplyFilters = (nextFilters: FilterType) => {
     applyFilters(nextFilters);
@@ -134,7 +157,8 @@ export const LessonPlanManagement = () => {
     setIsRefreshing(true);
     try {
       await fetchLessonPlans(currentParams);
-      await reload();
+      await fetchGrades();
+      await fetchLessons();
     } finally {
       setIsRefreshing(false);
     }
@@ -161,13 +185,17 @@ export const LessonPlanManagement = () => {
         </div>
       </header>
 
-      {(error || metadataError) && (
+      {(error || lessonsError || gradesError) && (
         <div className="border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3 flex items-start justify-between">
           <div>
             <p className="font-medium">Không thể tải dữ liệu</p>
-            <p className="text-sm">{error || metadataError}</p>
+            <p className="text-sm">{error || lessonsError || gradesError}</p>
           </div>
-          <Button variant="ghost" onClick={() => clearError()}>
+          <Button variant="ghost" onClick={() => {
+            clearError();
+            clearLessonsError();
+            clearGradesError();
+          }}>
             Đóng
           </Button>
         </div>
@@ -178,7 +206,7 @@ export const LessonPlanManagement = () => {
         grades={grades}
         onApply={handleApplyFilters}
         onReset={handleResetFilters}
-        isLoading={isBusy || isMetadataLoading}
+        isLoading={isBusy || isLessonsLoading || isGradesLoading}
       />
 
       <section className="space-y-4">

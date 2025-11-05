@@ -24,7 +24,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@Tag(name = "Quản lý giáo án", description = "API để quản lý giáo án/lesson plan")
+@Tag(name = LessonPlanConstant.SWAGGER_TAG_NAME, description = LessonPlanConstant.SWAGGER_TAG_DESCRIPTION)
 @RequestMapping(LessonPlanConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class LessonPlanController {
@@ -35,13 +35,13 @@ public class LessonPlanController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tìm kiếm và phân trang giáo án")
     public ResponseEntity<ApiResponse<PaginatedResponse<LessonPlanResponse>>> getLessonPlans(
-            @RequestParam(name = "page", defaultValue = "1") int page,
-            @RequestParam(name = "limit", defaultValue = "10") int limit,
+            @RequestParam(name = "page", defaultValue = LessonPlanConstant.DEFAULT_PAGE) int page,
+            @RequestParam(name = "limit", defaultValue = LessonPlanConstant.DEFAULT_LIMIT) int limit,
             @RequestParam(name = "grade", required = false) String grade,
             @RequestParam(name = "status", required = false) String status) {
 
         PaginatedResponse<LessonPlanResponse> response = lessonPlanService.search(page, limit, grade, status);
-        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách giáo án thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_GET_ALL_LESSON_PLANS, response));
     }
 
     @GetMapping("/{id}")
@@ -49,7 +49,7 @@ public class LessonPlanController {
     @Operation(summary = "Lấy chi tiết giáo án theo ID")
     public ResponseEntity<ApiResponse<LessonPlanResponse>> getLessonPlan(@PathVariable Long id) {
         LessonPlanResponse response = lessonPlanService.getById(id);
-        return ResponseEntity.ok(ApiResponse.success("Lấy giáo án thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_GET_LESSON_PLAN, response));
     }
 
     @PostMapping
@@ -58,7 +58,7 @@ public class LessonPlanController {
     public ResponseEntity<ApiResponse<LessonPlanResponse>> createLessonPlan(@Valid @RequestBody LessonPlanRequest request) {
         LessonPlanResponse response = lessonPlanService.create(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success("Tạo giáo án thành công", response));
+                .body(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_CREATE_LESSON_PLAN, response));
     }
 
     @PutMapping("/{id}")
@@ -68,7 +68,7 @@ public class LessonPlanController {
             @PathVariable Long id,
             @Valid @RequestBody LessonPlanRequest request) {
         LessonPlanResponse response = lessonPlanService.update(id, request);
-        return ResponseEntity.ok(ApiResponse.success("Cập nhật giáo án thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_UPDATE_LESSON_PLAN, response));
     }
 
     @DeleteMapping("/{id}")
@@ -76,7 +76,7 @@ public class LessonPlanController {
     @Operation(summary = "Xóa mềm giáo án")
     public ResponseEntity<ApiResponse<Void>> deleteLessonPlan(@PathVariable Long id) {
         lessonPlanService.delete(id);
-        return ResponseEntity.ok(ApiResponse.success("Xóa giáo án thành công", null));
+        return ResponseEntity.ok(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_DELETE_LESSON_PLAN, null));
     }
 
     @PutMapping("/{id}/restore")
@@ -84,6 +84,6 @@ public class LessonPlanController {
     @Operation(summary = "Khôi phục giáo án đã xóa")
     public ResponseEntity<ApiResponse<LessonPlanResponse>> restoreLessonPlan(@PathVariable Long id) {
         LessonPlanResponse response = lessonPlanService.restore(id);
-        return ResponseEntity.ok(ApiResponse.success("Khôi phục giáo án thành công", response));
+        return ResponseEntity.ok(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_RESTORE_LESSON_PLAN, response));
     }
 }

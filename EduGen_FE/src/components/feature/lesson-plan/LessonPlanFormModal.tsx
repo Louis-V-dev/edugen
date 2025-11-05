@@ -78,12 +78,31 @@ export const LessonPlanFormModal = ({
   const selectedGradeId = watch('gradeId');
   const normalizedSelectedGradeId = typeof selectedGradeId === 'number' ? selectedGradeId : null;
   const activities = watch('activities');
+  const selectedLessonId = watch('lessonId');
 
   useEffect(() => {
     if (open) {
       reset(getLessonPlanDefaultValues(defaultLessonPlan));
     }
   }, [open, defaultLessonPlan, reset]);
+
+  // Clear lessonId khi gradeId thay đổi và bài học hiện tại không thuộc khối lớp mới
+  useEffect(() => {
+    if (!open || normalizedSelectedGradeId === null) {
+      return;
+    }
+    
+    const currentLessonId = typeof selectedLessonId === 'number' ? selectedLessonId : null;
+    if (currentLessonId === null) {
+      return;
+    }
+    
+    const currentLesson = lessons.find(l => l.id === currentLessonId);
+    // Nếu bài học hiện tại không thuộc khối lớp đã chọn, clear nó
+    if (currentLesson && currentLesson.gradeId !== normalizedSelectedGradeId) {
+      setValue('lessonId', '');
+    }
+  }, [normalizedSelectedGradeId, selectedLessonId, lessons, open, setValue]);
 
   useEffect(() => {
     if (!open) {
@@ -103,9 +122,10 @@ export const LessonPlanFormModal = ({
     return null;
   }
 
+  // Chỉ hiển thị bài học của khối lớp đã chọn
   const filteredLessons = lessons.filter((lesson) => {
     if (normalizedSelectedGradeId === null) {
-      return true;
+      return false; // Không hiển thị bài học nào khi chưa chọn khối lớp
     }
     return lesson.gradeId === normalizedSelectedGradeId;
   });

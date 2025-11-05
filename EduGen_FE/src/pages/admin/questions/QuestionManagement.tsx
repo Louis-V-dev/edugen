@@ -30,7 +30,7 @@ export const QuestionManagement = () => {
     clearError,
   } = useQuestions();
 
-  const { questionLevels, questionTypeDetails } = useQuestionMetadata();
+  const { questionLevels, questionTypeDetails, isLoading: isMetadataLoading, error: metadataError, reload: reloadMetadata } = useQuestionMetadata();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
@@ -151,6 +151,7 @@ export const QuestionManagement = () => {
   const handleRefresh = async () => {
     setIsRefreshing(true);
     await fetchQuestions({ keyword: searchKeyword || keyword, page, size });
+    await reloadMetadata();
     setIsRefreshing(false);
   };
 
@@ -247,12 +248,14 @@ export const QuestionManagement = () => {
       </div>
 
       {/* Error Message */}
-      {error && (
+      {(error || metadataError) && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-          <p>{error}</p>
+          <p>{error || metadataError}</p>
           <Button
             variant="ghost"
-            onClick={clearError}
+            onClick={() => {
+              clearError();
+            }}
             className="mt-2 text-sm"
           >
             Đóng

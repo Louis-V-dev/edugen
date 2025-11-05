@@ -13,6 +13,10 @@ public class LessonPlanConstant {
     public static final String SWAGGER_TAG_NAME = "Quản lý giáo án";
     public static final String SWAGGER_TAG_DESCRIPTION = "API để quản lý giáo án";
 
+    // Pagination Defaults
+    public static final String DEFAULT_PAGE = "1";
+    public static final String DEFAULT_LIMIT = "10";
+
     // =====================================
     // Message
     // =====================================

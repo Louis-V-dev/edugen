@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { Plus, RefreshCcw, Edit, Trash2, RotateCcw, X } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useLessons } from '../../../hooks/useLessons';
-import { useLessonPlanMetadata } from '../../../hooks/useLessonPlanMetadata';
-import type { Lesson } from '../../../types';
+import { useGrades } from '../../../hooks/useGrades';
+import type { Lesson, Grade } from '../../../types';
 import type { LessonRequest } from '../../../services/lessonService';
 
 interface LessonForm {
@@ -26,7 +26,19 @@ export const LessonManagement = () => {
     clearError,
   } = useLessons();
 
-  const { grades } = useLessonPlanMetadata();
+  const { grades: gradeResponses, isLoading: isGradesLoading, error: gradesError, fetchGrades, clearError: clearGradesError } = useGrades();
+
+  // Chuyển đổi GradeResponse[] thành Grade[] để tương thích với component
+  const grades: Grade[] = useMemo(() => {
+    return gradeResponses
+      .filter(grade => grade.status === 'active')
+      .map(grade => ({
+        id: grade.gradeId,
+        name: grade.gradeName,
+        displayOrder: grade.gradeLevel,
+      }))
+      .sort((a, b) => (a.displayOrder ?? 0) - (b.displayOrder ?? 0));
+  }, [gradeResponses]);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
@@ -43,6 +55,10 @@ export const LessonManagement = () => {
     fetchLessons(gradeFilter ? { gradeId: gradeFilter } : undefined);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gradeFilter]);
+  
+  useEffect(() => {
+    void fetchGrades();
+  }, [fetchGrades]);
   
   // Reset to page 1 when grade filter changes
   useEffect(() => {
@@ -135,11 +151,14 @@ export const LessonManagement = () => {
         <div className="flex gap-3">
           <Button
             variant="outline"
-            onClick={() => fetchLessons(gradeFilter ? { gradeId: gradeFilter } : undefined)}
-            disabled={isLoading}
+            onClick={() => {
+              fetchLessons(gradeFilter ? { gradeId: gradeFilter } : undefined);
+              fetchGrades();
+            }}
+            disabled={isLoading || isGradesLoading}
             className="flex items-center gap-2"
           >
-            <RefreshCcw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+            <RefreshCcw className={`h-4 w-4 ${isLoading || isGradesLoading ? 'animate-spin' : ''}`} />
             Làm mới
           </Button>
           <Button
@@ -153,12 +172,15 @@ export const LessonManagement = () => {
       </div>
 
       {/* Error Message */}
-      {error && (
+      {(error || gradesError) && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-          <p>{error}</p>
+          <p>{error || gradesError}</p>
           <Button
             variant="ghost"
-            onClick={clearError}
+            onClick={() => {
+              clearError();
+              clearGradesError();
+            }}
             className="mt-2 text-sm"
           >
             Đóng
@@ -218,7 +240,7 @@ export const LessonManagement = () => {
 
       {/* Lesson List */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        {isLoading ? (
+        {(isLoading || isGradesLoading) ? (
           <div className="p-8 text-center text-gray-500">
             <div className="animate-pulse">Đang tải...</div>
           </div>
@@ -348,7 +370,7 @@ export const LessonManagement = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={currentPage <= 1 || isLoading}
+                disabled={currentPage <= 1 || isLoading || isGradesLoading}
                 onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}
               >
                 Trang trước
@@ -359,7 +381,7 @@ export const LessonManagement = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={currentPage >= totalPages || isLoading}
+                disabled={currentPage >= totalPages || isLoading || isGradesLoading}
                 onClick={() => setCurrentPage(Math.min(currentPage + 1, totalPages))}
               >
                 Trang sau

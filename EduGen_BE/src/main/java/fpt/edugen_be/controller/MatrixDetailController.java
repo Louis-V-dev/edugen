@@ -51,24 +51,26 @@ public class MatrixDetailController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tạo mới chi tiết ma trận đề")
-    public ResponseEntity<ApiResponse<Void>> createMatrixDetail(@Valid @RequestBody MatrixDetailRequest request) {
-        matrixDetailService.create(request);
+    public ResponseEntity<ApiResponse<MatrixDetailResponse>> createMatrixDetail(@Valid @RequestBody MatrixDetailRequest request) {
+        MatrixDetailResponse matrixDetail = matrixDetailService.create(request);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.<Void>builder()
+                .body(ApiResponse.<MatrixDetailResponse>builder()
                         .success(true)
                         .message(MatrixDetailConstant.MESSAGE_SUCCESS_CREATE_MATRIX_DETAIL)
+                        .data(matrixDetail)
                         .build());
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Cập nhật chi tiết ma trận đề")
-    public ResponseEntity<ApiResponse<Void>> updateMatrixDetail(@PathVariable Long id,
+    public ResponseEntity<ApiResponse<MatrixDetailResponse>> updateMatrixDetail(@PathVariable Long id,
             @Valid @RequestBody MatrixDetailRequest request) {
-        matrixDetailService.update(id, request);
-        return ResponseEntity.ok(ApiResponse.<Void>builder()
+        MatrixDetailResponse matrixDetail = matrixDetailService.update(id, request);
+        return ResponseEntity.ok(ApiResponse.<MatrixDetailResponse>builder()
                 .success(true)
                 .message(MatrixDetailConstant.MESSAGE_SUCCESS_UPDATE_MATRIX_DETAIL)
+                .data(matrixDetail)
                 .build());
     }
 
@@ -86,11 +88,12 @@ public class MatrixDetailController {
     @PutMapping(MatrixDetailConstant.RESTORE_PATH)
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Khôi phục chi tiết ma trận đề đã xóa")
-    public ResponseEntity<ApiResponse<Void>> restoreMatrixDetail(@PathVariable Long id) {
-        matrixDetailService.restore(id);
-        return ResponseEntity.ok(ApiResponse.<Void>builder()
+    public ResponseEntity<ApiResponse<MatrixDetailResponse>> restoreMatrixDetail(@PathVariable Long id) {
+        MatrixDetailResponse matrixDetail = matrixDetailService.restore(id);
+        return ResponseEntity.ok(ApiResponse.<MatrixDetailResponse>builder()
                 .success(true)
                 .message(MatrixDetailConstant.MESSAGE_SUCCESS_RESTORE_MATRIX_DETAIL)
+                .data(matrixDetail)
                 .build());
     }
 }

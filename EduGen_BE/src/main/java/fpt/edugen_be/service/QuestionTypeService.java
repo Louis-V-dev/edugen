@@ -6,8 +6,8 @@ import fpt.edugen_be.dto.response.QuestionTypeResponse;
 import java.util.List;
 
 public interface QuestionTypeService {
-    List<QuestionTypeResponse> findAll();
-    QuestionTypeResponse findById(Long id);
+    List<QuestionTypeResponse> getAll();
+    QuestionTypeResponse getById(Long id);
     QuestionTypeResponse create(QuestionTypeRequest request);
     QuestionTypeResponse update(Long id, QuestionTypeRequest request);
     void delete(Long id);
