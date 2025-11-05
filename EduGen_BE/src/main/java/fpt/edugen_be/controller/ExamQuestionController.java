@@ -1,5 +1,6 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.constant.ExamQuestionConstant;
 import fpt.edugen_be.dto.request.ExamQuestionRequest;
 import fpt.edugen_be.dto.response.ExamQuestionResponse;
 import fpt.edugen_be.service.ExamQuestionService;
@@ -15,7 +16,7 @@ import java.util.List;
 
 @RestController
 @Tag(name = "Quản lý câu hỏi đề thi", description = "API để quản lý câu hỏi trong đề thi")
-@RequestMapping("/api/exam-questions")
+@RequestMapping(ExamQuestionConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class ExamQuestionController {
 

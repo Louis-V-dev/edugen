@@ -1,5 +1,6 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.constant.ExamConstant;
 import fpt.edugen_be.dto.request.ExamRequest;
 import fpt.edugen_be.dto.response.ExamResponse;
 import fpt.edugen_be.service.ExamService;
@@ -15,7 +16,7 @@ import java.util.List;
 
 @RestController
 @Tag(name = "Quản lý đề thi", description = "API để quản lý đề thi")
-@RequestMapping("/api/exams")
+@RequestMapping(ExamConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class ExamController {
 

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React from 'react';
+import { useForm, Controller } from 'react-hook-form';
 import {
   Box,
   Card,
@@ -6,7 +7,6 @@ import {
   Typography,
   TextField,
   Button,
-  Alert,
   CircularProgress,
   Container,
 } from '@mui/material';
@@ -14,129 +14,35 @@ import {
   Login as LoginIcon,
 } from '@mui/icons-material';
 import { useNavigate } from 'react-router-dom';
-
-// Mock data for testing
-const mockUsers = [
-  { username: 'admin', password: 'admin123', role: 'admin' },
-  { username: 'teacher', password: 'teacher123', role: 'teacher' },
-  { username: 'student', password: 'student123', role: 'student' },
-  { username: 'user1', password: '123456', role: 'student' },
-  { username: 'user2', password: '123456', role: 'teacher' },
-  { username: 'test', password: 'test123', role: 'student' },
-];
-
-interface LoginRequest {
-  username: string;
-  password: string;
-}
-
-interface LoginResponse {
-  data: {
-    token: string;
-    user: {
-      username: string;
-      role: string;
-    };
-  };
-}
+import { useAuth } from '../../../hooks/useAuth';
+import type { LoginRequest } from '../../../types/admin/auth';
 
 const ClientLogin: React.FC = () => {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState<LoginRequest>({
-    username: '',
-    password: '',
+  const { login, isLoading } = useAuth({ type: 'client' });
+  
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm<LoginRequest>({
+    defaultValues: {
+      username: '',
+      password: '',
+    },
   });
-  const [loading, setLoading] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
 
-  const handleInputChange = (field: keyof LoginRequest, value: string) => {
-    setFormData(prev => ({
-      ...prev,
-      [field]: value,
-    }));
-  };
-
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    
-    if (!formData.username.trim()) {
-      setError('Vui lòng nhập tên đăng nhập');
-      return;
-    }
-    
-    if (!formData.password.trim()) {
-      setError('Vui lòng nhập mật khẩu');
-      return;
-    }
-
+  const onSubmit = async (data: LoginRequest) => {
     try {
-      setLoading(true);
-      setError(null);
-      
-      console.log('Attempting login with:', formData);
-      console.log('Available users:', mockUsers);
-      
-      // Mock login logic
-      const user = mockUsers.find(
-        u => u.username.trim() === formData.username.trim() && u.password.trim() === formData.password.trim()
-      );
-      
-      console.log('Found user:', user);
-      console.log('Username match:', mockUsers.map(u => ({ username: u.username, matches: u.username === formData.username })));
-      console.log('Password match:', mockUsers.map(u => ({ password: u.password, matches: u.password === formData.password })));
-      
-      if (!user) {
-        throw new Error('Tên đăng nhập hoặc mật khẩu không đúng');
-      }
-      
-      const mockResponse: LoginResponse = {
-        data: {
-          token: `mock-token-${user.username}-${Date.now()}`,
-          user: {
-            username: user.username,
-            role: user.role,
-          }
-        }
-      };
-      
-      console.log('Login response:', mockResponse);
-      
-      // Store token and user info
-      localStorage.setItem('token', mockResponse.data.token);
-      localStorage.setItem('user', JSON.stringify(mockResponse.data.user));
-      console.log('Token stored:', mockResponse.data.token);
-      
-      // Redirect based on role
-      if (user.role === 'admin') {
-        navigate('/admin');
-      } else {
-        navigate('/');
-      }
-      
-    } catch (err) {
+      await login(data);
+    } catch (err: any) {
       console.error('Error logging in:', err);
-      setError(err instanceof Error ? err.message : 'Có lỗi xảy ra khi đăng nhập');
-    } finally {
-      setLoading(false);
+      // Error handling is done by useAuth hook via notify
     }
   };
 
   const handleRegister = () => {
     navigate('/register');
-  };
-
-  const handleFillAdmin = () => {
-    setFormData({
-      username: 'admin',
-      password: 'admin123'
-    });
-  };
-
-  const handleFillStudent = () => {
-    setFormData({
-      username: 'student',
-      password: 'student123'
-    });
   };
 
   return (
@@ -231,99 +137,101 @@ const ClientLogin: React.FC = () => {
                 </Typography>
               </Box>
 
-              {/* Error Alert */}
-              {error && (
-                <Alert 
-                  severity="error" 
-                  sx={{ 
-                    mb: 2,
-                    borderRadius: 2,
-                    backgroundColor: 'rgba(244, 67, 54, 0.2)',
-                    border: '1px solid rgba(244, 67, 54, 0.3)',
-                    color: 'white',
-                    '& .MuiAlert-icon': {
-                      color: '#ffcdd2'
-                    }
-                  }} 
-                  onClose={() => setError(null)}
-                >
-                  {error}
-                </Alert>
-              )}
-
               {/* Form */}
-              <Box component="form" onSubmit={handleSubmit} sx={{ display: 'flex', flexDirection: 'column', gap: 0.8 }}>
+              <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ display: 'flex', flexDirection: 'column', gap: 0.8 }}>
                 {/* Username */}
-                <TextField
-                  fullWidth
-                  value={formData.username}
-                  onChange={(e) => handleInputChange('username', e.target.value)}
-                  required
-                  placeholder="Tên đăng nhập"
-                  disabled={loading}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: 2,
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      border: 'none',
-                      borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                      },
-                      '&.Mui-focused': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                        borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                      },
-                      '& fieldset': {
-                        border: 'none'
-                      }
-                    },
-                    '& .MuiInputBase-input': {
-                      color: 'white',
-                      '&::placeholder': {
-                        color: 'rgba(255, 255, 255, 0.7)',
-                        opacity: 1
-                      }
-                    },
-                  }}
+                <Controller
+                  name="username"
+                  control={control}
+                  rules={{ required: 'Vui lòng nhập tên đăng nhập' }}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      fullWidth
+                      required
+                      placeholder="Tên đăng nhập"
+                      disabled={isLoading}
+                      error={!!errors.username}
+                      helperText={errors.username?.message}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          border: 'none',
+                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
+                          },
+                          '&.Mui-focused': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
+                          },
+                          '& fieldset': {
+                            border: 'none'
+                          }
+                        },
+                        '& .MuiInputBase-input': {
+                          color: 'white',
+                          '&::placeholder': {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            opacity: 1
+                          }
+                        },
+                        '& .MuiFormHelperText-root': {
+                          color: 'rgba(255, 255, 255, 0.8)'
+                        }
+                      }}
+                    />
+                  )}
                 />
 
                 {/* Password */}
-                <TextField
-                  fullWidth
-                  type="password"
-                  value={formData.password}
-                  onChange={(e) => handleInputChange('password', e.target.value)}
-                  required
-                  placeholder="Mật khẩu"
-                  disabled={loading}
-                  sx={{
-                    '& .MuiOutlinedInput-root': {
-                      borderRadius: 2,
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                      border: 'none',
-                      borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                      '&:hover': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                        borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                      },
-                      '&.Mui-focused': {
-                        backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                        borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                      },
-                      '& fieldset': {
-                        border: 'none'
-                      }
-                    },
-                    '& .MuiInputBase-input': {
-                      color: 'white',
-                      '&::placeholder': {
-                        color: 'rgba(255, 255, 255, 0.7)',
-                        opacity: 1
-                      }
-                    },
-                  }}
+                <Controller
+                  name="password"
+                  control={control}
+                  rules={{ required: 'Vui lòng nhập mật khẩu' }}
+                  render={({ field }) => (
+                    <TextField
+                      {...field}
+                      fullWidth
+                      type="password"
+                      required
+                      placeholder="Mật khẩu"
+                      disabled={isLoading}
+                      error={!!errors.password}
+                      helperText={errors.password?.message}
+                      sx={{
+                        '& .MuiOutlinedInput-root': {
+                          borderRadius: 2,
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          border: 'none',
+                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
+                          '&:hover': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
+                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
+                          },
+                          '&.Mui-focused': {
+                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
+                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
+                          },
+                          '& fieldset': {
+                            border: 'none'
+                          }
+                        },
+                        '& .MuiInputBase-input': {
+                          color: 'white',
+                          '&::placeholder': {
+                            color: 'rgba(255, 255, 255, 0.7)',
+                            opacity: 1
+                          }
+                        },
+                        '& .MuiFormHelperText-root': {
+                          color: 'rgba(255, 255, 255, 0.8)'
+                        }
+                      }}
+                    />
+                  )}
                 />
 
                 {/* Submit Button */}
@@ -332,8 +240,8 @@ const ClientLogin: React.FC = () => {
                   fullWidth
                   variant="contained"
                   size="large"
-                  disabled={loading}
-                  startIcon={loading ? <CircularProgress size={20} /> : <LoginIcon />}
+                  disabled={isLoading}
+                  startIcon={isLoading ? <CircularProgress size={20} /> : <LoginIcon />}
                   sx={{
                     py: 0.6,
                     fontSize: '0.85rem',
@@ -352,71 +260,15 @@ const ClientLogin: React.FC = () => {
                     }
                   }}
                 >
-                  {loading ? 'Đang đăng nhập...' : 'Đăng nhập'}
+                  {isLoading ? 'Đang đăng nhập...' : 'Đăng nhập'}
                 </Button>
-
-                {/* Quick Fill Buttons */}
-                <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    onClick={handleFillAdmin}
-                    disabled={loading}
-                    sx={{ 
-                      flex: 1,
-                      py: 0.4,
-                      fontSize: '0.7rem',
-                      fontWeight: 'bold',
-                      borderRadius: 2,
-                      textTransform: 'none',
-                      borderColor: 'rgba(255, 255, 255, 0.3)',
-                      color: 'rgba(255, 255, 255, 0.8)',
-                      '&:hover': {
-                        borderColor: 'rgba(255, 255, 255, 0.6)',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)'
-                      },
-                      '&:disabled': {
-                        borderColor: 'rgba(255, 255, 255, 0.2)',
-                        color: 'rgba(255, 255, 255, 0.4)'
-                      }
-                    }}
-                  >
-                    Fill Admin
-                  </Button>
-                  <Button
-                    variant="outlined"
-                    size="small"
-                    onClick={handleFillStudent}
-                    disabled={loading}
-                    sx={{ 
-                      flex: 1,
-                      py: 0.4,
-                      fontSize: '0.7rem',
-                      fontWeight: 'bold',
-                      borderRadius: 2,
-                      textTransform: 'none',
-                      borderColor: 'rgba(255, 255, 255, 0.3)',
-                      color: 'rgba(255, 255, 255, 0.8)',
-                      '&:hover': {
-                        borderColor: 'rgba(255, 255, 255, 0.6)',
-                        backgroundColor: 'rgba(255, 255, 255, 0.05)'
-                      },
-                      '&:disabled': {
-                        borderColor: 'rgba(255, 255, 255, 0.2)',
-                        color: 'rgba(255, 255, 255, 0.4)'
-                      }
-                    }}
-                  >
-                    Fill Student
-                  </Button>
-                </Box>
 
                 {/* Register Button */}
                 <Button
                   fullWidth
                   variant="outlined"
                   onClick={handleRegister}
-                  disabled={loading}
+                  disabled={isLoading}
                   sx={{ 
                     py: 0.6,
                     fontSize: '0.85rem',

@@ -32,9 +32,9 @@ public class AttemptsServiceImpl implements AttemptsService {
     @Transactional(readOnly = true)
     public List<AttemptsResponse> findAll() {
         return attemptsRepository.findAll().stream()
-                .filter(attempt -> !attempt.getIsDeleted())
+                .filter(attempt -> !attempt.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -65,7 +65,7 @@ public class AttemptsServiceImpl implements AttemptsService {
     public void delete(Long id) {
         Attempts attempt = attemptsRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Attempt not found with id: " + id));
-        attempt.setIsDeleted(true);
+        attempt.setDeleted(true);
         attemptsRepository.save(attempt);
     }
 
@@ -73,10 +73,10 @@ public class AttemptsServiceImpl implements AttemptsService {
     public AttemptsResponse restore(Long id) {
         Attempts attempt = attemptsRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Attempt not found with id: " + id));
-        if (!attempt.getIsDeleted()) {
+        if (!attempt.isDeleted()) {
             throw new RuntimeException("Attempt is not deleted");
         }
-        attempt.setIsDeleted(false);
+        attempt.setDeleted(false);
         Attempts restoredAttempt = attemptsRepository.save(attempt);
         return toResponse(restoredAttempt);
     }
@@ -85,18 +85,18 @@ public class AttemptsServiceImpl implements AttemptsService {
     @Transactional(readOnly = true)
     public List<AttemptsResponse> findByUserId(UUID userId) {
         return attemptsRepository.findByUserId(userId).stream()
-                .filter(attempt -> !attempt.getIsDeleted())
+                .filter(attempt -> !attempt.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<AttemptsResponse> findByExamId(Long examId) {
         return attemptsRepository.findByExamId(examId).stream()
-                .filter(attempt -> !attempt.getIsDeleted())
+                .filter(attempt -> !attempt.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
@@ -165,8 +165,8 @@ public class AttemptsServiceImpl implements AttemptsService {
                 .completedAt(attempt.getCompletedAt())
                 .score(attempt.getScore())
                 .status(attempt.getStatus() != null ? attempt.getStatus().name() : null)
-                .isDeleted(attempt.getIsDeleted())
-                .isActive(attempt.getIsActive())
+                .isDeleted(attempt.isDeleted())
+                .isActive(attempt.isActive())
                 .createdAt(attempt.getCreatedAt())
                 .updatedAt(attempt.getUpdatedAt())
                 .createdBy(attempt.getCreatedBy())

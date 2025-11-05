@@ -13,14 +13,11 @@ import fpt.edugen_be.service.LessonService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class LessonServiceImpl implements LessonService {
 
     private final LessonRepository lessonRepository;
@@ -29,13 +26,13 @@ public class LessonServiceImpl implements LessonService {
     @Override
     public List<LessonResponse> getAll(Long gradeId) {
         if (gradeId != null) {
-            return lessonRepository.findByIsDeletedFalseAndGradeIdOrderByLessonNo(gradeId).stream()
+            return lessonRepository.findByIsDeletedFalseAndGrade_GradeIdOrderByLessonNo(gradeId).stream()
                     .map(this::toResponse)
                     .toList();
         }
-        
+
         return lessonRepository.findAll().stream()
-                .filter(lesson -> !lesson.getIsDeleted())
+                .filter(lesson -> !lesson.isDeleted())
                 .map(this::toResponse)
                 .toList();
     }
@@ -50,19 +47,19 @@ public class LessonServiceImpl implements LessonService {
     @Override
     public void create(LessonRequest request) {
         log.info(LessonConstant.LOG_INFO_CREATING_LESSON, request.getName());
-        
+
         Lesson lesson = Lesson.builder()
                 .name(request.getName())
                 .lessonNo(request.getLessonNo())
                 .build();
-        
+
         Grade grade = gradeRepository.findById(request.getGradeId())
                 .orElseThrow(() -> {
                     log.warn(GradeConstant.LOG_FAILED_GRADE_NOT_FOUND, request.getGradeId());
                     return new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_INVALID_GRADE_NOT_FOUND);
                 });
         lesson.setGrade(grade);
-        
+
         Lesson savedLesson = lessonRepository.save(lesson);
         log.info(LessonConstant.LOG_SUCCESS_CREATE_LESSON, savedLesson.getId());
     }
@@ -70,9 +67,9 @@ public class LessonServiceImpl implements LessonService {
     @Override
     public void update(Long id, LessonRequest request) {
         log.info(LessonConstant.LOG_INFO_UPDATING_LESSON, id);
-        
+
         Lesson lesson = getLessonEntityById(id);
-        
+
         if (request.getGradeId() != null) {
             Grade grade = gradeRepository.findById(request.getGradeId())
                     .orElseThrow(() -> {
@@ -81,10 +78,10 @@ public class LessonServiceImpl implements LessonService {
                     });
             lesson.setGrade(grade);
         }
-        
+
         lesson.setName(request.getName());
         lesson.setLessonNo(request.getLessonNo());
-        
+
         lessonRepository.save(lesson);
         log.info(LessonConstant.LOG_SUCCESS_UPDATE_LESSON, id);
     }
@@ -92,42 +89,41 @@ public class LessonServiceImpl implements LessonService {
     @Override
     public void delete(Long id) {
         log.info(LessonConstant.LOG_INFO_DELETING_LESSON, id);
-        
+
         Lesson lesson = getLessonEntityById(id);
-        lesson.setIsDeleted(true);
+        lesson.setDeleted(true);
         lessonRepository.save(lesson);
-        
+
         log.info(LessonConstant.LOG_SUCCESS_DELETE_LESSON, id);
     }
 
     @Override
     public void restore(Long id) {
         log.info(LessonConstant.LOG_INFO_RESTORING_LESSON, id);
-        
+
         Lesson lesson = getLessonEntityById(id);
-        if (!lesson.getIsDeleted()) {
+        if (!lesson.isDeleted()) {
             log.warn(LessonConstant.LOG_FAILED_RESTORE_LESSON, id);
-            throw new IllegalStateException(LessonConstant.MESSAGE_FAILED_INVALID_LESSON_NOT_DELETED);
+            throw new IllegalStateException(LessonConstant.MESSAGE_FAILED_RESTORE_LESSON);
         }
-        lesson.setIsDeleted(false);
+        lesson.setDeleted(false);
         lessonRepository.save(lesson);
-        
+
         log.info(LessonConstant.LOG_SUCCESS_RESTORE_LESSON, id);
     }
-
 
     private Lesson getLessonEntityById(Long id) {
         return lessonRepository.findById(id)
                 .orElseThrow(() -> {
                     log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, id);
-                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_INVALID_LESSON_NOT_FOUND);
+                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
                 });
     }
 
     private LessonResponse toResponse(Lesson lesson) {
         return LessonResponse.builder()
                 .id(lesson.getId())
-                .gradeId(lesson.getGrade() != null ? lesson.getGrade().getId() : null)
+                .gradeId(lesson.getGrade() != null ? lesson.getGrade().getGradeId() : null)
                 .name(lesson.getName())
                 .lessonNo(lesson.getLessonNo())
                 .build();

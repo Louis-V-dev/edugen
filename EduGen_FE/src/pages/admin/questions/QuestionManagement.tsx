@@ -30,7 +30,7 @@ export const QuestionManagement = () => {
     clearError,
   } = useQuestions();
 
-  const { questionLevels, questionTypes, isLoading: isMetadataLoading, error: metadataError } = useQuestionMetadata();
+  const { questionLevels, questionTypeDetails } = useQuestionMetadata();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
@@ -215,7 +215,7 @@ export const QuestionManagement = () => {
         <QuestionFilters
           filters={filters}
           questionLevels={questionLevels}
-          questionTypes={questionTypes}
+          questionTypeDetails={questionTypeDetails}
           onFilterChange={handleFilterChange}
           onSearch={handleSearch}
           searchKeyword={searchKeyword}
@@ -286,7 +286,7 @@ export const QuestionManagement = () => {
         question={editingQuestion}
         submitting={submitting}
         questionLevels={questionLevels}
-        questionTypes={questionTypes}
+        questionTypeDetails={questionTypeDetails}
       />
     </div>
   );

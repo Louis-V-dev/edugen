@@ -20,13 +20,22 @@ public class Grade extends BaseEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "grade_id")
-    private Long id;
+    private Long gradeId;
 
-    @Column(name = "name", nullable = false, length = 255)
-    private String name;
+    @Column(name = "grade_name", nullable = false, length = 255)
+    private String gradeName;
 
-    @Column(name = "display_order")
-    private Integer displayOrder;
+    @Column(name = "grade_level", nullable = false)
+    private Integer gradeLevel;
+
+    @Column(name = "curriculum_type", length = 100)
+    private String curriculumType;
+
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "status", length = 20)
+    private String status;
 
     @OneToMany(mappedBy = "grade", fetch = FetchType.LAZY)
     @Builder.Default

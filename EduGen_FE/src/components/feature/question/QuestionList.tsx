@@ -142,7 +142,7 @@ export const QuestionList = ({
                   return (
                     <Button
                       key={pageNum}
-                      variant={currentPage === pageNum ? "default" : "outline"}
+                      variant={currentPage === pageNum ? "primary" : "outline"}
                       onClick={() => handlePageChange(pageNum)}
                       className="min-w-[40px]"
                     >

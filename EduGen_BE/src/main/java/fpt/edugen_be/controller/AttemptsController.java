@@ -1,5 +1,6 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.constant.AttemptsConstant;
 import fpt.edugen_be.dto.request.AttemptsRequest;
 import fpt.edugen_be.dto.response.AttemptsResponse;
 import fpt.edugen_be.service.AttemptsService;
@@ -16,7 +17,7 @@ import java.util.UUID;
 
 @RestController
 @Tag(name = "Quản lý bài làm", description = "API để quản lý bài làm của học sinh")
-@RequestMapping("/api/attempts")
+@RequestMapping(AttemptsConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class AttemptsController {
 

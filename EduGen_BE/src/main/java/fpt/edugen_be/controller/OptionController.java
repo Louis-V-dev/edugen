@@ -2,6 +2,7 @@ package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.base.PageResponse;
+import fpt.edugen_be.constant.OptionConstant;
 import fpt.edugen_be.dto.request.option.CreationOptionRequest;
 import fpt.edugen_be.dto.request.option.UpdationOptionRequest;
 import fpt.edugen_be.dto.response.OptionResponse;
@@ -21,7 +22,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/options")
+@RequestMapping(OptionConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 @Slf4j
 @Validated

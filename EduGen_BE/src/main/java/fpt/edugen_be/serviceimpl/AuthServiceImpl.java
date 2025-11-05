@@ -1,0 +1,104 @@
+package fpt.edugen_be.serviceimpl;
+
+import fpt.edugen_be.constant.AuthConstant;
+import fpt.edugen_be.constant.RoleConstant;
+import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.LoginRequest;
+import fpt.edugen_be.dto.response.AuthResponseDTO;
+import fpt.edugen_be.entity.Account;
+import fpt.edugen_be.entity.Role;
+import fpt.edugen_be.enums.RoleEnum;
+import fpt.edugen_be.exception.ResourceNotFoundException;
+import fpt.edugen_be.repository.AccountRepository;
+import fpt.edugen_be.repository.RoleRepository;
+import fpt.edugen_be.security.CustomUserDetails;
+import fpt.edugen_be.security.JwtTokenProvider;
+import fpt.edugen_be.service.AuthService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+
+@Slf4j
+@Service
+@RequiredArgsConstructor
+public class AuthServiceImpl implements AuthService {
+
+    private final JwtTokenProvider tokenProvider;
+    private final AuthenticationManager authenticationManager;
+    private final AccountRepository accountRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final RoleRepository roleRepository;
+
+    @Override
+    public AuthResponseDTO login(LoginRequest loginRequest) {
+        log.info(AuthConstant.LOG_INFO_ATTEMPTING_LOGIN, loginRequest.getUsername());
+        
+        try {
+            Authentication authentication = authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(
+                            loginRequest.getUsername(),
+                            loginRequest.getPassword()
+                    )
+            );
+
+            SecurityContextHolder.getContext().setAuthentication(authentication);
+
+            String token = tokenProvider.generateToken(authentication);
+
+            CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+            String role = null;
+
+            if (userDetails.getAccount() != null && userDetails.getAccount().getRole() != null) {
+                role = userDetails.getAccount().getRole().getRoleName();
+                log.info(AuthConstant.LOG_INFO_USER_ROLE, role);
+            }
+
+            log.info(AuthConstant.LOG_SUCCESS_LOGIN, loginRequest.getUsername());
+            return AuthResponseDTO.builder()
+                    .token(token)
+                    .role(role)
+                    .build();
+        } catch (BadCredentialsException e) {
+            log.warn(AuthConstant.LOG_FAILED_BAD_CREDENTIALS, loginRequest.getUsername());
+            throw new BadCredentialsException(AuthConstant.MESSAGE_FAILED_INVALID_CREDENTIALS);
+        }
+    }
+
+    @Override
+    public AuthResponseDTO register(AccountRequest accountRequest) {
+        log.info(AuthConstant.LOG_INFO_ATTEMPTING_REGISTER, accountRequest.getUsername());
+
+        Role studentRole = roleRepository.findByRoleName(RoleEnum.STUDENT.name());
+        if (studentRole == null) {
+            throw new ResourceNotFoundException(RoleConstant.MESSAGE_FAILED_STUDENT_ROLE_NOT_FOUND);
+        }
+
+        Account account = Account.builder()
+                .username(accountRequest.getUsername())
+                .password(passwordEncoder.encode(accountRequest.getPassword()))
+                .email(accountRequest.getEmail())
+                .role(studentRole)
+                .deleted(false)
+                .build();
+
+        Account savedAccount = accountRepository.save(account);
+        log.info(AuthConstant.LOG_SUCCESS_ACCOUNT_CREATED, savedAccount.getId());
+
+        // Generate token
+        String token = tokenProvider.generateTokenByAccount(savedAccount);
+        log.info(AuthConstant.LOG_INFO_TOKEN_GENERATED, savedAccount.getUsername());
+
+        log.info(AuthConstant.LOG_SUCCESS_REGISTER, savedAccount.getUsername());
+        return AuthResponseDTO.builder()
+                .token(token)
+                .role(savedAccount.getRole().getRoleName())
+                .build();
+    }
+}
+

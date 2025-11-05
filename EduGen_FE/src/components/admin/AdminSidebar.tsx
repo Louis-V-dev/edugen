@@ -21,6 +21,9 @@ import QuestionAnswerIcon from '@mui/icons-material/QuestionAnswer';
 import QuizIcon from '@mui/icons-material/Quiz';
 import SchoolIcon from '@mui/icons-material/School';
 import DescriptionIcon from '@mui/icons-material/Description';
+import ClassIcon from '@mui/icons-material/Class';
+import GridOnIcon from '@mui/icons-material/GridOn';
+import ViewModuleIcon from '@mui/icons-material/ViewModule';
 import { Link } from 'react-router-dom';
 
 const drawerWidth = 240;
@@ -89,11 +92,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/admin' },
-    { text: 'Quản lý Giáo án', icon: <AssignmentIcon />, path: '/admin/lesson-plans' },
-    { text: 'Ngân hàng Câu hỏi', icon: <QuestionAnswerIcon />, path: '/admin/question-bank' },
-    { text: 'Tạo Đề thi', icon: <QuizIcon />, path: '/admin/exam-creation' },
-    { text: 'Thi thử', icon: <SchoolIcon />, path: '/admin/mock-exams' },
-    { text: 'Xuất Giáo án Word', icon: <DescriptionIcon />, path: '/admin/export-lesson-plans' },
+    { text: 'Quản lý khối lớp', icon: <ClassIcon />, path: '/admin/grades' },
+    { text: 'Quản lý mức độ', icon: <SchoolIcon />, path: '/admin/levels' },
+    { text: 'Quản lý loại câu hỏi', icon: <QuizIcon />, path: '/admin/question-types' },
+    { text: 'Quản lý bài học', icon: <AssignmentIcon />, path: '/admin/lessons' },
+    { text: 'Quản lý ma trận', icon: <GridOnIcon />, path: '/admin/matrices' },
+    { text: 'Chi tiết ma trận', icon: <ViewModuleIcon />, path: '/admin/matrix-details' },
+    { text: 'Quản lý Giáo án', icon: <DescriptionIcon />, path: '/admin/lesson-plans' },
+    { text: 'Ngân hàng Câu hỏi', icon: <QuestionAnswerIcon />, path: '/admin/questions' },
   ];
 
   return (

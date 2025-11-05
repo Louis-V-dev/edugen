@@ -54,7 +54,7 @@ public class QuestionServiceImpl implements QuestionService {
 
     @Override
     public List<LevelResponse> getLevelList() {
-        return levelService.findAll();
+        return levelService.getAll();
     }
 
     @Override
@@ -64,7 +64,7 @@ public class QuestionServiceImpl implements QuestionService {
         
         List<QuestionResponse> questionResponses = questionPage.getContent().stream()
                 .map(this::getQuestionResponse)
-                .collect(Collectors.toList());
+                .toList();
         
         return PageResponse.<QuestionResponse>builder()
                 .page(questionPage.getNumber())
@@ -94,8 +94,8 @@ public class QuestionServiceImpl implements QuestionService {
         questionEntity.setSearch(searchText.trim().toLowerCase());
 
         // Set default values
-        questionEntity.setIsDeleted(false);
-        questionEntity.setIsActive(true);
+        questionEntity.setDeleted(false);
+        questionEntity.setActive(true);
 
         // Lưu question trước
         QuestionEntity savedQuestion = questionRepository.save(questionEntity);
@@ -117,8 +117,8 @@ public class QuestionServiceImpl implements QuestionService {
                         .isCorrect(optionRequest.getIsCorrect() != null ? optionRequest.getIsCorrect() : false)
                         .orderIndex(orderIndex)
                         .build();
-                optionEntity.setIsDeleted(false);
-                optionEntity.setIsActive(true);
+                optionEntity.setDeleted(false);
+                optionEntity.setActive(true);
                 OptionEntity savedOption = optionRepository.save(optionEntity);
 
                 // Tạo QuestionOption join entity
@@ -127,8 +127,8 @@ public class QuestionServiceImpl implements QuestionService {
                         .option(savedOption)
                         .orderIndex(orderIndex)
                         .build();
-                questionOption.setIsDeleted(false);
-                questionOption.setIsActive(true);
+                questionOption.setDeleted(false);
+                questionOption.setActive(true);
                 
                 questionOptions.add(questionOption);
                 orderIndex++;
@@ -157,10 +157,10 @@ public class QuestionServiceImpl implements QuestionService {
         
         // Set isDeleted và isActive nếu có
         if (updationQuestionRequest.getIsDeleted() != null) {
-            questionEntity.setIsDeleted(updationQuestionRequest.getIsDeleted());
+            questionEntity.setDeleted(updationQuestionRequest.getIsDeleted());
         }
         if (updationQuestionRequest.getIsActive() != null) {
-            questionEntity.setIsActive(updationQuestionRequest.getIsActive());
+            questionEntity.setActive(updationQuestionRequest.getIsActive());
         }
         
         // Update search field for searching - use questionText only
@@ -190,8 +190,8 @@ public class QuestionServiceImpl implements QuestionService {
                             .orderIndex(orderIndex)
                             .build();
                     // Set các field từ BaseEntity
-                    optionEntity.setIsDeleted(updOption.getIsDeleted() != null ? updOption.getIsDeleted() : false);
-                    optionEntity.setIsActive(updOption.getIsActive() != null ? updOption.getIsActive() : true);
+                    optionEntity.setDeleted(updOption.getIsDeleted() != null ? updOption.getIsDeleted() : false);
+                    optionEntity.setActive(updOption.getIsActive() != null ? updOption.getIsActive() : true);
                     OptionEntity savedOption = optionRepository.save(optionEntity);
 
                     // Tạo QuestionOption join entity
@@ -200,8 +200,8 @@ public class QuestionServiceImpl implements QuestionService {
                             .option(savedOption)
                             .orderIndex(orderIndex)
                             .build();
-                    questionOption.setIsDeleted(false);
-                    questionOption.setIsActive(true);
+                    questionOption.setDeleted(false);
+                    questionOption.setActive(true);
                     
                     questionOptions.add(questionOption);
                     orderIndex++;
@@ -218,7 +218,7 @@ public class QuestionServiceImpl implements QuestionService {
     @Override
     public boolean deleteQuestion(UUID id) {
         QuestionEntity questionEntity = getQuestion(id);
-        questionEntity.setIsDeleted(true);
+        questionEntity.setDeleted(true);
         log.info(QuestionConstant.LOG_INFO_DELETING_QUESTION + id);
         questionRepository.save(questionEntity);
         return true;
@@ -230,7 +230,7 @@ public class QuestionServiceImpl implements QuestionService {
         if (questionEntity == null) {
             throw new ResourceNotFoundException(QuestionConstant.MESSAGE_FAILED_QUESTION_NOT_FOUND);
         }
-        questionEntity.setIsDeleted(false);
+        questionEntity.setDeleted(false);
         log.info("Khôi phục câu hỏi: {}", id);
         questionRepository.save(questionEntity);
         return true;
@@ -253,8 +253,8 @@ public class QuestionServiceImpl implements QuestionService {
                 .questionText(questionEntity.getQuestionText())
                 .explanationText(questionEntity.getExplanationText())
                 .imgUrl(questionEntity.getImgUrl())
-                .isDeleted(questionEntity.getIsDeleted())
-                .isActive(questionEntity.getIsActive())
+                .isDeleted(questionEntity.isDeleted())
+                .isActive(questionEntity.isActive())
                 .createdAt(questionEntity.getCreatedAt())
                 .updatedAt(questionEntity.getUpdatedAt())
                 .build();
@@ -274,7 +274,7 @@ public class QuestionServiceImpl implements QuestionService {
                 .findByQuestionQuestionId(questionEntity.getQuestionId());
         
         List<OptionResponse> optionResponses = questionOptions.stream()
-                .filter(qo -> !qo.getIsDeleted() && !qo.getOption().getIsDeleted())
+                .filter(qo -> !qo.isDeleted() && !qo.getOption().isDeleted())
                 .sorted((o1, o2) -> {
                     Integer index1 = o1.getOrderIndex() != null ? o1.getOrderIndex() : 0;
                     Integer index2 = o2.getOrderIndex() != null ? o2.getOrderIndex() : 0;
@@ -296,8 +296,8 @@ public class QuestionServiceImpl implements QuestionService {
                 .explanationOption(optionEntity.getExplanationOption())
                 .isCorrect(optionEntity.getIsCorrect())
                 .orderIndex(optionEntity.getOrderIndex())
-                .isDeleted(optionEntity.getIsDeleted())
-                .isActive(optionEntity.getIsActive())
+                .isDeleted(optionEntity.isDeleted())
+                .isActive(optionEntity.isActive())
                 .createdAt(optionEntity.getCreatedAt())
                 .updatedAt(optionEntity.getUpdatedAt())
                 .build();
@@ -322,7 +322,7 @@ public class QuestionServiceImpl implements QuestionService {
                     return new EntityValidationException("Level không tồn tại với ID: " + levelId);
                 });
         
-        if (level.getIsDeleted()) {
+        if (level.isDeleted()) {
             throw new EntityValidationException("Level đã bị xóa: " + levelId);
         }
         

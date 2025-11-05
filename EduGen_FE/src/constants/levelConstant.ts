@@ -1,3 +1,3 @@
-export const LEVELS = 'levels';
+export const LEVELS = 'level';
 export const RESTORE = 'restore';
 

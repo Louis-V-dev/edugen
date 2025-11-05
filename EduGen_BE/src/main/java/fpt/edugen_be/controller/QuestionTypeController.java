@@ -1,6 +1,7 @@
 package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
+import fpt.edugen_be.constant.QuestionTypeConstant;
 import fpt.edugen_be.enums.QuestionTypeEnums;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,7 +14,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @RestController
-@RequestMapping("/api/question-types")
+@RequestMapping(QuestionTypeConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 @Slf4j
 public class QuestionTypeController {

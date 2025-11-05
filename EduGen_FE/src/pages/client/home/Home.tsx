@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
 import { 
@@ -9,52 +10,154 @@ import {
   ArrowRight,
   Star
 } from 'lucide-react';
+import { settingsService } from '../../../services/settingsService';
+import type { HeroContent, FeatureContent, StatContent, TestimonialContent, FeaturesSection } from '../../../types';
+
+const iconMap: Record<string, React.ReactElement> = {
+  'FileText': <FileText className="h-8 w-8 text-primary-600" />,
+  'HelpCircle': <HelpCircle className="h-8 w-8 text-primary-600" />,
+  'Users': <Users className="h-8 w-8 text-primary-600" />,
+  'Clock': <Clock className="h-8 w-8 text-primary-600" />,
+};
+
+const DEFAULT_HERO: HeroContent = {
+  title: 'Nền tảng hỗ trợ',
+  subtitle: 'giáo viên Văn học',
+  description: 'Tạo giáo án thông minh, quản lý câu hỏi luyện tập và nâng cao chất lượng giảng dạy với công nghệ AI tiên tiến.',
+  primaryButtonText: 'Bắt đầu miễn phí',
+  primaryButtonUrl: '/register',
+  secondaryButtonText: 'Xem demo',
+  secondaryButtonUrl: '/demo',
+};
+
+const DEFAULT_FEATURES: FeatureContent[] = [
+  {
+    icon: 'FileText',
+    title: 'Tạo giáo án thông minh',
+    description: 'Hỗ trợ tạo giáo án chi tiết với các bước giảng dạy rõ ràng, phù hợp với chương trình học.',
+  },
+  {
+    icon: 'HelpCircle',
+    title: 'Ngân hàng câu hỏi',
+    description: 'Kho câu hỏi phong phú với nhiều dạng bài tập từ cơ bản đến nâng cao cho học sinh luyện tập.',
+  },
+  {
+    icon: 'Users',
+    title: 'Quản lý lớp học',
+    description: 'Theo dõi tiến độ học tập của học sinh và quản lý thông tin lớp học một cách hiệu quả.',
+  },
+  {
+    icon: 'Clock',
+    title: 'Tiết kiệm thời gian',
+    description: 'Tự động hóa các công việc lặp đi lặp lại, giúp giáo viên tập trung vào giảng dạy.',
+  },
+];
+
+const DEFAULT_STATS: StatContent[] = [
+  { number: '500+', label: 'Giáo viên sử dụng' },
+  { number: '10,000+', label: 'Giáo án được tạo' },
+  { number: '50,000+', label: 'Câu hỏi trong ngân hàng' },
+  { number: '95%', label: 'Độ hài lòng' },
+];
+
+const DEFAULT_TESTIMONIALS: TestimonialContent[] = [
+  {
+    name: 'Cô Nguyễn Thị Lan',
+    role: 'Giáo viên Văn - THPT Lê Quý Đôn',
+    content: 'EduGen giúp tôi tiết kiệm rất nhiều thời gian trong việc soạn giáo án. Giao diện thân thiện và dễ sử dụng.',
+    rating: 5,
+  },
+  {
+    name: 'Thầy Trần Văn Minh',
+    role: 'Giáo viên Văn - THCS Nguyễn Du',
+    content: 'Ngân hàng câu hỏi rất phong phú, giúp tôi có nhiều lựa chọn để tạo bài kiểm tra cho học sinh.',
+    rating: 5,
+  },
+];
 
 export const HomePage: React.FC = () => {
-  const features = [
-    {
-      icon: <FileText className="h-8 w-8 text-primary-600" />,
-      title: "Tạo giáo án thông minh",
-      description: "Hỗ trợ tạo giáo án chi tiết với các bước giảng dạy rõ ràng, phù hợp với chương trình học."
-    },
-    {
-      icon: <HelpCircle className="h-8 w-8 text-primary-600" />,
-      title: "Ngân hàng câu hỏi",
-      description: "Kho câu hỏi phong phú với nhiều dạng bài tập từ cơ bản đến nâng cao cho học sinh luyện tập."
-    },
-    {
-      icon: <Users className="h-8 w-8 text-primary-600" />,
-      title: "Quản lý lớp học",
-      description: "Theo dõi tiến độ học tập của học sinh và quản lý thông tin lớp học một cách hiệu quả."
-    },
-    {
-      icon: <Clock className="h-8 w-8 text-primary-600" />,
-      title: "Tiết kiệm thời gian",
-      description: "Tự động hóa các công việc lặp đi lặp lại, giúp giáo viên tập trung vào giảng dạy."
-    }
-  ];
+  const [hero, setHero] = useState<HeroContent | null>(null);
+  const [featuresSection, setFeaturesSection] = useState<FeaturesSection | null>(null);
+  const [stats, setStats] = useState<StatContent[]>([]);
+  const [testimonials, setTestimonials] = useState<TestimonialContent[]>([]);
+  const [cta, setCta] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
-  const stats = [
-    { number: "500+", label: "Giáo viên sử dụng" },
-    { number: "10,000+", label: "Giáo án được tạo" },
-    { number: "50,000+", label: "Câu hỏi trong ngân hàng" },
-    { number: "95%", label: "Độ hài lòng" }
-  ];
+  useEffect(() => {
+    loadSettings();
+  }, []);
 
-  const testimonials = [
-    {
-      name: "Cô Nguyễn Thị Lan",
-      role: "Giáo viên Văn - THPT Lê Quý Đôn",
-      content: "EduGen giúp tôi tiết kiệm rất nhiều thời gian trong việc soạn giáo án. Giao diện thân thiện và dễ sử dụng.",
-      rating: 5
-    },
-    {
-      name: "Thầy Trần Văn Minh",
-      role: "Giáo viên Văn - THCS Nguyễn Du",
-      content: "Ngân hàng câu hỏi rất phong phú, giúp tôi có nhiều lựa chọn để tạo bài kiểm tra cho học sinh.",
-      rating: 5
+  const loadSettings = async () => {
+    setIsLoading(true);
+    try {
+      const [heroData, featuresData, statsData, testimonialsData, ctaData] = await Promise.all([
+        settingsService.getBySectionKey('hero'),
+        settingsService.getBySectionKey('features'),
+        settingsService.getBySectionKey('stats'),
+        settingsService.getBySectionKey('testimonials'),
+        settingsService.getBySectionKey('cta'),
+      ]);
+
+      if (heroData?.contentJson) {
+        setHero(JSON.parse(heroData.contentJson));
+      } else {
+        setHero(DEFAULT_HERO);
+      }
+      if (featuresData?.contentJson) {
+        const parsed = JSON.parse(featuresData.contentJson);
+        // Check if it's old format (array) or new format (object with sectionTitle, sectionDescription, features)
+        if (Array.isArray(parsed)) {
+          setFeaturesSection({
+            sectionTitle: 'Tính năng nổi bật',
+            sectionDescription: 'Các công cụ mạnh mẽ giúp giáo viên tạo giáo án và quản lý lớp học hiệu quả',
+            features: parsed,
+          });
+        } else {
+          setFeaturesSection(parsed);
+        }
+      } else {
+        setFeaturesSection({
+          sectionTitle: 'Tính năng nổi bật',
+          sectionDescription: 'Các công cụ mạnh mẽ giúp giáo viên tạo giáo án và quản lý lớp học hiệu quả',
+          features: DEFAULT_FEATURES,
+        });
+      }
+      if (statsData?.contentJson) {
+        setStats(JSON.parse(statsData.contentJson));
+      } else {
+        setStats(DEFAULT_STATS);
+      }
+      if (testimonialsData?.contentJson) {
+        setTestimonials(JSON.parse(testimonialsData.contentJson));
+      } else {
+        setTestimonials(DEFAULT_TESTIMONIALS);
+      }
+      if (ctaData?.contentJson) {
+        setCta(JSON.parse(ctaData.contentJson));
+      } else {
+        setCta({
+          title: 'Sẵn sàng bắt đầu?',
+          description: 'Tham gia cùng hàng trăm giáo viên đang sử dụng EduGen để nâng cao chất lượng giảng dạy',
+          primaryButtonText: 'Đăng ký ngay',
+          primaryButtonUrl: '/register',
+          secondaryButtonText: 'Liên hệ tư vấn',
+          secondaryButtonUrl: '/contact',
+        });
+      }
+    } catch (err) {
+      console.error('Error loading settings:', err);
+    } finally {
+      setIsLoading(false);
     }
-  ];
+  };
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+        <div className="text-gray-500">Đang tải...</div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -63,21 +166,24 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center">
             <h1 className="text-4xl md:text-6xl font-bold text-gray-900 mb-6">
-              Nền tảng hỗ trợ
-              <span className="text-primary-600 block">giáo viên Văn học</span>
+              {hero?.title || 'Nền tảng hỗ trợ'}
+              <span className="text-primary-600 block">{hero?.subtitle || 'giáo viên Văn học'}</span>
             </h1>
             <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
-              Tạo giáo án thông minh, quản lý câu hỏi luyện tập và nâng cao chất lượng giảng dạy 
-              với công nghệ AI tiên tiến.
+              {hero?.description || 'Tạo giáo án thông minh, quản lý câu hỏi luyện tập và nâng cao chất lượng giảng dạy với công nghệ AI tiên tiến.'}
             </p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" className="text-lg px-8 py-4">
-                Bắt đầu miễn phí
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-              <Button variant="outline" size="lg" className="text-lg px-8 py-4">
-                Xem demo
-              </Button>
+              <Link to={hero?.primaryButtonUrl ?? '/register'}>
+                <Button size="lg" className="text-lg px-8 py-4">
+                  {hero?.primaryButtonText || 'Bắt đầu miễn phí'}
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+              </Link>
+              <Link to={hero?.secondaryButtonUrl ?? '/demo'}>
+                <Button variant="outline" size="lg" className="text-lg px-8 py-4">
+                  {hero?.secondaryButtonText || 'Xem demo'}
+                </Button>
+              </Link>
             </div>
           </div>
         </div>
@@ -104,17 +210,17 @@ export const HomePage: React.FC = () => {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-16">
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-              Tính năng nổi bật
+              {featuresSection?.sectionTitle || 'Tính năng nổi bật'}
             </h2>
             <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-              Các công cụ mạnh mẽ giúp giáo viên tạo giáo án và quản lý lớp học hiệu quả
+              {featuresSection?.sectionDescription || 'Các công cụ mạnh mẽ giúp giáo viên tạo giáo án và quản lý lớp học hiệu quả'}
             </p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
-            {features.map((feature, index) => (
+            {(featuresSection?.features || []).map((feature, index) => (
               <Card key={index} hover className="text-center">
                 <div className="flex justify-center mb-4">
-                  {feature.icon}
+                  {iconMap[feature.icon] || iconMap['FileText']}
                 </div>
                 <h3 className="text-xl font-semibold text-gray-900 mb-3">
                   {feature.title}
@@ -207,19 +313,23 @@ export const HomePage: React.FC = () => {
       <section className="py-20 bg-primary-600">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
-            Sẵn sàng bắt đầu?
+            {cta?.title || 'Sẵn sàng bắt đầu?'}
           </h2>
           <p className="text-xl text-primary-100 mb-8">
-            Tham gia cùng hàng trăm giáo viên đang sử dụng EduGen để nâng cao chất lượng giảng dạy
+            {cta?.description || 'Tham gia cùng hàng trăm giáo viên đang sử dụng EduGen để nâng cao chất lượng giảng dạy'}
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button size="lg" variant="secondary" className="text-lg px-8 py-4">
-              Đăng ký ngay
-              <ArrowRight className="ml-2 h-5 w-5" />
-            </Button>
-            <Button size="lg" variant="outline" className="text-lg px-8 py-4 border-white text-white hover:bg-white hover:text-primary-600">
-              Liên hệ tư vấn
-            </Button>
+            <Link to={cta?.primaryButtonUrl ?? '/register'}>
+              <Button size="lg" variant="secondary" className="text-lg px-8 py-4">
+                {cta?.primaryButtonText || 'Đăng ký ngay'}
+                <ArrowRight className="ml-2 h-5 w-5" />
+              </Button>
+            </Link>
+            <Link to={cta?.secondaryButtonUrl ?? '/contact'}>
+              <Button size="lg" variant="outline" className="text-lg px-8 py-4 border-white text-white hover:bg-white hover:text-primary-600">
+                {cta?.secondaryButtonText || 'Liên hệ tư vấn'}
+              </Button>
+            </Link>
           </div>
         </div>
       </section>

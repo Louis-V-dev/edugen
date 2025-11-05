@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../constants/apiConstants';
+import { useAuthStore } from '../store/useAuthStore';
 
 export const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -14,7 +15,7 @@ export const apiClient = axios.create({
 // Request interceptor: Add access token to headers
 apiClient.interceptors.request.use(
   (config) => {
-    const token = typeof window !== 'undefined' ? window.localStorage.getItem('access_token') : null;
+    const token = useAuthStore.getState().getToken();
 
     // Log URL để debug
     const finalUrl = config.baseURL 
@@ -77,12 +78,11 @@ apiClient.interceptors.response.use(
       originalRequest._retry = true;
       isRefreshing = true;
 
-      const refreshToken = localStorage.getItem('refresh_token');
+      const refreshToken = useAuthStore.getState().refreshToken;
       
       if (!refreshToken) {
         // No refresh token available, logout
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
+        useAuthStore.getState().clearAuth();
         window.location.href = '/client/login';
         return Promise.reject(error);
       }
@@ -96,9 +96,13 @@ apiClient.interceptors.response.use(
         if (response.data?.success && response.data.data) {
           const { token: newAccessToken, refreshToken: newRefreshToken } = response.data.data;
           
-          // Save new tokens
-          localStorage.setItem('access_token', newAccessToken);
-          localStorage.setItem('refresh_token', newRefreshToken);
+          // Save new tokens to store
+          const currentUser = useAuthStore.getState().user;
+          if (currentUser) {
+            useAuthStore.getState().setAuth(newAccessToken, newRefreshToken, currentUser);
+          } else {
+            useAuthStore.getState().setToken(newAccessToken);
+          }
           
           // Update authorization header
           apiClient.defaults.headers.common['Authorization'] = 'Bearer ' + newAccessToken;
@@ -117,8 +121,7 @@ apiClient.interceptors.response.use(
         isRefreshing = false;
         
         // Refresh failed, logout
-        localStorage.removeItem('access_token');
-        localStorage.removeItem('refresh_token');
+        useAuthStore.getState().clearAuth();
         window.location.href = '/client/login';
         
         return Promise.reject(refreshError);

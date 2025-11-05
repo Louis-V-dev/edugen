@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Filter, RotateCw, Search } from 'lucide-react';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
-import type { QuestionFilters as FilterType } from '../../../types';
+import type { QuestionFilters as FilterType, LevelResponse, QuestionTypeDetail } from '../../../types';
 
 interface QuestionFiltersProps {
   filters: FilterType;
@@ -10,13 +10,7 @@ interface QuestionFiltersProps {
   onSearch: (keyword: string) => void;
   searchKeyword: string;
   questionLevels: LevelResponse[];
-  questionTypes: string[];
-}
-
-interface LevelResponse {
-  id: number;
-  name: string;
-  displayOrder?: number;
+  questionTypeDetails: QuestionTypeDetail[];
 }
 
 export const QuestionFilters = ({
@@ -25,7 +19,7 @@ export const QuestionFilters = ({
   onSearch,
   searchKeyword,
   questionLevels,
-  questionTypes,
+  questionTypeDetails,
 }: QuestionFiltersProps) => {
   const [localKeyword, setLocalKeyword] = useState(searchKeyword);
   const [localFilters, setLocalFilters] = useState<FilterType>(filters);
@@ -54,15 +48,6 @@ export const QuestionFilters = ({
     onFilterChange(newFilters);
   };
 
-  // No need for mapping anymore, levels already have names from backend
-
-  const getTypeDisplayName = (type: string) => {
-    const mapping: Record<string, string> = {
-      'MULTIPLE_CHOICE': 'Trắc nghiệm',
-      'ESSAY': 'Tự luận',
-    };
-    return mapping[type] || type;
-  };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4">
@@ -97,7 +82,7 @@ export const QuestionFilters = ({
       {/* Filters */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         {/* Question Type Filter */}
-        {questionTypes.length > 0 && (
+        {questionTypeDetails.length > 0 && (
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Loại câu hỏi
@@ -108,9 +93,9 @@ export const QuestionFilters = ({
               className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
             >
               <option value="">Tất cả</option>
-              {questionTypes.map((type) => (
-                <option key={type} value={type}>
-                  {getTypeDisplayName(type)}
+              {questionTypeDetails.map((type) => (
+                <option key={type.name} value={type.name}>
+                  {type.displayName}
                 </option>
               ))}
             </select>

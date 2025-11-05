@@ -1,3 +1,3 @@
-export const LESSONS = 'lessons';
+export const LESSONS = 'lesson';
 export const RESTORE = 'restore';
 

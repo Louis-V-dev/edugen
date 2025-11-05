@@ -1,82 +1,74 @@
 package fpt.edugen_be.serviceimpl;
 
+import fpt.edugen_be.constant.AccountConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import fpt.edugen_be.entity.Account;
 import fpt.edugen_be.entity.Role;
+import fpt.edugen_be.enums.RoleEnum;
+import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.AccountRepository;
-import fpt.edugen_be.repository.RoleRepository;
+import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.service.AccountService;
 import fpt.edugen_be.service.RoleService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
-@Transactional
 public class AccountServiceImpl implements AccountService {
 
     private final AccountRepository accountRepository;
-    private final RoleRepository roleRepository;
     private final RoleService roleService;
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    @Transactional(readOnly = true)
     public List<AccountResponse> findAll() {
         return accountRepository.findAll().stream()
                 .filter(account -> !account.isDeleted())
                 .map(this::toResponse)
-                .collect(Collectors.toList());
+                .toList();
     }
 
     @Override
-    public AccountResponse findByIdResponse(UUID id) {
-        return toResponse(findById(id));
+    public AccountResponse getById(UUID id) {
+        log.info(AccountConstant.LOG_INFO_FINDING_ACCOUNT_BY_ID, id);
+        Account account = getAccountEntityById(id);
+        return toResponse(account);
     }
 
-    @Override
-    public Account findById(UUID id) {
+    private Account getAccountEntityById(UUID id) {
         Account account = accountRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Account not found with id: " + id));
-
-        if (account.isDeleted()) {
-            throw new RuntimeException("Account has been deleted");
-        }
+                .orElseThrow(() -> {
+                    log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, id);
+                    return new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+                });
+        
+        log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_FOUND, id);
         return account;
     }
 
     @Override
-    public AccountResponse create(AccountRequest request) {
-        if (accountRepository.existsByUsername(request.getUsername())) {
-            throw new RuntimeException("Username already exists: " + request.getUsername());
-        }
+    public void create(AccountRequest request) {
+        log.info(AccountConstant.LOG_INFO_ATTEMPTING_CREATE_ACCOUNT, request.getUsername());
 
         Role role = roleService.findByRoleName(request.getRoleName());
 
         Account account = toEntity(request, role);
-        Account savedAccount = accountRepository.save(account);
-        return toResponse(savedAccount);
+        accountRepository.save(account);
+        log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
     }
 
     @Override
     public AccountResponse update(UUID id, AccountRequest request) {
-        Account account = findById(id);
-        
-        if (account.isDeleted()) {
-            throw new RuntimeException("Cannot update deleted account");
-        }
-
-        Account existingAccount = accountRepository.findByUsername(request.getUsername());
-        if (existingAccount != null && !existingAccount.getId().equals(id)) {
-            throw new RuntimeException("Username already exists: " + request.getUsername());
-        }
+        Account account = getAccountEntityById(id);
 
         Role role = roleService.findByRoleName(request.getRoleName());
         updateEntity(request, account, role);
@@ -86,14 +78,58 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     public void delete(UUID id) {
-        Account account = findById(id);
+        Account account = getAccountEntityById(id);
         account.setDeleted(true);
         accountRepository.save(account);
     }
 
+    @Override
+    public List<AccountResponse> findAllTeachers() {
+        return accountRepository.findAllByRoleName(RoleEnum.TEACHER.name()).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    public List<AccountResponse> findAllStudents() {
+        return accountRepository.findAllByRoleName(RoleEnum.STUDENT.name()).stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    public void createStudent(AccountRequest request) {
+        log.info(AccountConstant.LOG_INFO_ATTEMPTING_CREATE_ACCOUNT, request.getUsername());
+        
+        Role role = roleService.findByRoleName(RoleEnum.STUDENT.name());
+        Account account = toEntity(request, role);
+        accountRepository.save(account);
+        log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
+    }
+
+    @Override
+    public AccountResponse getCurrentAccount() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        
+        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails)) {
+            log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
+            throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+        }
+        
+        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
+        Account account = userDetails.getAccount();
+        
+        if (account == null) {
+            log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
+            throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+        }
+        
+        log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_FOUND, account.getId());
+        return toResponse(account);
+    }
 
 
-    // Mapping methods
+
     private Account toEntity(AccountRequest request, Role role) {
         return Account.builder()
                 .username(request.getUsername())
@@ -119,7 +155,14 @@ public class AccountServiceImpl implements AccountService {
         if (request.getPassword() != null && !request.getPassword().isEmpty()) {
             account.setPassword(passwordEncoder.encode(request.getPassword()));
         }
-        account.setEmail(request.getEmail());
-        account.setRole(role);
+
+        if(account.getEmail() != null && !account.getEmail().isEmpty()) {
+            account.setEmail(request.getEmail());
+        }
+
+        if(role != null) {
+            account.setRole(role);
+        }
+
     }
 }

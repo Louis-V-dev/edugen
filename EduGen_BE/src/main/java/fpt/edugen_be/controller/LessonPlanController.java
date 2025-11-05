@@ -1,6 +1,7 @@
 package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
+import fpt.edugen_be.constant.LessonPlanConstant;
 import fpt.edugen_be.dto.request.LessonPlanRequest;
 import fpt.edugen_be.dto.response.LessonPlanResponse;
 import fpt.edugen_be.dto.response.PaginatedResponse;
@@ -23,7 +24,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @Tag(name = "Quản lý giáo án", description = "API để quản lý giáo án/lesson plan")
-@RequestMapping("/api/lesson-plans")
+@RequestMapping(LessonPlanConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 public class LessonPlanController {
 

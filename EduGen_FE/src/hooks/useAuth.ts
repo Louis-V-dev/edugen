@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { authService } from '../services/authService';
 import { notify } from '../components/common/Toast';
 import { AxiosError } from 'axios';
-import { apiClient } from '../services/api';
+import { useAuthStore } from '../store/useAuthStore';
 import type { LoginRequest, RegisterUserRequest, LogoutRequest } from '../types/admin/auth';
 import { API_BASE_URL } from '../constants/apiConstants';
 
@@ -31,16 +31,15 @@ export function useAuth(options: UseAuthOptions = {}) {
         const { token, role } = response.data.data;
         console.log('Tokens received:', { token, role });
         
-        // Save token to localStorage
-        localStorage.setItem('access_token', token);
-        
-        // Set token in axios headers
-        apiClient.defaults.headers.common['Authorization'] = `Bearer ${token}`;
-        
-        // Store role if available
-        if (role) {
-          localStorage.setItem('user_role', role);
-        }
+        // Save to Zustand store
+        useAuthStore.getState().setAuth(
+          token,
+          null, // refreshToken not provided in login response
+          {
+            username: data.username,
+            role: role || 'STUDENT',
+          }
+        );
         
         // Redirect based on type
         if (type === 'admin') {
@@ -52,14 +51,18 @@ export function useAuth(options: UseAuthOptions = {}) {
         console.log('Login failed:', response?.data.message);
         notify.error(response?.data.message || 'Đăng nhập thất bại');
       }
-    } catch (error) {
-      const axiosError = error as AxiosError;
-      if (axiosError.response && axiosError.response.data) {
-        const errorData = axiosError.response.data as any;
-        notify.error(errorData.message || 'Đăng nhập thất bại');
-      } else {
-        notify.error(axiosError?.message || 'Đăng nhập thất bại');
+    } catch (error: any) {
+      // Handle both AxiosError and direct error data from interceptor
+      let errorMessage = 'Đăng nhập thất bại';
+      
+      if (error.response && error.response.data) {
+        errorMessage = error.response.data.message || errorMessage;
+      } else if (error.message) {
+        errorMessage = error.message;
       }
+      
+      notify.error(errorMessage);
+      throw error; // Re-throw để component có thể xử lý
     } finally {
       setIsLoading(false);
     }
@@ -69,17 +72,30 @@ export function useAuth(options: UseAuthOptions = {}) {
     setIsLoading(true);
     try {
       const response = await authService.registerUser(data);
+      
       if (response?.data?.success === true && response.data.data) {
         notify.success(response?.data?.message || 'Đăng ký thành công');
+
+        // Extract token from response (register returns token + role)
+        const { token, role } = response.data.data;
+        console.log('Register response received:', { token, role });
         
-        // For client: auto-login after registration (admin doesn't auto-login)
-        if (type === 'client') {
-          // Note: Register endpoint may not return token, might need to login separately
-          console.log('Registration successful, redirecting to login');
-          navigate('/client/login');
+        // Save to Zustand store
+        useAuthStore.getState().setAuth(
+          token,
+          null, // refreshToken not provided in register response
+          {
+            username: data.username,
+            email: data.email,
+            role: role || 'STUDENT',
+          }
+        );
+        
+        // Auto-login after registration - redirect based on type
+        if (type === 'admin') {
+          navigate('/admin');
         } else {
-          // Admin: just show success message
-          navigate('/admin/login');
+          navigate('/client');
         }
       } else {
         notify.error(response?.data?.message || 'Đăng ký thất bại');
@@ -102,23 +118,14 @@ export function useAuth(options: UseAuthOptions = {}) {
   const logout = async () => {
     setIsLoading(true);
     try {
-      // Get user from localStorage to get userId if needed
-      const userStr = localStorage.getItem('user');
-      let userId: string | undefined;
+      // Get user from store to get userId if needed
+      const user = useAuthStore.getState().user;
+      const token = useAuthStore.getState().token;
       
-      if (userStr) {
-        try {
-          const user = JSON.parse(userStr);
-          userId = user.id;
-        } catch {
-          // Ignore parse errors
-        }
-      }
-      
-      if (userId) {
+      if (user?.id && token) {
         // Call logout API if userId available
         try {
-          const logoutData: LogoutRequest = { token: localStorage.getItem('access_token') || undefined };
+          const logoutData: LogoutRequest = { token };
           const response = await authService.logout(logoutData);
           if (response?.data?.success) {
             notify.success(response?.data?.message || 'Đăng xuất thành công');
@@ -132,12 +139,8 @@ export function useAuth(options: UseAuthOptions = {}) {
       console.error('Logout error:', error);
       // Continue with client-side logout even if there's an error
     } finally {
-      // Clear tokens and user data
-      delete apiClient.defaults.headers.common['Authorization'];
-      localStorage.removeItem('access_token');
-      localStorage.removeItem('refresh_token');
-      localStorage.removeItem('user');
-      localStorage.removeItem('user_role');
+      // Clear auth from Zustand store
+      useAuthStore.getState().clearAuth();
       setIsLoading(false);
       
       // Redirect based on type

@@ -23,13 +23,13 @@ import java.time.LocalDateTime;
 @MappedSuperclass //tạo fields mà ko cần tạo bảng riêng
 public abstract class BaseEntity {
 
-    @Column(name = "is_deleted")
+    @Column(name = "is_deleted", nullable = false)
     @Builder.Default
-    private Boolean isDeleted = false;
+    private boolean isDeleted = false;
 
-    @Column(name = "is_active")
+    @Column(name = "is_active", nullable = false)
     @Builder.Default
-    private Boolean isActive = true;
+    private boolean isActive = true;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

@@ -1,17 +1,30 @@
 import type { RouteObject } from 'react-router-dom';
 import { Dashboard } from '../../pages/admin/dashboard/Dashboard';
+import { GradeManagement } from '../../pages/admin/grades/GradeManagement';
 import { LessonPlanManagement } from '../../pages/admin/lesson-plans/LessonPlanManagement';
 import { QuestionManagement } from '../../pages/admin/questions/QuestionManagement';
 import { LevelManagement } from '../../pages/admin/levels/LevelManagement';
 import { QuestionTypeManagement } from '../../pages/admin/question-types/QuestionTypeManagement';
 import { LessonManagement } from '../../pages/admin/lessons/LessonManagement';
+import { MatrixManagement } from '../../pages/admin/matrices/MatrixManagement';
+import { MatrixDetailManagement } from '../../pages/admin/matrix-details/MatrixDetailManagement';
+import { SettingsManagement } from '../../pages/admin/settings/SettingsManagement';
+import { TeacherAccountManagement } from '../../pages/admin/accounts/TeacherAccountManagement';
+import { StudentAccountManagement } from '../../pages/admin/accounts/StudentAccountManagement';
+import { Profile } from '../../pages/admin/profile/Profile';
 
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
+  { path: 'grades', element: <GradeManagement /> },
   { path: 'lesson-plans', element: <LessonPlanManagement /> },
   { path: 'lessons', element: <LessonManagement /> },
   { path: 'questions', element: <QuestionManagement /> },
   { path: 'levels', element: <LevelManagement /> },
   { path: 'question-types', element: <QuestionTypeManagement /> },
-  // Add more admin routes here
+  { path: 'matrices', element: <MatrixManagement /> },
+  { path: 'matrix-details', element: <MatrixDetailManagement /> },
+  { path: 'settings', element: <SettingsManagement /> },
+  { path: 'accounts/teachers', element: <TeacherAccountManagement /> },
+  { path: 'accounts/students', element: <StudentAccountManagement /> },
+  { path: 'profile', element: <Profile /> },
 ];

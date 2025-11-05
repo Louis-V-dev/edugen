@@ -44,18 +44,18 @@ const questionSlice = createSlice({
       state.total += 1;
     },
     updateQuestion: (state, action: PayloadAction<Question>) => {
-      const index = state.questions.findIndex(q => q.id === action.payload.id);
+      const index = state.questions.findIndex(q => q.questionId === action.payload.questionId);
       if (index !== -1) {
         state.questions[index] = action.payload;
       }
-      if (state.currentQuestion?.id === action.payload.id) {
+      if (state.currentQuestion?.questionId === action.payload.questionId) {
         state.currentQuestion = action.payload;
       }
     },
     deleteQuestion: (state, action: PayloadAction<string>) => {
-      state.questions = state.questions.filter(q => q.id !== action.payload);
+      state.questions = state.questions.filter(q => q.questionId !== action.payload);
       state.total -= 1;
-      if (state.currentQuestion?.id === action.payload) {
+      if (state.currentQuestion?.questionId === action.payload) {
         state.currentQuestion = null;
       }
     },

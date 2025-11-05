@@ -4,7 +4,6 @@ import {
   LayoutDashboard, 
   BookOpen, 
   HelpCircle, 
-  Users, 
   Settings, 
   BarChart3,
   LogOut,
@@ -12,19 +11,29 @@ import {
   X,
   ChevronDown,
   Layers,
-  Tag
+  Tag,
+  GraduationCap,
+  UserCheck,
+  UserCog, 
+  Grid2x2Icon,
+  User as UserIcon
 } from 'lucide-react';
+import { useAuthStore } from '../../store/useAuthStore';
+import { accountService } from '../../services/accountService';
+import type { AccountResponse } from '../../types/account';
 
 export const AdminLayout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [userInfo, setUserInfo] = useState<AccountResponse | null>(null);
+  const [dropdownOpen, setDropdownOpen] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
 
   // Kiểm tra authentication khi component mount và khi location thay đổi
   useEffect(() => {
     const checkAuthentication = () => {
-      const token = window.localStorage.getItem('access_token');
+      const token = useAuthStore.getState().token;
       
       if (!token) {
         console.warn('⚠️ No access token found in AdminLayout, redirecting to login');
@@ -41,8 +50,7 @@ export const AdminLayout: React.FC = () => {
         const tokenParts = token.split('.');
         if (tokenParts.length !== 3) {
           console.warn('⚠️ Invalid token format, redirecting to login');
-          window.localStorage.removeItem('access_token');
-          window.localStorage.removeItem('refresh_token');
+          useAuthStore.getState().clearAuth();
           navigate('/admin/login', { 
             state: { from: location.pathname },
             replace: true 
@@ -54,8 +62,7 @@ export const AdminLayout: React.FC = () => {
         setIsCheckingAuth(false);
       } catch (error) {
         console.error('Error validating token:', error);
-        window.localStorage.removeItem('access_token');
-        window.localStorage.removeItem('refresh_token');
+        useAuthStore.getState().clearAuth();
         navigate('/admin/login', { 
           state: { from: location.pathname },
           replace: true 
@@ -65,10 +72,11 @@ export const AdminLayout: React.FC = () => {
 
     checkAuthentication();
     
-    // Lắng nghe sự kiện storage để detect khi token bị xóa ở tab khác
+    // Lắng nghe sự kiện storage để detect khi token bị xóa ở tab khác (Zustand persist uses 'auth-storage' key)
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'access_token' && !e.newValue) {
+      if (e.key === 'auth-storage' && !e.newValue) {
         console.warn('⚠️ Token removed in another tab, redirecting to login');
+        useAuthStore.getState().clearAuth();
         navigate('/admin/login', { 
           state: { from: location.pathname },
           replace: true 
@@ -82,6 +90,31 @@ export const AdminLayout: React.FC = () => {
       window.removeEventListener('storage', handleStorageChange);
     };
   }, [navigate, location.pathname]);
+
+  // Fetch user info
+  useEffect(() => {
+    const fetchUserInfo = async () => {
+      try {
+        const account = await accountService.getCurrentUser();
+        setUserInfo(account);
+        // Update store with full user info
+        if (account) {
+          useAuthStore.getState().setUser({
+            id: account.id,
+            username: account.username,
+            email: account.email || undefined,
+            role: account.roleName || 'STUDENT',
+          });
+        }
+      } catch (error) {
+        console.error('Failed to fetch user info:', error);
+      }
+    };
+
+    if (!isCheckingAuth) {
+      fetchUserInfo();
+    }
+  }, [isCheckingAuth]);
 
   // Hiển thị loading khi đang kiểm tra authentication
   if (isCheckingAuth) {
@@ -101,6 +134,12 @@ export const AdminLayout: React.FC = () => {
       href: '/admin',
       icon: LayoutDashboard,
       current: location.pathname === '/admin'
+    },
+    {
+      name: 'Quản lý khối lớp',
+      href: '/admin/grades',
+      icon: GraduationCap,
+      current: location.pathname.startsWith('/admin/grades')
     },
     {
       name: 'Quản lý giáo án',
@@ -133,10 +172,22 @@ export const AdminLayout: React.FC = () => {
       current: location.pathname.startsWith('/admin/question-types')
     },
     {
-      name: 'Quản lý người dùng',
-      href: '/admin/users',
-      icon: Users,
-      current: location.pathname.startsWith('/admin/users')
+      name: 'Quản lý tài khoản giáo viên',
+      href: '/admin/accounts/teachers',
+      icon: UserCheck,
+      current: location.pathname.startsWith('/admin/accounts/teachers')
+    },
+    {
+      name: 'Quản lý tài khoản học sinh',
+      href: '/admin/accounts/students',
+      icon: UserCog,
+      current: location.pathname.startsWith('/admin/accounts/students')
+    },
+    {
+      name: 'Quản lý ma trận',
+      href: '/admin/matrices',
+      icon: Grid2x2Icon,
+      current: location.pathname.startsWith('/admin/matrices')
     },
     {
       name: 'Báo cáo thống kê',
@@ -153,13 +204,34 @@ export const AdminLayout: React.FC = () => {
   ];
 
   const handleLogout = () => {
-    // Clear stored data
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    // Clear auth from store
+    useAuthStore.getState().clearAuth();
     
     // Redirect to login page
     window.location.href = '/admin/login';
   };
+
+  const getInitials = (username: string | undefined): string => {
+    if (!username) return 'U';
+    return username.charAt(0).toUpperCase();
+  };
+
+  const getRoleDisplayName = (roleName: string | null | undefined): string => {
+    switch (roleName) {
+      case 'ADMIN':
+        return 'Admin';
+      case 'TEACHER':
+        return 'Giáo viên';
+      case 'STUDENT':
+        return 'Học sinh';
+      default:
+        return roleName || 'User';
+    }
+  };
+
+  const displayName = userInfo?.username || useAuthStore.getState().user?.username || 'User';
+  const displayEmail = userInfo?.email || useAuthStore.getState().user?.email || '';
+  const displayRole = userInfo?.roleName || useAuthStore.getState().user?.role || '';
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50">
@@ -223,13 +295,21 @@ export const AdminLayout: React.FC = () => {
           <div className="flex-shrink-0 p-4 border-t border-gray-200 bg-gray-50">
             <div className="flex items-center space-x-3 mb-2">
               <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                <span className="text-sm font-medium text-primary-700">A</span>
+                <span className="text-sm font-medium text-primary-700">{getInitials(displayName)}</span>
               </div>
               <div className="flex-1 min-w-0">
-                <div className="text-sm font-medium text-gray-900 truncate">Admin User</div>
-                <div className="text-xs text-gray-500 truncate">admin@edugen.vn</div>
+                <div className="text-sm font-medium text-gray-900 truncate">{displayName}</div>
+                <div className="text-xs text-gray-500 truncate">{displayEmail || 'Chưa cập nhật email'}</div>
               </div>
             </div>
+            <Link
+              to="/admin/profile"
+              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors duration-200 mb-2"
+              onClick={() => setSidebarOpen(false)}
+            >
+              <UserIcon className="h-4 w-4 mr-3 flex-shrink-0" />
+              <span className="truncate">Xem hồ sơ</span>
+            </Link>
             <button
               onClick={handleLogout}
               className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition-colors duration-200"
@@ -256,16 +336,55 @@ export const AdminLayout: React.FC = () => {
             <div className="flex items-center space-x-4 ml-auto">
               <div className="hidden sm:block">
                 <div className="text-sm text-gray-500">
-                  Chào mừng trở lại, <span className="font-medium text-gray-900">Admin</span>
+                  Chào mừng trở lại, <span className="font-medium text-gray-900">{getRoleDisplayName(displayRole)}</span>
                 </div>
               </div>
               <div className="relative">
-                <button className="flex items-center space-x-2 text-sm text-gray-700 hover:text-gray-900">
+                <button 
+                  onClick={() => setDropdownOpen(!dropdownOpen)}
+                  className="flex items-center space-x-2 text-sm text-gray-700 hover:text-gray-900"
+                >
                   <div className="w-8 h-8 bg-primary-100 rounded-full flex items-center justify-center">
-                    <span className="text-sm font-medium text-primary-700">A</span>
+                    <span className="text-sm font-medium text-primary-700">{getInitials(displayName)}</span>
                   </div>
                   <ChevronDown className="h-4 w-4" />
                 </button>
+                
+                {/* Dropdown Menu */}
+                {dropdownOpen && (
+                  <>
+                    <div 
+                      className="fixed inset-0 z-10" 
+                      onClick={() => setDropdownOpen(false)}
+                    ></div>
+                    <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 z-20">
+                      <div className="py-2">
+                        <div className="px-4 py-3 border-b border-gray-200">
+                          <p className="text-sm font-semibold text-gray-900">{displayName}</p>
+                          <p className="text-xs text-gray-500 truncate mt-1">{displayEmail || 'Chưa cập nhật email'}</p>
+                        </div>
+                        <Link
+                          to="/admin/profile"
+                          onClick={() => setDropdownOpen(false)}
+                          className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                        >
+                          <UserIcon className="h-4 w-4 mr-3" />
+                          <span>Xem hồ sơ</span>
+                        </Link>
+                        <button
+                          onClick={() => {
+                            setDropdownOpen(false);
+                            handleLogout();
+                          }}
+                          className="flex items-center w-full px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                        >
+                          <LogOut className="h-4 w-4 mr-3" />
+                          <span>Đăng xuất</span>
+                        </button>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </div>

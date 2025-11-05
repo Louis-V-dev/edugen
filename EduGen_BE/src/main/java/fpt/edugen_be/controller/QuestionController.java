@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/api/questions")
+@RequestMapping(QuestionConstant.API_BASE_PATH)
 @RequiredArgsConstructor
 @Slf4j
 @Validated

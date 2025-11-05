@@ -1,5 +1,6 @@
 package fpt.edugen_be.security;
 
+import fpt.edugen_be.constant.ApiConstant;
 import lombok.AllArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -59,24 +60,14 @@ public class SecurityConfig {
                 .authenticationProvider(authenticationProvider())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Chỉ cho phép public: auth và swagger
                         .requestMatchers(
-                                "/api/auth/**",
-                                "/api/grades/**",
-                                "/api/lessons/**",
-                                "/api/lesson-plans/**",
-                                "/api/matrices/**",
-                                "/api/matrix-details/**",
-                                "/v3/api-docs/**",
-                                "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                ApiConstant.API_AUTH,
+                                ApiConstant.SWAGGER_DOCS,
+                                ApiConstant.SWAGGER_UI,
+                                ApiConstant.SWAGGER_UI_HTML
                         ).permitAll()
-                        // API question, option, level, question-type yêu cầu authentication và role ADMIN hoặc TEACHER
-                        .requestMatchers(
-                                "/api/levels/**",
-                                "/api/question-types/**",
-                                "/api/questions/**",
-                                "/api/options/**"
-                        ).authenticated()
+                        // Tất cả các API khác đều yêu cầu authentication
                         .anyRequest().authenticated()
                 );
 

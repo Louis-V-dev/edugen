@@ -2,10 +2,12 @@ import type { RouteObject } from "react-router-dom";
 import { HomePage } from "../../pages/client/home/Home";
 import ClientLogin from "../../pages/client/account/ClientLogin";
 import ClientRegister from "../../pages/client/account/ClientRegister";
+import { Profile } from "../../pages/client/profile/Profile";
 
 export const ClientRoutes: RouteObject[] = [
     { path: "/", element: <HomePage /> },
     { path: "/login", element: <ClientLogin /> },
     { path: "/register", element: <ClientRegister /> },
+    { path: "/profile", element: <Profile /> },
     // Add more client routes here
 ];

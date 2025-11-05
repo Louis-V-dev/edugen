@@ -8,7 +8,10 @@ import org.springframework.data.jpa.repository.config.EnableJpaAuditing;
 
 @Slf4j
 @SpringBootApplication
-@EnableJpaAuditing
+// @EnableJpaAuditing: Annotation để bật JPA Auditing cho toàn bộ ứng dụng
+// Khi enable: @CreatedDate, @LastModifiedDate, @CreatedBy, @LastModifiedBy trong BaseEntity sẽ tự động set
+// Không cần manually set createdAt, updatedAt, createdBy, updatedBy trong code nữa!
+@EnableJpaAuditing(auditorAwareRef = "auditorAwareConfig")
 public class EduGenBeApplication {
 
     public static void main(String[] args) {
