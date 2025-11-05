@@ -48,7 +48,7 @@ public class LessonPlanController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy chi tiết giáo án theo ID")
     public ResponseEntity<ApiResponse<LessonPlanResponse>> getLessonPlan(@PathVariable Long id) {
-        LessonPlanResponse response = lessonPlanService.findById(id);
+        LessonPlanResponse response = lessonPlanService.getById(id);
         return ResponseEntity.ok(ApiResponse.success("Lấy giáo án thành công", response));
     }
 

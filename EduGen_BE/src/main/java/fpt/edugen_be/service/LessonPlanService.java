@@ -8,7 +8,7 @@ public interface LessonPlanService {
 
     PaginatedResponse<LessonPlanResponse> search(int page, int limit, String grade, String status);
 
-    LessonPlanResponse findById(Long id);
+    LessonPlanResponse getById(Long id);
 
     LessonPlanResponse create(LessonPlanRequest request);
 

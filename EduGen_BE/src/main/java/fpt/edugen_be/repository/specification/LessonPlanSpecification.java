@@ -19,14 +19,14 @@ public final class LessonPlanSpecification {
     public static Specification<LessonPlan> hasGradeId(Long gradeId) {
         return (root, query, cb) -> {
             Join<LessonPlan, Grade> gradeJoin = root.join("grade", JoinType.LEFT);
-            return cb.equal(gradeJoin.get("id"), gradeId);
+            return cb.equal(gradeJoin.get("gradeId"), gradeId);
         };
     }
 
     public static Specification<LessonPlan> hasGradeNameLike(String grade) {
         return (root, query, cb) -> {
             Join<LessonPlan, Grade> gradeJoin = root.join("grade", JoinType.LEFT);
-            return cb.like(cb.lower(gradeJoin.get("name")), "%" + grade.toLowerCase() + "%");
+            return cb.like(cb.lower(gradeJoin.get("gradeName")), "%" + grade.toLowerCase() + "%");
         };
     }
 

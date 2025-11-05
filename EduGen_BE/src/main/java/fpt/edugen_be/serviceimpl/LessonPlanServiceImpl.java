@@ -1,25 +1,24 @@
 package fpt.edugen_be.serviceimpl;
 
-import fpt.edugen_be.dto.request.LessonPlanActivityRequest;
-import fpt.edugen_be.dto.request.LessonPlanAssessmentRequest;
+import fpt.edugen_be.constant.GradeConstant;
+import fpt.edugen_be.constant.LessonConstant;
+import fpt.edugen_be.constant.LessonPlanConstant;
 import fpt.edugen_be.dto.request.LessonPlanRequest;
-import fpt.edugen_be.dto.response.LessonPlanActivityResponse;
-import fpt.edugen_be.dto.response.LessonPlanAssessmentResponse;
 import fpt.edugen_be.dto.response.LessonPlanResponse;
 import fpt.edugen_be.dto.response.PaginatedResponse;
 import fpt.edugen_be.entity.Grade;
 import fpt.edugen_be.entity.Lesson;
 import fpt.edugen_be.entity.LessonPlan;
-import fpt.edugen_be.entity.LessonPlanActivity;
-import fpt.edugen_be.enums.AssessmentType;
-import fpt.edugen_be.enums.LessonActivityType;
 import fpt.edugen_be.enums.LessonPlanStatus;
+import fpt.edugen_be.exception.ResourceNotFoundException;
+import fpt.edugen_be.mapper.LessonPlanMapper;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LessonPlanRepository;
 import fpt.edugen_be.repository.LessonRepository;
 import fpt.edugen_be.repository.specification.LessonPlanSpecification;
 import fpt.edugen_be.service.LessonPlanService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -29,10 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class LessonPlanServiceImpl implements LessonPlanService {
@@ -40,9 +37,12 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     private final LessonPlanRepository lessonPlanRepository;
     private final GradeRepository gradeRepository;
     private final LessonRepository lessonRepository;
+    private final LessonPlanMapper lessonPlanMapper;
 
     @Override
     public PaginatedResponse<LessonPlanResponse> search(int page, int limit, String grade, String status) {
+        log.info(LessonPlanConstant.LOG_INFO_SEARCHING_LESSON_PLAN, page, limit, grade, status);
+        
         int safePage = Math.max(page, 1);
         int safeLimit = Math.max(limit, 1);
 
@@ -61,7 +61,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
 
         List<LessonPlanResponse> data = result.getContent()
                 .stream()
-                .map(this::toResponse)
+                .map(lessonPlanMapper::toResponse)
                 .toList();
 
         return PaginatedResponse.<LessonPlanResponse>builder()
@@ -75,57 +75,82 @@ public class LessonPlanServiceImpl implements LessonPlanService {
 
     @Override
     @Transactional(readOnly = true)
-    public LessonPlanResponse findById(Long id) {
-        LessonPlan lessonPlan = lessonPlanRepository.findById(id)
-                .filter(lp -> !lp.isDeleted())
-                .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
-        return toResponse(lessonPlan);
+    public LessonPlanResponse getById(Long id) {
+        log.info(LessonPlanConstant.LOG_INFO_SHOWING_LESSON_PLAN, id);
+        LessonPlan lessonPlan = lessonPlanRepository.findByIdAndIsDeletedFalse(id)
+                .orElseThrow(() -> {
+                    log.warn(LessonPlanConstant.LOG_FAILED_LESSON_PLAN_NOT_FOUND, id);
+                    return new ResourceNotFoundException(LessonPlanConstant.MESSAGE_FAILED_LESSON_PLAN_NOT_FOUND);
+                });
+        return lessonPlanMapper.toResponse(lessonPlan);
     }
 
     @Override
     public LessonPlanResponse create(LessonPlanRequest request) {
-        LessonPlan lessonPlan = new LessonPlan();
+        log.info(LessonPlanConstant.LOG_INFO_CREATING_LESSON_PLAN, request.getTitle());
+        LessonPlan lessonPlan = lessonPlanMapper.toEntity(request);
         ensureCollectionsInitialized(lessonPlan);
-        mapToEntity(request, lessonPlan, true);
+        setEntityRelationships(lessonPlan, request);
         LessonPlan saved = lessonPlanRepository.save(lessonPlan);
-        return toResponse(saved);
+        log.info(LessonPlanConstant.LOG_SUCCESS_CREATE_LESSON_PLAN, saved.getId());
+        return lessonPlanMapper.toResponse(saved);
     }
 
     @Override
     public LessonPlanResponse update(Long id, LessonPlanRequest request) {
+        log.info(LessonPlanConstant.LOG_INFO_UPDATING_LESSON_PLAN, id);
         LessonPlan existing = lessonPlanRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
+                .orElseThrow(() -> {
+                    log.warn(LessonPlanConstant.LOG_FAILED_LESSON_PLAN_NOT_FOUND, id);
+                    return new ResourceNotFoundException(LessonPlanConstant.MESSAGE_FAILED_LESSON_PLAN_NOT_FOUND);
+                });
 
         if (existing.isDeleted()) {
-            throw new RuntimeException("Lesson plan is deleted and cannot be updated");
+            log.warn(LessonPlanConstant.LOG_FAILED_UPDATE_LESSON_PLAN, id);
+            throw new IllegalStateException(LessonPlanConstant.MESSAGE_FAILED_LESSON_PLAN_DELETED);
         }
 
         ensureCollectionsInitialized(existing);
-        mapToEntity(request, existing, false);
+        clearCollections(existing);
+        lessonPlanMapper.updateEntity(existing, request);
+        // Note: createdById is not updated in update operations to preserve original creator
+        setEntityRelationships(existing, request);
         LessonPlan updated = lessonPlanRepository.save(existing);
-        return toResponse(updated);
+        log.info(LessonPlanConstant.LOG_SUCCESS_UPDATE_LESSON_PLAN, id);
+        return lessonPlanMapper.toResponse(updated);
     }
 
     @Override
     public void delete(Long id) {
+        log.info(LessonPlanConstant.LOG_INFO_DELETING_LESSON_PLAN, id);
         LessonPlan lessonPlan = lessonPlanRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
+                .orElseThrow(() -> {
+                    log.warn(LessonPlanConstant.LOG_FAILED_LESSON_PLAN_NOT_FOUND, id);
+                    return new ResourceNotFoundException(LessonPlanConstant.MESSAGE_FAILED_LESSON_PLAN_NOT_FOUND);
+                });
         if (!lessonPlan.isDeleted()) {
             lessonPlan.setDeleted(true);
             lessonPlanRepository.save(lessonPlan);
+            log.info(LessonPlanConstant.LOG_SUCCESS_DELETE_LESSON_PLAN, id);
         }
     }
 
     @Override
     public LessonPlanResponse restore(Long id) {
+        log.info(LessonPlanConstant.LOG_INFO_RESTORING_LESSON_PLAN, id);
         LessonPlan lessonPlan = lessonPlanRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Lesson plan not found with id: " + id));
+                .orElseThrow(() -> {
+                    log.warn(LessonPlanConstant.LOG_FAILED_LESSON_PLAN_NOT_FOUND, id);
+                    return new ResourceNotFoundException(LessonPlanConstant.MESSAGE_FAILED_LESSON_PLAN_NOT_FOUND);
+                });
         if (!lessonPlan.isDeleted()) {
-            throw new RuntimeException("Lesson plan is not deleted");
+            log.warn(LessonPlanConstant.LOG_FAILED_RESTORE_LESSON_PLAN, id);
+            throw new IllegalStateException(LessonPlanConstant.MESSAGE_FAILED_LESSON_PLAN_NOT_DELETED);
         }
         lessonPlan.setDeleted(false);
         LessonPlan restored = lessonPlanRepository.save(lessonPlan);
-        return toResponse(restored);
+        log.info(LessonPlanConstant.LOG_SUCCESS_RESTORE_LESSON_PLAN, id);
+        return lessonPlanMapper.toResponse(restored);
     }
 
     private Specification<LessonPlan> resolveGradeSpecification(String grade) {
@@ -137,76 +162,37 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         }
     }
 
-    private void mapToEntity(LessonPlanRequest request, LessonPlan target, boolean isCreate) {
+    /**
+     * Sets entity relationships (Grade and Lesson) that require repository lookups.
+     * This cannot be handled by MapStruct as it requires database access.
+     */
+    private void setEntityRelationships(LessonPlan target, LessonPlanRequest request) {
+        // Set Grade relationship
         Grade grade = gradeRepository.findById(request.getGradeId())
-                .orElseThrow(() -> new RuntimeException("Grade not found with id: " + request.getGradeId()));
+                .orElseThrow(() -> {
+                    log.warn(GradeConstant.LOG_FAILED_GRADE_NOT_FOUND, request.getGradeId());
+                    return new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_INVALID_GRADE_NOT_FOUND);
+                });
         if (grade.isDeleted()) {
-            throw new RuntimeException("Grade is deleted");
+            log.warn(LessonPlanConstant.LOG_FAILED_GRADE_DELETED, request.getGradeId());
+            throw new IllegalStateException(LessonPlanConstant.MESSAGE_FAILED_GRADE_DELETED);
         }
         target.setGrade(grade);
 
+        // Set Lesson relationship (optional)
         Lesson lesson = null;
         if (request.getLessonId() != null) {
             lesson = lessonRepository.findById(request.getLessonId())
-                    .orElseThrow(() -> new RuntimeException("Lesson not found with id: " + request.getLessonId()));
+                    .orElseThrow(() -> {
+                        log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, request.getLessonId());
+                        return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
+                    });
             if (lesson.isDeleted()) {
-                throw new RuntimeException("Lesson is deleted");
+                log.warn(LessonPlanConstant.LOG_FAILED_LESSON_DELETED, request.getLessonId());
+                throw new IllegalStateException(LessonPlanConstant.MESSAGE_FAILED_LESSON_DELETED);
             }
         }
         target.setLesson(lesson);
-
-        target.setTitle(request.getTitle());
-        target.setSubject("Ngữ văn");
-        target.setStatus(parseStatus(request.getStatus()));
-        target.setDuration(request.getDuration());
-        target.setStudents(request.getStudents());
-
-        target.getObjectives().clear();
-        if (request.getObjectives() != null) {
-            target.getObjectives().addAll(request.getObjectives());
-        }
-
-        target.getMaterials().clear();
-        if (request.getMaterials() != null) {
-            target.getMaterials().addAll(request.getMaterials());
-        }
-
-        target.getActivities().clear();
-        if (request.getActivities() != null) {
-            List<LessonPlanActivity> activities = new ArrayList<>();
-            for (int i = 0; i < request.getActivities().size(); i++) {
-                LessonPlanActivityRequest activityRequest = request.getActivities().get(i);
-                LessonPlanActivity activity = LessonPlanActivity.builder()
-                        .uid(Optional.ofNullable(activityRequest.getUid()).orElse(UUID.randomUUID().toString()))
-                        .title(activityRequest.getTitle())
-                        .description(activityRequest.getDescription())
-                        .duration(activityRequest.getDuration())
-                        .type(parseActivityType(activityRequest.getType()))
-                        .orderIndex(activityRequest.getOrder() != null ? activityRequest.getOrder() : i)
-                        .build();
-                activities.add(activity);
-            }
-            target.getActivities().addAll(activities);
-        }
-
-        LessonPlanAssessmentRequest assessmentRequest = request.getAssessment();
-        target.setAssessmentType(parseAssessmentType(assessmentRequest != null ? assessmentRequest.getType() : null));
-
-        target.getAssessmentQuestions().clear();
-        if (assessmentRequest != null && assessmentRequest.getQuestions() != null) {
-            target.getAssessmentQuestions().addAll(assessmentRequest.getQuestions());
-        }
-
-        target.getAssessmentCriteria().clear();
-        if (assessmentRequest != null && assessmentRequest.getCriteria() != null) {
-            target.getAssessmentCriteria().addAll(assessmentRequest.getCriteria());
-        }
-
-        target.setAssessmentPoints(assessmentRequest != null ? assessmentRequest.getPoints() : null);
-
-        if (isCreate || request.getCreatedById() != null) {
-            target.setCreatedById(request.getCreatedById());
-        }
     }
 
     private void ensureCollectionsInitialized(LessonPlan lessonPlan) {
@@ -227,59 +213,21 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         }
     }
 
-    private LessonPlanResponse toResponse(LessonPlan lessonPlan) {
-        return LessonPlanResponse.builder()
-                .id(lessonPlan.getId() != null ? String.valueOf(lessonPlan.getId()) : null)
-                .gradeId(Optional.ofNullable(lessonPlan.getGrade()).map(Grade::getGradeId).orElse(null))
-                .grade(formatGradeName(
-                        Optional.ofNullable(lessonPlan.getGrade()).map(Grade::getGradeName).orElse(null)))
-                .lessonId(Optional.ofNullable(lessonPlan.getLesson()).map(Lesson::getId).orElse(null))
-                .lesson(Optional.ofNullable(lessonPlan.getLesson()).map(Lesson::getName).orElse(null))
-                .title(lessonPlan.getTitle())
-                .duration(lessonPlan.getDuration())
-                .students(lessonPlan.getStudents())
-                .objectives(new ArrayList<>(lessonPlan.getObjectives()))
-                .materials(new ArrayList<>(lessonPlan.getMaterials()))
-                .activities(lessonPlan.getActivities().stream()
-                        .map(activity -> LessonPlanActivityResponse.builder()
-                                .uid(activity.getUid())
-                                .title(activity.getTitle())
-                                .description(activity.getDescription())
-                                .duration(activity.getDuration())
-                                .type(activity.getType() != null ? activity.getType().name().toLowerCase() : null)
-                                .order(activity.getOrderIndex())
-                                .build())
-                        .collect(Collectors.toList()))
-                .assessment(LessonPlanAssessmentResponse.builder()
-                        .type(lessonPlan.getAssessmentType() != null
-                                ? lessonPlan.getAssessmentType().name().toLowerCase()
-                                : null)
-                        .questions(new ArrayList<>(lessonPlan.getAssessmentQuestions()))
-                        .criteria(new ArrayList<>(lessonPlan.getAssessmentCriteria()))
-                        .points(lessonPlan.getAssessmentPoints())
-                        .build())
-                .status(lessonPlan.getStatus() != null ? lessonPlan.getStatus().name().toLowerCase() : null)
-                .createdAt(lessonPlan.getCreatedAt())
-                .updatedAt(lessonPlan.getUpdatedAt())
-                .createdBy(lessonPlan.getCreatedBy())
-                .createdById(lessonPlan.getCreatedById())
-                .build();
+    /**
+     * Clears collections before updating to ensure proper replacement.
+     */
+    private void clearCollections(LessonPlan lessonPlan) {
+        lessonPlan.getObjectives().clear();
+        lessonPlan.getMaterials().clear();
+        lessonPlan.getActivities().clear();
+        lessonPlan.getAssessmentQuestions().clear();
+        lessonPlan.getAssessmentCriteria().clear();
     }
 
-    private String formatGradeName(String gradeName) {
-        if (gradeName == null || gradeName.isBlank()) {
-            return null;
-        }
-        String trimmed = gradeName.trim();
-        if (trimmed.toLowerCase().startsWith("lớp ")) {
-            return trimmed.substring(4).trim();
-        }
-        if (trimmed.toLowerCase().startsWith("lop ")) {
-            return trimmed.substring(4).trim();
-        }
-        return trimmed;
-    }
-
+    /**
+     * Helper method to parse status string for filtering/search purposes.
+     * This is a simple utility method used for query specification.
+     */
     private LessonPlanStatus parseStatus(String status) {
         if (status == null || status.isBlank()) {
             return LessonPlanStatus.DRAFT;
@@ -287,29 +235,9 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         try {
             return LessonPlanStatus.valueOf(status.trim().toUpperCase());
         } catch (IllegalArgumentException ex) {
-            throw new RuntimeException("Invalid lesson plan status: " + status);
+            log.warn(LessonPlanConstant.LOG_FAILED_INVALID_STATUS, status);
+            throw new IllegalArgumentException(LessonPlanConstant.MESSAGE_FAILED_INVALID_STATUS);
         }
     }
 
-    private LessonActivityType parseActivityType(String type) {
-        if (type == null || type.isBlank()) {
-            return LessonActivityType.MAIN_ACTIVITY;
-        }
-        try {
-            return LessonActivityType.valueOf(type.trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            throw new RuntimeException("Invalid activity type: " + type);
-        }
-    }
-
-    private AssessmentType parseAssessmentType(String assessmentType) {
-        if (assessmentType == null || assessmentType.isBlank()) {
-            return null;
-        }
-        try {
-            return AssessmentType.valueOf(assessmentType.trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            throw new RuntimeException("Invalid assessment type: " + assessmentType);
-        }
-    }
 }
