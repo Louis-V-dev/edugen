@@ -29,7 +29,7 @@ public class AccountController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách tất cả tài khoản")
     public ResponseEntity<ApiResponse<List<AccountResponse>>> getAllAccounts() {
-        List<AccountResponse> accounts = accountService.findAll();
+        List<AccountResponse> accounts = accountService.getAll();
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_GET_ALL_ACCOUNTS, accounts));
     }
 
@@ -46,7 +46,7 @@ public class AccountController {
     @Operation(summary = "Tạo mới tài khoản", 
                description = "Tạo mới tài khoản với bất kỳ role nào. Quyền truy cập: Admin")
     public ResponseEntity<ApiResponse<Void>> createAccount(@Valid @RequestBody AccountRequest request) {
-        accountService.create(request);
+        accountService.createAccount(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_CREATE_ACCOUNT));
     }
@@ -58,7 +58,7 @@ public class AccountController {
     public ResponseEntity<ApiResponse<AccountResponse>> updateAccount(
             @PathVariable UUID id,
             @Valid @RequestBody AccountRequest request) {
-        AccountResponse account = accountService.update(id, request);
+        AccountResponse account = accountService.updateAccount(id, request);
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_UPDATE_ACCOUNT, account));
     }
 
@@ -67,7 +67,7 @@ public class AccountController {
     @Operation(summary = "Xóa mềm tài khoản", 
                description = "Xóa mềm tài khoản (soft delete). Quyền truy cập: Admin, Teacher")
     public ResponseEntity<ApiResponse<Void>> deleteAccount(@PathVariable UUID id) {
-        accountService.delete(id);
+        accountService.deleteAccount(id);
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_DELETE_ACCOUNT));
     }
 

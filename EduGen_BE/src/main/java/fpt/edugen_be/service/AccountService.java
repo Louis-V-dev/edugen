@@ -6,15 +6,15 @@ import java.util.UUID;
 
 public interface AccountService {
 
-    List<AccountResponse> findAll();
+    List<AccountResponse> getAll();
 
     AccountResponse getById(UUID id);
 
-    void create(AccountRequest request);
+    void createAccount(AccountRequest request);
 
-    AccountResponse update(UUID id, AccountRequest request);
+    AccountResponse updateAccount(UUID id, AccountRequest request);
 
-    void delete(UUID id);
+    void deleteAccount(UUID id);
 
     // Teacher management (Admin only)
     List<AccountResponse> findAllTeachers();

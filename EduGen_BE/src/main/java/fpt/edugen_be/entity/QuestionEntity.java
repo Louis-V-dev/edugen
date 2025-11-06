@@ -52,7 +52,7 @@ public class QuestionEntity extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
-    QuestionCategoryEntity category;
+    QuestionCategory category;
 
     @Column(name = "points")
     BigDecimal points; // Điểm số mặc định của câu hỏi

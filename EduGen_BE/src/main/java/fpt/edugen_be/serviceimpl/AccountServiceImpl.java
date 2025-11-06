@@ -30,7 +30,7 @@ public class AccountServiceImpl implements AccountService {
     private final PasswordEncoder passwordEncoder;
 
     @Override
-    public List<AccountResponse> findAll() {
+    public List<AccountResponse> getAll() {
         return accountRepository.findAll().stream()
                 .filter(account -> !account.isDeleted())
                 .map(this::toResponse)
@@ -56,7 +56,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public void create(AccountRequest request) {
+    public void createAccount(AccountRequest request) {
         log.info(AccountConstant.LOG_INFO_ATTEMPTING_CREATE_ACCOUNT, request.getUsername());
 
         Role role = roleService.findByRoleName(request.getRoleName());
@@ -67,7 +67,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public AccountResponse update(UUID id, AccountRequest request) {
+    public AccountResponse updateAccount(UUID id, AccountRequest request) {
         Account account = getAccountEntityById(id);
 
         Role role = roleService.findByRoleName(request.getRoleName());
@@ -77,7 +77,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public void delete(UUID id) {
+    public void deleteAccount(UUID id) {
         Account account = getAccountEntityById(id);
         account.setDeleted(true);
         accountRepository.save(account);
@@ -115,7 +115,7 @@ public class AccountServiceImpl implements AccountService {
             log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
             throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
         }
-        
+
         CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         Account account = userDetails.getAccount();
         

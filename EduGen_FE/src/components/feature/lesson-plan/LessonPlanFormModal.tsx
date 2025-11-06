@@ -1,9 +1,9 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { X, Plus, Trash } from 'lucide-react';
 import { Input } from '../../common/Input';
 import { Button } from '../../common/Button';
-import type { Grade, Lesson, LessonPlanForm, LessonPlan } from '../../../types';
+import type { Grade, Lesson, LessonPlanForm, LessonPlan, CurriculumResponse } from '../../../types';
 import { toLessonPlanForm } from '../../../utils/lessonPlans';
 
 interface LessonPlanFormModalProps {
@@ -12,6 +12,7 @@ interface LessonPlanFormModalProps {
   defaultLessonPlan?: LessonPlan | null;
   grades: Grade[];
   lessons: Lesson[];
+  curriculums: CurriculumResponse[];
   submitting?: boolean;
   onClose: () => void;
   onSubmit: (form: LessonPlanForm) => Promise<void> | void;
@@ -47,6 +48,7 @@ export const LessonPlanFormModal = ({
   defaultLessonPlan,
   grades,
   lessons,
+  curriculums,
   submitting = false,
   onClose,
   onSubmit,
@@ -79,6 +81,26 @@ export const LessonPlanFormModal = ({
   const normalizedSelectedGradeId = typeof selectedGradeId === 'number' ? selectedGradeId : null;
   const activities = watch('activities');
   const selectedLessonId = watch('lessonId');
+  const selectedCurriculumId = watch('curriculumId' as any);
+
+  // Filter curriculums by selected grade
+  const filteredCurriculums = useMemo(() => {
+    if (!normalizedSelectedGradeId) return [];
+    return curriculums.filter(c => c.gradeId === normalizedSelectedGradeId && !c.isDeleted);
+  }, [curriculums, normalizedSelectedGradeId]);
+
+  // Get lessons for selected curriculum
+  const curriculumLessons = useMemo(() => {
+    if (!selectedCurriculumId) return [];
+    return lessons.filter(l => l.curriculumId === selectedCurriculumId && !(l as any).isDeleted)
+      .sort((a, b) => (a.lessonNo || 0) - (b.lessonNo || 0));
+  }, [lessons, selectedCurriculumId]);
+
+  // Get selected lesson
+  const selectedLesson = useMemo(() => {
+    if (!selectedLessonId || typeof selectedLessonId !== 'number') return null;
+    return lessons.find(l => l.id === selectedLessonId);
+  }, [lessons, selectedLessonId]);
 
   useEffect(() => {
     if (open) {
@@ -86,23 +108,61 @@ export const LessonPlanFormModal = ({
     }
   }, [open, defaultLessonPlan, reset]);
 
-  // Clear lessonId khi gradeId thay đổi và bài học hiện tại không thuộc khối lớp mới
+  // Clear curriculumId và lessonId khi gradeId thay đổi
   useEffect(() => {
     if (!open || normalizedSelectedGradeId === null) {
       return;
     }
-    
-    const currentLessonId = typeof selectedLessonId === 'number' ? selectedLessonId : null;
-    if (currentLessonId === null) {
+    // Clear curriculum và lesson khi grade thay đổi
+    setValue('curriculumId' as any, '');
+    setValue('lessonId', '');
+  }, [normalizedSelectedGradeId, open, setValue]);
+
+  // Clear lessonId khi curriculumId thay đổi
+  useEffect(() => {
+    if (!open) return;
+    setValue('lessonId', '');
+  }, [selectedCurriculumId, open, setValue]);
+
+  // Auto-generate activities from curriculum when curriculum is selected
+  useEffect(() => {
+    if (!open || !selectedCurriculumId || curriculumLessons.length === 0) {
       return;
     }
-    
-    const currentLesson = lessons.find(l => l.id === currentLessonId);
-    // Nếu bài học hiện tại không thuộc khối lớp đã chọn, clear nó
-    if (currentLesson && currentLesson.gradeId !== normalizedSelectedGradeId) {
-      setValue('lessonId', '');
+
+    // Don't auto-generate if activities already exist (user might have edited)
+    if (activities && activities.length > 0) {
+      return;
     }
-  }, [normalizedSelectedGradeId, selectedLessonId, lessons, open, setValue]);
+
+    // Generate activities from curriculum lessons
+    const newActivities = curriculumLessons
+      .map((lesson, index) => {
+        // Determine activity type based on order
+        let activityType: 'introduction' | 'main_activity' | 'practice' | 'assessment' | 'conclusion' = 'main_activity';
+        if (index === 0) activityType = 'introduction';
+        else if (index === curriculumLessons.length - 1) activityType = 'conclusion';
+        else if (index < curriculumLessons.length * 0.3) {
+          activityType = 'main_activity';
+        } else if (index < curriculumLessons.length * 0.7) {
+          activityType = 'practice';
+        } else {
+          activityType = 'assessment';
+        }
+
+        return {
+          uid: undefined,
+          title: lesson.name,
+          description: lesson.lessonNo ? `Bài ${lesson.lessonNo}` : '',
+          duration: undefined,
+          type: activityType,
+          order: index,
+        };
+      });
+
+    // Replace all activities
+    setValue('activities', newActivities);
+  }, [selectedCurriculumId, curriculumLessons, open, activities, setValue]);
 
   useEffect(() => {
     if (!open) {
@@ -122,14 +182,6 @@ export const LessonPlanFormModal = ({
     return null;
   }
 
-  // Chỉ hiển thị bài học của khối lớp đã chọn
-  const filteredLessons = lessons.filter((lesson) => {
-    if (normalizedSelectedGradeId === null) {
-      return false; // Không hiển thị bài học nào khi chưa chọn khối lớp
-    }
-    return lesson.gradeId === normalizedSelectedGradeId;
-  });
-
   const handleAddActivity = () => {
     append({
       uid: undefined,
@@ -148,7 +200,7 @@ export const LessonPlanFormModal = ({
   const handleFormSubmit = async (values: LessonPlanForm) => {
     await onSubmit({
       ...values,
-      lessonId: values.lessonId === '' ? undefined : values.lessonId,
+      lessonId: typeof values.lessonId === 'number' ? values.lessonId : undefined,
       activities: values.activities?.map((activity, index) => ({
         ...activity,
         order: index,
@@ -215,20 +267,80 @@ export const LessonPlanFormModal = ({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">Bài học</label>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Khung chương trình <span className="text-red-500">*</span>
+              </label>
               <select
-                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                {...register('lessonId', {
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                {...register('curriculumId' as any, {
+                  required: 'Vui lòng chọn khung chương trình',
                   setValueAs: (value) => (value === '' ? '' : Number(value)),
                 })}
+                disabled={!normalizedSelectedGradeId}
+                onChange={(e) => {
+                  const value = e.target.value ? Number(e.target.value) : '';
+                  setValue('curriculumId' as any, value);
+                  setValue('lessonId', ''); // Clear lesson when curriculum changes
+                  // Clear activities when curriculum changes to allow auto-regeneration
+                  if (value) {
+                    setValue('activities', []);
+                  }
+                }}
               >
-                <option value="">Chọn bài học (không bắt buộc)</option>
-                {filteredLessons.map((lesson) => (
-                  <option key={lesson.id} value={lesson.id}>
-                    {lesson.name}
+                <option value="">{normalizedSelectedGradeId ? 'Chọn khung chương trình' : 'Chọn khối lớp trước'}</option>
+                {filteredCurriculums.map((curriculum) => (
+                  <option key={curriculum.id} value={curriculum.id}>
+                    {curriculum.name}
                   </option>
                 ))}
               </select>
+              {errors.curriculumId && <p className="mt-1 text-sm text-red-600">{errors.curriculumId.message}</p>}
+              {!normalizedSelectedGradeId && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Vui lòng chọn khối lớp trước
+                </p>
+              )}
+              {selectedCurriculumId && (
+                <p className="mt-1 text-xs text-blue-600">
+                  Sẽ tự động tạo hoạt động từ {curriculumLessons.length} bài học trong khung chương trình này
+                </p>
+              )}
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Bài học <span className="text-red-500">*</span>
+              </label>
+              <select
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                {...register('lessonId', {
+                  required: 'Vui lòng chọn bài học',
+                  setValueAs: (value) => (value === '' ? '' : Number(value)),
+                })}
+                disabled={!selectedCurriculumId}
+                onChange={(e) => {
+                  const value = e.target.value ? Number(e.target.value) : '';
+                  setValue('lessonId', value);
+                }}
+              >
+                <option value="">{selectedCurriculumId ? 'Chọn bài học' : 'Chọn khung chương trình trước'}</option>
+                {curriculumLessons.map((lesson) => (
+                  <option key={lesson.id} value={lesson.id}>
+                    {lesson.lessonNo ? `Bài ${lesson.lessonNo}: ${lesson.name}` : lesson.name}
+                  </option>
+                ))}
+              </select>
+              {errors.lessonId && <p className="mt-1 text-sm text-red-600">{errors.lessonId.message}</p>}
+              {!selectedCurriculumId && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Vui lòng chọn khung chương trình trước
+                </p>
+              )}
+              {selectedLesson && (
+                <p className="mt-1 text-xs text-gray-500">
+                  Bài học phải cụ thể, không phải thể loại chung (VD: "Truyện cổ tích Tấm Cám" thay vì "Truyện cổ tích")
+                </p>
+              )}
             </div>
 
             <div>

@@ -8,6 +8,7 @@ import { LessonPlanPreviewModal } from '../../../components/feature/lesson-plan/
 import { useLessonPlans } from '../../../hooks/useLessonPlans';
 import { useLessons } from '../../../hooks/useLessons';
 import { useGrades } from '../../../hooks/useGrades';
+import { useCurriculums } from '../../../hooks/useCurriculums';
 import { buildLessonPlanPayload } from '../../../utils/lessonPlans';
 import type { LessonPlan, LessonPlanForm, LessonPlanFilters as FilterType, Grade } from '../../../types';
 
@@ -33,6 +34,7 @@ export const LessonPlanManagement = () => {
 
   const { lessons, isLoading: isLessonsLoading, error: lessonsError, fetchLessons, clearError: clearLessonsError } = useLessons();
   const { grades: gradeResponses, isLoading: isGradesLoading, error: gradesError, fetchGrades, clearError: clearGradesError } = useGrades();
+  const { curriculums, isLoading: isCurriculumsLoading, error: curriculumsError, fetchCurriculums, clearError: clearCurriculumsError } = useCurriculums();
 
   // Chuyển đổi GradeResponse[] thành Grade[] để tương thích với component
   const grades: Grade[] = useMemo(() => {
@@ -69,7 +71,8 @@ export const LessonPlanManagement = () => {
 
   useEffect(() => {
     void fetchGrades();
-  }, [fetchGrades]);
+    void fetchCurriculums();
+  }, [fetchGrades, fetchCurriculums]);
 
   useEffect(() => {
     // Fetch tất cả bài học (không filter) để có đầy đủ dữ liệu cho dropdown
@@ -185,16 +188,17 @@ export const LessonPlanManagement = () => {
         </div>
       </header>
 
-      {(error || lessonsError || gradesError) && (
+      {(error || lessonsError || gradesError || curriculumsError) && (
         <div className="border border-red-200 bg-red-50 text-red-700 rounded-lg px-4 py-3 flex items-start justify-between">
           <div>
             <p className="font-medium">Không thể tải dữ liệu</p>
-            <p className="text-sm">{error || lessonsError || gradesError}</p>
+            <p className="text-sm">{error || lessonsError || gradesError || curriculumsError}</p>
           </div>
           <Button variant="ghost" onClick={() => {
             clearError();
             clearLessonsError();
             clearGradesError();
+            clearCurriculumsError();
           }}>
             Đóng
           </Button>
@@ -252,6 +256,7 @@ export const LessonPlanManagement = () => {
         defaultLessonPlan={editingPlan}
         grades={grades}
         lessons={lessons}
+        curriculums={curriculums}
         submitting={submitting}
         onClose={() => {
           setIsFormOpen(false);

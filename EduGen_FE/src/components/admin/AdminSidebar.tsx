@@ -94,7 +94,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/admin' },
     { text: 'Quản lý khối lớp', icon: <ClassIcon />, path: '/admin/grades' },
-    { text: 'Quản lý giáo trình', icon: <MenuBookIcon />, path: '/admin/curriculum' },
+    { text: 'Quản lý khung chương trình', icon: <MenuBookIcon />, path: '/admin/curriculum' },
     { text: 'Quản lý mức độ', icon: <SchoolIcon />, path: '/admin/levels' },
     { text: 'Quản lý loại câu hỏi', icon: <QuizIcon />, path: '/admin/question-types' },
     { text: 'Quản lý bài học', icon: <AssignmentIcon />, path: '/admin/lessons' },

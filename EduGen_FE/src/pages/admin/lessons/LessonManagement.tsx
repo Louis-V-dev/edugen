@@ -4,11 +4,16 @@ import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useLessons } from '../../../hooks/useLessons';
 import { useGrades } from '../../../hooks/useGrades';
-import type { Lesson, Grade } from '../../../types';
+import { useMatrices } from '../../../hooks/useMatrices';
+import { useMatrixDetails } from '../../../hooks/useMatrixDetails';
+import { useLevels } from '../../../hooks/useLevels';
+import { useCurriculums } from '../../../hooks/useCurriculums';
+import type { Lesson, Grade, MatrixResponse, MatrixDetailResponse } from '../../../types';
 import type { LessonRequest } from '../../../services/lessonService';
 
 interface LessonForm {
   gradeId: number | '';
+  curriculumId: number | '';
   name: string;
   lessonNo: number | '';
 }
@@ -27,6 +32,10 @@ export const LessonManagement = () => {
   } = useLessons();
 
   const { grades: gradeResponses, isLoading: isGradesLoading, error: gradesError, fetchGrades, clearError: clearGradesError } = useGrades();
+  const { matrices, isLoading: isMatricesLoading, error: matricesError, fetchMatrices, clearError: clearMatricesError } = useMatrices();
+  const { matrixDetails, isLoading: isMatrixDetailsLoading, error: matrixDetailsError, fetchMatrixDetails, clearError: clearMatrixDetailsError } = useMatrixDetails();
+  const { levels, fetchLevels } = useLevels();
+  const { curriculums, fetchCurriculums } = useCurriculums();
 
   // Chuyển đổi GradeResponse[] thành Grade[] để tương thích với component
   const grades: Grade[] = useMemo(() => {
@@ -44,8 +53,10 @@ export const LessonManagement = () => {
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState<LessonForm>({ gradeId: '', name: '', lessonNo: '' });
+  const [formData, setFormData] = useState<LessonForm>({ gradeId: '', curriculumId: '', name: '', lessonNo: '' });
   const [gradeFilter, setGradeFilter] = useState<number | undefined>(undefined);
+  const [matrixFilter, setMatrixFilter] = useState<number | undefined>(undefined);
+  const [selectedMatrix, setSelectedMatrix] = useState<MatrixResponse | null>(null);
   
   // Frontend pagination
   const [currentPage, setCurrentPage] = useState(1);
@@ -58,17 +69,49 @@ export const LessonManagement = () => {
   
   useEffect(() => {
     void fetchGrades();
-  }, [fetchGrades]);
+    void fetchMatrices();
+    void fetchMatrixDetails();
+    void fetchLevels();
+    void fetchCurriculums();
+  }, [fetchGrades, fetchMatrices, fetchMatrixDetails, fetchLevels, fetchCurriculums]);
   
   // Reset to page 1 when grade filter changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [gradeFilter]);
+  }, [gradeFilter, matrixFilter]);
+
+  // Filter matrices by grade when grade filter is set
+  const filteredMatrices = useMemo(() => {
+    if (!gradeFilter) return matrices;
+    return matrices.filter(m => m.gradeId === gradeFilter);
+  }, [matrices, gradeFilter]);
+
+  // Get selected matrix details
+  const selectedMatrixDetails = useMemo(() => {
+    if (!matrixFilter) return [];
+    return matrixDetails.filter(d => d.matrixId === matrixFilter);
+  }, [matrixDetails, matrixFilter]);
+
+  // Get unique lesson IDs from selected matrix details
+  const lessonsInMatrix = useMemo(() => {
+    const lessonIds = new Set(selectedMatrixDetails.map(d => d.lessonId));
+    return lessons.filter(l => lessonIds.has(l.id));
+  }, [selectedMatrixDetails, lessons]);
+
+  // Update selected matrix when matrix filter changes
+  useEffect(() => {
+    if (matrixFilter) {
+      const matrix = matrices.find(m => m.id === matrixFilter);
+      setSelectedMatrix(matrix || null);
+    } else {
+      setSelectedMatrix(null);
+    }
+  }, [matrixFilter, matrices]);
 
   const handleCreate = () => {
     setFormMode('create');
     setEditingLesson(null);
-    setFormData({ gradeId: '', name: '', lessonNo: '' });
+    setFormData({ gradeId: '', curriculumId: '', name: '', lessonNo: '' });
     setIsFormOpen(true);
   };
 
@@ -77,6 +120,7 @@ export const LessonManagement = () => {
     setEditingLesson(lesson);
     setFormData({
       gradeId: lesson.gradeId || '',
+      curriculumId: lesson.curriculumId || '',
       name: lesson.name || '',
       lessonNo: lesson.lessonNo || '',
     });
@@ -106,7 +150,7 @@ export const LessonManagement = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.gradeId || !formData.name.trim()) {
+    if (!formData.gradeId || !formData.curriculumId || !formData.name.trim()) {
       alert('Vui lòng nhập đầy đủ thông tin bắt buộc');
       return;
     }
@@ -115,6 +159,7 @@ export const LessonManagement = () => {
     try {
       const payload: LessonRequest = {
         gradeId: Number(formData.gradeId),
+        curriculumId: Number(formData.curriculumId),
         name: formData.name.trim(),
         lessonNo: formData.lessonNo ? Number(formData.lessonNo) : null,
       };
@@ -123,12 +168,12 @@ export const LessonManagement = () => {
         await createLesson(payload, gradeFilter ? { gradeId: gradeFilter } : undefined);
         setIsFormOpen(false);
         setEditingLesson(null);
-        setFormData({ gradeId: '', name: '', lessonNo: '' });
+        setFormData({ gradeId: '', curriculumId: '', name: '', lessonNo: '' });
       } else if (editingLesson) {
         await updateLesson(editingLesson.id, payload, gradeFilter ? { gradeId: gradeFilter } : undefined);
         setIsFormOpen(false);
         setEditingLesson(null);
-        setFormData({ gradeId: '', name: '', lessonNo: '' });
+        setFormData({ gradeId: '', curriculumId: '', name: '', lessonNo: '' });
       }
     } catch (err) {
       console.error('Error submitting lesson:', err);
@@ -137,6 +182,7 @@ export const LessonManagement = () => {
       setSubmitting(false);
     }
   };
+
 
   return (
     <div className="space-y-6">
@@ -154,8 +200,11 @@ export const LessonManagement = () => {
             onClick={() => {
               fetchLessons(gradeFilter ? { gradeId: gradeFilter } : undefined);
               fetchGrades();
+              fetchMatrices();
+              fetchMatrixDetails();
+              fetchCurriculums();
             }}
-            disabled={isLoading || isGradesLoading}
+            disabled={isLoading || isGradesLoading || isMatricesLoading || isMatrixDetailsLoading}
             className="flex items-center gap-2"
           >
             <RefreshCcw className={`h-4 w-4 ${isLoading || isGradesLoading ? 'animate-spin' : ''}`} />
@@ -172,14 +221,16 @@ export const LessonManagement = () => {
       </div>
 
       {/* Error Message */}
-      {(error || gradesError) && (
+      {(error || gradesError || matricesError || matrixDetailsError) && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
-          <p>{error || gradesError}</p>
+          <p>{error || gradesError || matricesError || matrixDetailsError}</p>
           <Button
             variant="ghost"
             onClick={() => {
               clearError();
               clearGradesError();
+              clearMatricesError();
+              clearMatrixDetailsError();
             }}
             className="mt-2 text-sm"
           >
@@ -187,7 +238,6 @@ export const LessonManagement = () => {
           </Button>
         </div>
       )}
-
       {/* Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
@@ -216,7 +266,7 @@ export const LessonManagement = () => {
 
       {/* Filter */}
       <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-        <div className="flex items-center justify-end">
+        <div className="flex items-center justify-end gap-4">
           <div className="flex items-center gap-2">
             <label className="text-sm text-gray-700">Lọc theo khối lớp:</label>
             <select
@@ -224,6 +274,8 @@ export const LessonManagement = () => {
               onChange={(e) => {
                 const newGradeId = e.target.value ? Number(e.target.value) : undefined;
                 setGradeFilter(newGradeId);
+                // Reset matrix filter when grade changes
+                setMatrixFilter(undefined);
               }}
               className="px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
@@ -235,12 +287,126 @@ export const LessonManagement = () => {
               ))}
             </select>
           </div>
+          <div className="flex items-center gap-2">
+            <label className="text-sm text-gray-700">Lọc theo khung chương trình:</label>
+            <select
+              value={matrixFilter || ''}
+              onChange={(e) => {
+                const newMatrixId = e.target.value ? Number(e.target.value) : undefined;
+                setMatrixFilter(newMatrixId);
+              }}
+              className="px-3 py-1 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              disabled={isMatricesLoading}
+            >
+              <option value="">Tất cả</option>
+              {filteredMatrices.map((matrix) => (
+                <option key={matrix.id} value={matrix.id}>
+                  {matrix.name}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
       </div>
 
+      {/* Matrix Details Section */}
+      {selectedMatrix && (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200">
+          <div className="px-6 py-4 border-b border-gray-200 bg-gradient-to-r from-blue-50 to-blue-100">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">{selectedMatrix.name}</h2>
+                <p className="text-sm text-gray-600 mt-1">
+                  Khung chương trình này gồm {lessonsInMatrix.length} bài học
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setMatrixFilter(undefined)}
+                className="flex items-center gap-2"
+              >
+                <X className="h-4 w-4" />
+                Đóng
+              </Button>
+            </div>
+          </div>
+          <div className="p-6">
+            <div className="mb-4 grid grid-cols-3 gap-4">
+              <div className="bg-gray-50 p-3 rounded-lg">
+                <div className="text-xs text-gray-600">Tổng câu hỏi</div>
+                <div className="text-xl font-bold text-blue-600 mt-1">{selectedMatrix.totalQuestions}</div>
+              </div>
+              <div className="bg-gray-50 p-3 rounded-lg">
+                <div className="text-xs text-gray-600">Đã phân bổ</div>
+                <div className="text-xl font-bold text-green-600 mt-1">
+                  {selectedMatrixDetails.reduce((sum, d) => sum + d.quantity, 0)}
+                </div>
+              </div>
+              <div className="bg-gray-50 p-3 rounded-lg">
+                <div className="text-xs text-gray-600">Số bài học</div>
+                <div className="text-xl font-bold text-purple-600 mt-1">{lessonsInMatrix.length}</div>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <h3 className="text-lg font-semibold text-gray-900 mb-3">Danh sách bài học trong khung chương trình:</h3>
+              {selectedMatrixDetails.length === 0 ? (
+                <div className="p-8 text-center text-gray-500 bg-gray-50 rounded-lg">
+                  <p className="text-sm">Khung chương trình này chưa có chi tiết phân bổ bài học.</p>
+                  <p className="text-xs mt-1">Vui lòng thêm chi tiết trong trang quản lý khung chương trình.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-50 border-b border-gray-200">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          STT
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Tên bài học
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Mức độ
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Số lượng câu hỏi
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {selectedMatrixDetails.map((detail, index) => {
+                        const lesson = lessons.find(l => l.id === detail.lessonId);
+                        const level = levels.find(l => l.id === detail.levelId);
+                        return (
+                          <tr key={detail.id} className="hover:bg-gray-50">
+                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                              {index + 1}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
+                              {lesson?.name || `ID: ${detail.lessonId}`}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                              {level?.name || `ID: ${detail.levelId}`}
+                            </td>
+                            <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-blue-600">
+                              {detail.quantity} câu
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Lesson List */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        {(isLoading || isGradesLoading) ? (
+        {(isLoading || isGradesLoading || isMatricesLoading || isMatrixDetailsLoading) ? (
           <div className="p-8 text-center text-gray-500">
             <div className="animate-pulse">Đang tải...</div>
           </div>
@@ -370,7 +536,7 @@ export const LessonManagement = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={currentPage <= 1 || isLoading || isGradesLoading}
+                disabled={currentPage <= 1 || isLoading || isGradesLoading || isMatricesLoading || isMatrixDetailsLoading}
                 onClick={() => setCurrentPage(Math.max(currentPage - 1, 1))}
               >
                 Trang trước
@@ -381,7 +547,7 @@ export const LessonManagement = () => {
               <Button
                 variant="ghost"
                 size="sm"
-                disabled={currentPage >= totalPages || isLoading || isGradesLoading}
+                disabled={currentPage >= totalPages || isLoading || isGradesLoading || isMatricesLoading || isMatrixDetailsLoading}
                 onClick={() => setCurrentPage(Math.min(currentPage + 1, totalPages))}
               >
                 Trang sau
@@ -404,7 +570,7 @@ export const LessonManagement = () => {
         );
       })()}
 
-      {/* Form Modal */}
+      {/* Lesson Form Modal */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
@@ -434,7 +600,10 @@ export const LessonManagement = () => {
                     </label>
                     <select
                       value={formData.gradeId}
-                      onChange={(e) => setFormData({ ...formData, gradeId: e.target.value ? Number(e.target.value) : '' })}
+                      onChange={(e) => {
+                        const newGradeId = e.target.value ? Number(e.target.value) : '';
+                        setFormData({ ...formData, gradeId: newGradeId, curriculumId: '' });
+                      }}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       required
                     >
@@ -444,6 +613,28 @@ export const LessonManagement = () => {
                           {grade.name}
                         </option>
                       ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Khung chương trình <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={formData.curriculumId}
+                      onChange={(e) => setFormData({ ...formData, curriculumId: e.target.value ? Number(e.target.value) : '' })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                      required
+                      disabled={!formData.gradeId}
+                    >
+                      <option value="">Chọn khung chương trình</option>
+                      {curriculums
+                        .filter(c => c.gradeId === Number(formData.gradeId) && !c.isDeleted)
+                        .map((curriculum) => (
+                          <option key={curriculum.id} value={curriculum.id}>
+                            {curriculum.name}
+                          </option>
+                        ))}
                     </select>
                   </div>
 

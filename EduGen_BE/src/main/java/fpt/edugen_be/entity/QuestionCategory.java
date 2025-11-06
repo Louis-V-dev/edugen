@@ -17,7 +17,7 @@ import java.util.UUID;
 @FieldDefaults(level = AccessLevel.PRIVATE)
 @EqualsAndHashCode(callSuper = false)
 @Builder
-public class QuestionCategoryEntity extends BaseEntity {
+public class QuestionCategory extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -35,11 +35,11 @@ public class QuestionCategoryEntity extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "parent_category_id")
-    QuestionCategoryEntity parentCategory; // Để tạo cây phân cấp
+    QuestionCategory parentCategory; // Để tạo cây phân cấp
 
     @OneToMany(mappedBy = "parentCategory", cascade = CascadeType.ALL)
     @Builder.Default
-    List<QuestionCategoryEntity> subCategories = new ArrayList<>();
+    List<QuestionCategory> subCategories = new ArrayList<>();
 
     @OneToMany(mappedBy = "category")
     @Builder.Default
