@@ -4,6 +4,7 @@ export * from './lesson-plan';
 export * from './question';
 export * from './level';
 export * from './grade';
+export * from './curriculum';
 export * from './question-type';
 export * from './matrix';
 export * from './api';

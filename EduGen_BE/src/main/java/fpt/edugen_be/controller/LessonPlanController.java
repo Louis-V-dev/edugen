@@ -41,7 +41,8 @@ public class LessonPlanController {
             @RequestParam(name = "status", required = false) String status) {
 
         PaginatedResponse<LessonPlanResponse> response = lessonPlanService.search(page, limit, grade, status);
-        return ResponseEntity.ok(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_GET_ALL_LESSON_PLANS, response));
+        return ResponseEntity
+                .ok(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_GET_ALL_LESSON_PLANS, response));
     }
 
     @GetMapping("/{id}")
@@ -55,7 +56,8 @@ public class LessonPlanController {
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tạo mới giáo án")
-    public ResponseEntity<ApiResponse<LessonPlanResponse>> createLessonPlan(@Valid @RequestBody LessonPlanRequest request) {
+    public ResponseEntity<ApiResponse<LessonPlanResponse>> createLessonPlan(
+            @Valid @RequestBody LessonPlanRequest request) {
         LessonPlanResponse response = lessonPlanService.create(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(LessonPlanConstant.MESSAGE_SUCCESS_CREATE_LESSON_PLAN, response));

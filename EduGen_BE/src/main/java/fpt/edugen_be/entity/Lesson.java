@@ -26,6 +26,10 @@ public class Lesson extends BaseEntity {
     @JoinColumn(name = "grade_id", nullable = false)
     private Grade grade;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "curriculum_id", nullable = false)
+    private Curriculum curriculum;
+
     @Column(name = "name", nullable = false, length = 255)
     private String name;
 

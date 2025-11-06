@@ -191,6 +191,16 @@ public class LessonPlanServiceImpl implements LessonPlanService {
                 log.warn(LessonPlanConstant.LOG_FAILED_LESSON_DELETED, request.getLessonId());
                 throw new IllegalStateException(LessonPlanConstant.MESSAGE_FAILED_LESSON_DELETED);
             }
+            // Verify lesson belongs to the grade
+            if (!lesson.getGrade().getGradeId().equals(request.getGradeId())) {
+                log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson does not belong to the specified grade");
+                throw new IllegalArgumentException("Bài học không thuộc khối lớp được chỉ định");
+            }
+            // Verify lesson has curriculum (required)
+            if (lesson.getCurriculum() == null) {
+                log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson must belong to a curriculum");
+                throw new IllegalArgumentException("Bài học phải thuộc một giáo trình");
+            }
         }
         target.setLesson(lesson);
     }

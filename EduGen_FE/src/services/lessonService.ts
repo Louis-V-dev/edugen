@@ -8,6 +8,7 @@ const API_BASE = `${API_BASE_URL}/${LESSONS}`;
 
 export interface LessonRequest {
   gradeId: number;
+  curriculumId: number;
   name: string;
   lessonNo?: number | null;
 }

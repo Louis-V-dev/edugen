@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router-dom';
 import { Dashboard } from '../../pages/admin/dashboard/Dashboard';
 import { GradeManagement } from '../../pages/admin/grades/GradeManagement';
+import { CurriculumManagement } from '../../pages/admin/curriculum/CurriculumManagement';
 import { LessonPlanManagement } from '../../pages/admin/lesson-plans/LessonPlanManagement';
 import { QuestionManagement } from '../../pages/admin/questions/QuestionManagement';
 import { LevelManagement } from '../../pages/admin/levels/LevelManagement';
@@ -16,6 +17,7 @@ import { Profile } from '../../pages/admin/profile/Profile';
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
   { path: 'grades', element: <GradeManagement /> },
+  { path: 'curriculum', element: <CurriculumManagement /> },
   { path: 'lesson-plans', element: <LessonPlanManagement /> },
   { path: 'lessons', element: <LessonManagement /> },
   { path: 'questions', element: <QuestionManagement /> },

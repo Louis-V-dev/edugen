@@ -41,6 +41,9 @@ public class DataSample implements CommandLineRunner {
     @Autowired
     private QuestionTypeRepository questionTypeRepository;
 
+    @Autowired
+    private CurriculumRepository curriculumRepository;
+
     @Value("${spring.security.user.password}")
     private String adminPassword;
 
@@ -53,6 +56,7 @@ public class DataSample implements CommandLineRunner {
         addRole();
         addAccount();
         addGrades();
+        addCurriculums();
         addLevels();
         addQuestionTypes();
         addLessons();
@@ -160,6 +164,26 @@ public class DataSample implements CommandLineRunner {
             gradeRepository.save(grade10);
             gradeRepository.save(grade11);
             gradeRepository.save(grade12);
+        }
+    }
+
+    private void addCurriculums() {
+        if (curriculumRepository.count() == 0) {
+            // Tạo curriculum mặc định cho mỗi grade
+            for (Grade grade : gradeRepository.findAll()) {
+                Curriculum curriculum = Curriculum.builder()
+                        .grade(grade)
+                        .name("Giáo trình " + grade.getGradeName() + " - " + grade.getCurriculumType())
+                        .curriculumType(grade.getCurriculumType())
+                        .academicYear("2024-2025")
+                        .semester(1)
+                        .description("Giáo trình mặc định cho " + grade.getGradeName())
+                        .build();
+                curriculum.setDeleted(false);
+                curriculum.setActive(true);
+                curriculumRepository.save(curriculum);
+            }
+            log.info("Curriculums created for all grades");
         }
     }
 
@@ -313,12 +337,26 @@ public class DataSample implements CommandLineRunner {
                 .orElse(null);
 
         if (grade != null) {
+            // Tìm curriculum của grade này
+            Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(grade.getGradeId())
+                    .stream()
+                    .findFirst()
+                    .orElse(null);
+
+            if (curriculum == null) {
+                log.warn("No curriculum found for grade: {}", gradeName);
+                return;
+            }
+
             for (int i = 0; i < lessonNames.length; i++) {
                 Lesson lesson = Lesson.builder()
                         .grade(grade)
+                        .curriculum(curriculum)
                         .name(lessonNames[i])
                         .lessonNo(i + 1)
                         .build();
+                lesson.setDeleted(false);
+                lesson.setActive(true);
                 lessonRepository.save(lesson);
             }
         }

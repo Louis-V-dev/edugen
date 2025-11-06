@@ -8,6 +8,8 @@ export interface Grade {
 export interface Lesson {
   id: number;
   gradeId: number;
+  curriculumId?: number;
+  curriculumName?: string;
   name: string;
   lessonNo?: number;
 }
