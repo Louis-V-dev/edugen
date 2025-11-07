@@ -5,11 +5,11 @@ import fpt.edugen_be.constant.GradeConstant;
 import fpt.edugen_be.constant.LessonConstant;
 import fpt.edugen_be.dto.request.LessonRequest;
 import fpt.edugen_be.dto.response.LessonResponse;
-import fpt.edugen_be.entity.Curriculum;
+import fpt.edugen_be.entity.CurriculumSemester;
 import fpt.edugen_be.entity.Grade;
 import fpt.edugen_be.entity.Lesson;
 import fpt.edugen_be.exception.ResourceNotFoundException;
-import fpt.edugen_be.repository.CurriculumRepository;
+import fpt.edugen_be.repository.CurriculumSemesterRepository;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LessonRepository;
 import fpt.edugen_be.service.LessonService;
@@ -25,12 +25,12 @@ public class LessonServiceImpl implements LessonService {
 
     private final LessonRepository lessonRepository;
     private final GradeRepository gradeRepository;
-    private final CurriculumRepository curriculumRepository;
+    private final CurriculumSemesterRepository curriculumSemesterRepository;
 
     @Override
     public List<LessonResponse> getAll(Long gradeId) {
         if (gradeId != null) {
-            return lessonRepository.findByIsDeletedFalseAndGrade_GradeIdOrderByLessonNo(gradeId).stream()
+            return lessonRepository.findByIsDeletedFalseAndGrade_GradeIdOrderByLessonOrder(gradeId).stream()
                     .map(this::toResponse)
                     .toList();
         }
@@ -50,7 +50,7 @@ public class LessonServiceImpl implements LessonService {
 
     @Override
     public void create(LessonRequest request) {
-        log.info(LessonConstant.LOG_INFO_CREATING_LESSON, request.getName());
+        log.info(LessonConstant.LOG_INFO_CREATING_LESSON, request.getLessonName());
 
         Grade grade = gradeRepository.findById(request.getGradeId())
                 .orElseThrow(() -> {
@@ -58,24 +58,29 @@ public class LessonServiceImpl implements LessonService {
                     return new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_INVALID_GRADE_NOT_FOUND);
                 });
 
-        Curriculum curriculum = curriculumRepository.findByIdAndIsDeletedFalse(request.getCurriculumId())
+        CurriculumSemester curriculumSemester = curriculumSemesterRepository.findByIdAndIsDeletedFalse(
+                request.getCurriculumSemesterId())
                 .orElseThrow(() -> {
-                    log.warn(CurriculumConstant.LOG_FAILED_CURRICULUM_NOT_FOUND, request.getCurriculumId());
-                    return new ResourceNotFoundException(CurriculumConstant.MESSAGE_FAILED_INVALID_CURRICULUM_NOT_FOUND);
+                    log.warn(CurriculumConstant.LOG_FAILED_CURRICULUM_NOT_FOUND, request.getCurriculumSemesterId());
+                    return new ResourceNotFoundException("Không tìm thấy học kỳ của giáo trình");
                 });
 
-        // Verify curriculum belongs to the grade
-        if (!curriculum.getGrade().getGradeId().equals(request.getGradeId())) {
-            log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, "Curriculum does not belong to the specified grade");
-            throw new IllegalArgumentException("Giáo trình không thuộc khối lớp được chỉ định");
+        // Verify curriculum semester belongs to the grade
+        if (curriculumSemester.getCurriculum() != null && 
+            !curriculumSemester.getCurriculum().getGrade().getGradeId().equals(request.getGradeId())) {
+            log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, "CurriculumSemester does not belong to the specified grade");
+            throw new IllegalArgumentException("Học kỳ không thuộc khối lớp được chỉ định");
         }
 
         Lesson lesson = Lesson.builder()
-                .name(request.getName())
-                .lessonNo(request.getLessonNo())
+                .lessonName(request.getLessonName())
+                .lessonOrder(request.getLessonOrder())
+                .periodsAllocated(request.getPeriodsAllocated())
                 .grade(grade)
-                .curriculum(curriculum)
+                .curriculumSemester(curriculumSemester)
                 .build();
+        lesson.setDeleted(false);
+        lesson.setActive(true);
 
         Lesson savedLesson = lessonRepository.save(lesson);
         log.info(LessonConstant.LOG_SUCCESS_CREATE_LESSON, savedLesson.getId());
@@ -96,24 +101,27 @@ public class LessonServiceImpl implements LessonService {
             lesson.setGrade(grade);
         }
 
-        if (request.getCurriculumId() != null) {
-            Curriculum curriculum = curriculumRepository.findByIdAndIsDeletedFalse(request.getCurriculumId())
+        if (request.getCurriculumSemesterId() != null) {
+            CurriculumSemester curriculumSemester = curriculumSemesterRepository.findByIdAndIsDeletedFalse(
+                    request.getCurriculumSemesterId())
                     .orElseThrow(() -> {
-                        log.warn(CurriculumConstant.LOG_FAILED_CURRICULUM_NOT_FOUND, request.getCurriculumId());
-                        return new ResourceNotFoundException(CurriculumConstant.MESSAGE_FAILED_INVALID_CURRICULUM_NOT_FOUND);
+                        log.warn(CurriculumConstant.LOG_FAILED_CURRICULUM_NOT_FOUND, request.getCurriculumSemesterId());
+                        return new ResourceNotFoundException("Không tìm thấy học kỳ của giáo trình");
                     });
 
-            // Verify curriculum belongs to the grade
+            // Verify curriculum semester belongs to the grade
             Long gradeId = request.getGradeId() != null ? request.getGradeId() : lesson.getGrade().getGradeId();
-            if (!curriculum.getGrade().getGradeId().equals(gradeId)) {
-                log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, "Curriculum does not belong to the specified grade");
-                throw new IllegalArgumentException("Giáo trình không thuộc khối lớp được chỉ định");
+            if (curriculumSemester.getCurriculum() != null && 
+                !curriculumSemester.getCurriculum().getGrade().getGradeId().equals(gradeId)) {
+                log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, "CurriculumSemester does not belong to the specified grade");
+                throw new IllegalArgumentException("Học kỳ không thuộc khối lớp được chỉ định");
             }
-            lesson.setCurriculum(curriculum);
+            lesson.setCurriculumSemester(curriculumSemester);
         }
 
-        lesson.setName(request.getName());
-        lesson.setLessonNo(request.getLessonNo());
+        lesson.setLessonName(request.getLessonName());
+        lesson.setLessonOrder(request.getLessonOrder());
+        lesson.setPeriodsAllocated(request.getPeriodsAllocated());
 
         lessonRepository.save(lesson);
         log.info(LessonConstant.LOG_SUCCESS_UPDATE_LESSON, id);
@@ -157,10 +165,12 @@ public class LessonServiceImpl implements LessonService {
         return LessonResponse.builder()
                 .id(lesson.getId())
                 .gradeId(lesson.getGrade() != null ? lesson.getGrade().getGradeId() : null)
-                .curriculumId(lesson.getCurriculum() != null ? lesson.getCurriculum().getId() : null)
-                .curriculumName(lesson.getCurriculum() != null ? lesson.getCurriculum().getName() : null)
-                .name(lesson.getName())
-                .lessonNo(lesson.getLessonNo())
+                .curriculumSemesterId(lesson.getCurriculumSemester() != null ? lesson.getCurriculumSemester().getId() : null)
+                .semesterNumber(lesson.getCurriculumSemester() != null ? lesson.getCurriculumSemester().getSemesterNumber() : null)
+                .semesterName(lesson.getCurriculumSemester() != null ? lesson.getCurriculumSemester().getSemesterName() : null)
+                .lessonName(lesson.getLessonName())
+                .lessonOrder(lesson.getLessonOrder())
+                .periodsAllocated(lesson.getPeriodsAllocated())
                 .build();
     }
 }

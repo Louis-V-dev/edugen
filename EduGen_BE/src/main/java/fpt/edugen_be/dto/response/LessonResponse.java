@@ -10,8 +10,11 @@ import lombok.*;
 public class LessonResponse {
     private Long id;
     private Long gradeId;
-    private Long curriculumId;
-    private String curriculumName;
-    private String name;
-    private Integer lessonNo;
+    private Long curriculumSemesterId;
+    private Integer semesterNumber;
+    private String semesterName;
+    private String lessonName;
+    private Integer lessonOrder;
+    private Integer periodsAllocated;
+    private String description;
 }

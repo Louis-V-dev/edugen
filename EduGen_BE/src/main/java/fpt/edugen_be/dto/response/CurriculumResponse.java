@@ -3,6 +3,8 @@ package fpt.edugen_be.dto.response;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
 
 @Getter
 @Setter
@@ -13,11 +15,13 @@ public class CurriculumResponse {
     private Long id;
     private Long gradeId;
     private String gradeName;
-    private String name;
-    private String curriculumType;
+    private String curriculumName;
+    private String curriculumCode;
     private String academicYear;
-    private Integer semester;
     private String description;
+    private String status; // "DRAFT", "ACTIVE", "ARCHIVED"
+    private UUID createdById;
+    private List<CurriculumSemesterResponse> semesters;
     private Boolean isDeleted;
     private Boolean isActive;
     private LocalDateTime createdAt;

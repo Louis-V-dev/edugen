@@ -1,21 +1,36 @@
 import { useCallback, useState } from 'react';
 import { curriculumService } from '../services/curriculumService';
-import type { CurriculumResponse } from '../types/curriculum';
-import type { CurriculumRequest, GetCurriculumsParams } from '../services/curriculumService';
+import type { CurriculumResponse, CurriculumRequest } from '../types/curriculum';
 
 export const useCurriculums = () => {
   const [curriculums, setCurriculums] = useState<CurriculumResponse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchCurriculums = useCallback(async (params?: GetCurriculumsParams) => {
+  const fetchCurriculums = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await curriculumService.getCurriculums(params);
+      const data = await curriculumService.getCurriculums();
       setCurriculums(data || []);
     } catch (err) {
       console.error('Error fetching curriculums:', err);
+      const message = err instanceof Error ? err.message : 'Không thể tải danh sách giáo trình';
+      setError(message);
+      setCurriculums([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const fetchCurriculumsByGradeId = useCallback(async (gradeId: number) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await curriculumService.getCurriculumsByGradeId(gradeId);
+      setCurriculums(data || []);
+    } catch (err) {
+      console.error('Error fetching curriculums by grade:', err);
       const message = err instanceof Error ? err.message : 'Không thể tải danh sách giáo trình';
       setError(message);
       setCurriculums([]);
@@ -41,7 +56,7 @@ export const useCurriculums = () => {
     setError(null);
     try {
       const created = await curriculumService.createCurriculum(data);
-      await fetchCurriculums({ gradeId: data.gradeId }); // Refresh list
+      await fetchCurriculums(); // Refresh list
       return created;
     } catch (err) {
       console.error('Error creating curriculum:', err);
@@ -58,7 +73,7 @@ export const useCurriculums = () => {
     setError(null);
     try {
       const updated = await curriculumService.updateCurriculum(id, data);
-      await fetchCurriculums({ gradeId: data.gradeId }); // Refresh list
+      await fetchCurriculums(); // Refresh list
       return updated;
     } catch (err) {
       console.error('Error updating curriculum:', err);
@@ -112,6 +127,7 @@ export const useCurriculums = () => {
     isLoading,
     error,
     fetchCurriculums,
+    fetchCurriculumsByGradeId,
     fetchCurriculum,
     createCurriculum,
     updateCurriculum,

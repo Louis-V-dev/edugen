@@ -8,7 +8,7 @@ import java.util.List;
 
 @Repository
 public interface LessonRepository extends JpaRepository<Lesson, Long> {
-    List<Lesson> findByIsDeletedFalseAndGrade_GradeIdOrderByLessonNo(Long gradeId);
+    List<Lesson> findByIsDeletedFalseAndGrade_GradeIdOrderByLessonOrder(Long gradeId);
     
-    List<Lesson> findByIsDeletedFalseAndCurriculum_IdOrderByLessonNo(Long curriculumId);
+    List<Lesson> findByIsDeletedFalseAndCurriculumSemester_IdOrderByLessonOrder(Long curriculumSemesterId);
 }

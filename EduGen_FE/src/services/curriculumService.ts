@@ -6,24 +6,35 @@ import { apiClient } from './api';
 
 const API_BASE = `${API_BASE_URL}/${CURRICULUM}`;
 
-export interface GetCurriculumsParams {
-  gradeId?: number;
-}
-
 export const curriculumService = {
   /**
-   * Get all curriculums or by gradeId
-   * GET /api/curriculum?gradeId={gradeId}
+   * Get all curriculums
+   * GET /api/curriculum
    * Backend returns ApiResponse<CurriculumResponse[]>
    */
-  getCurriculums: async (params?: GetCurriculumsParams): Promise<CurriculumResponse[]> => {
-    const queryParams = new URLSearchParams();
-    if (params?.gradeId) queryParams.append('gradeId', String(params.gradeId));
-
-    const queryString = queryParams.toString();
-    const url = queryString ? `${API_BASE}?${queryString}` : API_BASE;
+  getCurriculums: async (): Promise<CurriculumResponse[]> => {
+    const url = API_BASE;
     
     const response = await apiClient.get<ApiResponse<CurriculumResponse[]>>(url);
+    
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+    
+    if (response.data?.success && response.data.data) {
+      return Array.isArray(response.data.data) ? response.data.data : [];
+    }
+    
+    return [];
+  },
+
+  /**
+   * Get curriculums by gradeId
+   * GET /api/curriculum/by-grade/{gradeId}
+   * Backend returns ApiResponse<CurriculumResponse[]>
+   */
+  getCurriculumsByGradeId: async (gradeId: number): Promise<CurriculumResponse[]> => {
+    const response = await apiClient.get<ApiResponse<CurriculumResponse[]>>(`${API_BASE}/by-grade/${gradeId}`);
     
     if (response.status >= 400) {
       throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);

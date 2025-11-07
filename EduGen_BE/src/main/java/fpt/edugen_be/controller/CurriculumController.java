@@ -27,14 +27,21 @@ public class CurriculumController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách tất cả giáo trình")
-    public ResponseEntity<ApiResponse<List<CurriculumResponse>>> getAllCurriculums(
-            @RequestParam(name = "gradeId", required = false) Long gradeId) {
-        List<CurriculumResponse> curriculums;
-        if (gradeId != null) {
-            curriculums = curriculumService.getByGradeId(gradeId);
-        } else {
-            curriculums = curriculumService.getAll();
-        }
+    public ResponseEntity<ApiResponse<List<CurriculumResponse>>> getAllCurriculums() {
+        List<CurriculumResponse> curriculums = curriculumService.getAll();
+        return ResponseEntity.ok(ApiResponse.<List<CurriculumResponse>>builder()
+                .success(true)
+                .message(CurriculumConstant.MESSAGE_SUCCESS_GET_ALL_CURRICULUMS)
+                .data(curriculums)
+                .build());
+    }
+
+    @GetMapping("/by-grade/{gradeId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy danh sách giáo trình theo khối lớp")
+    public ResponseEntity<ApiResponse<List<CurriculumResponse>>> getCurriculumsByGradeId(
+            @PathVariable Long gradeId) {
+        List<CurriculumResponse> curriculums = curriculumService.getByGradeId(gradeId);
         return ResponseEntity.ok(ApiResponse.<List<CurriculumResponse>>builder()
                 .success(true)
                 .message(CurriculumConstant.MESSAGE_SUCCESS_GET_ALL_CURRICULUMS)

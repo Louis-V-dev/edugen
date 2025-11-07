@@ -44,6 +44,9 @@ public class DataSample implements CommandLineRunner {
     @Autowired
     private CurriculumRepository curriculumRepository;
 
+    @Autowired
+    private CurriculumSemesterRepository curriculumSemesterRepository;
+
     @Value("${spring.security.user.password}")
     private String adminPassword;
 
@@ -173,17 +176,39 @@ public class DataSample implements CommandLineRunner {
             for (Grade grade : gradeRepository.findAll()) {
                 Curriculum curriculum = Curriculum.builder()
                         .grade(grade)
-                        .name("Giáo trình " + grade.getGradeName() + " - " + grade.getCurriculumType())
-                        .curriculumType(grade.getCurriculumType())
+                        .curriculumName("Giáo trình Ngữ Văn " + grade.getGradeName())
+                        .curriculumCode("NV" + grade.getGradeLevel() + "-2024")
                         .academicYear("2024-2025")
-                        .semester(1)
                         .description("Giáo trình mặc định cho " + grade.getGradeName())
+                        .status(fpt.edugen_be.enums.CurriculumStatus.ACTIVE)
                         .build();
                 curriculum.setDeleted(false);
                 curriculum.setActive(true);
-                curriculumRepository.save(curriculum);
+                Curriculum savedCurriculum = curriculumRepository.save(curriculum);
+
+                // Tạo 2 học kỳ cho mỗi curriculum
+                CurriculumSemester semester1 = CurriculumSemester.builder()
+                        .curriculum(savedCurriculum)
+                        .semesterNumber(1)
+                        .semesterName("Học kỳ 1")
+                        .totalPeriods(50)
+                        .build();
+                semester1.setDeleted(false);
+                semester1.setActive(true);
+
+                CurriculumSemester semester2 = CurriculumSemester.builder()
+                        .curriculum(savedCurriculum)
+                        .semesterNumber(2)
+                        .semesterName("Học kỳ 2")
+                        .totalPeriods(60)
+                        .build();
+                semester2.setDeleted(false);
+                semester2.setActive(true);
+
+                curriculumSemesterRepository.save(semester1);
+                curriculumSemesterRepository.save(semester2);
             }
-            log.info("Curriculums created for all grades");
+            log.info("Curriculums and semesters created for all grades");
         }
     }
 
@@ -348,16 +373,52 @@ public class DataSample implements CommandLineRunner {
                 return;
             }
 
-            for (int i = 0; i < lessonNames.length; i++) {
+            // Tìm học kỳ 1 của curriculum này
+            CurriculumSemester semester1 = curriculumSemesterRepository
+                    .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 1)
+                    .orElse(null);
+
+            if (semester1 == null) {
+                log.warn("No semester 1 found for curriculum of grade: {}", gradeName);
+                return;
+            }
+
+            // Chia đều các bài học vào 2 học kỳ
+            int halfLessons = lessonNames.length / 2;
+            
+            // Tạo bài học cho học kỳ 1
+            for (int i = 0; i < halfLessons; i++) {
                 Lesson lesson = Lesson.builder()
                         .grade(grade)
-                        .curriculum(curriculum)
-                        .name(lessonNames[i])
-                        .lessonNo(i + 1)
+                        .curriculumSemester(semester1)
+                        .lessonName(lessonNames[i])
+                        .lessonOrder(i + 1)
+                        .periodsAllocated(2) // Mặc định 2 tiết/bài
                         .build();
                 lesson.setDeleted(false);
                 lesson.setActive(true);
                 lessonRepository.save(lesson);
+            }
+
+            // Tìm học kỳ 2
+            CurriculumSemester semester2 = curriculumSemesterRepository
+                    .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 2)
+                    .orElse(null);
+
+            if (semester2 != null) {
+                // Tạo bài học cho học kỳ 2
+                for (int i = halfLessons; i < lessonNames.length; i++) {
+                    Lesson lesson = Lesson.builder()
+                            .grade(grade)
+                            .curriculumSemester(semester2)
+                            .lessonName(lessonNames[i])
+                            .lessonOrder(i - halfLessons + 1)
+                            .periodsAllocated(2) // Mặc định 2 tiết/bài
+                            .build();
+                    lesson.setDeleted(false);
+                    lesson.setActive(true);
+                    lessonRepository.save(lesson);
+                }
             }
         }
     }
@@ -385,7 +446,7 @@ public class DataSample implements CommandLineRunner {
         if (matrixDetailRepository.count() == 0) {
             Matrix matrix = matrixRepository.findAll().stream().findFirst().orElse(null);
             Lesson lesson1 = lessonRepository.findAll().stream()
-                    .filter(l -> l.getLessonNo() == 1)
+                    .filter(l -> l.getLessonOrder() != null && l.getLessonOrder() == 1)
                     .findFirst()
                     .orElse(null);
             Level easy = levelRepository.findAll().stream()
