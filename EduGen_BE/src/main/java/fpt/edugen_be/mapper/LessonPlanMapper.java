@@ -47,7 +47,7 @@ public interface LessonPlanMapper {
     @Mapping(target = "gradeId", source = "grade.gradeId")
     @Mapping(target = "grade", source = "grade.gradeName", qualifiedByName = "formatGradeName")
     @Mapping(target = "lessonId", source = "lesson.id")
-    @Mapping(target = "lesson", source = "lesson.name")
+    @Mapping(target = "lesson", source = "lesson.lessonName")
     @Mapping(target = "objectives", source = "objectives")
     @Mapping(target = "materials", source = "materials")
     @Mapping(target = "activities", source = "activities")

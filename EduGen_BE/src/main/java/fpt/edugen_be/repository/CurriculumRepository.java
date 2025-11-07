@@ -15,7 +15,9 @@ public interface CurriculumRepository extends JpaRepository<Curriculum, Long> {
     
     List<Curriculum> findByGradeGradeIdAndIsDeletedFalse(Long gradeId);
     
-    Curriculum findByNameAndGradeGradeIdAndIsDeletedFalse(String name, Long gradeId);
+    Curriculum findByCurriculumNameAndGradeGradeIdAndIsDeletedFalse(String curriculumName, Long gradeId);
+    
+    Curriculum findByCurriculumCodeAndIsDeletedFalse(String curriculumCode);
     
     List<Curriculum> findByGradeGradeId(Long gradeId);
 }

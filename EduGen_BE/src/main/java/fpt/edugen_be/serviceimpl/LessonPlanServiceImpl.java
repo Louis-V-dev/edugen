@@ -196,10 +196,10 @@ public class LessonPlanServiceImpl implements LessonPlanService {
                 log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson does not belong to the specified grade");
                 throw new IllegalArgumentException("Bài học không thuộc khối lớp được chỉ định");
             }
-            // Verify lesson has curriculum (required)
-            if (lesson.getCurriculum() == null) {
-                log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson must belong to a curriculum");
-                throw new IllegalArgumentException("Bài học phải thuộc một giáo trình");
+            // Verify lesson has curriculum semester (required)
+            if (lesson.getCurriculumSemester() == null) {
+                log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson must belong to a curriculum semester");
+                throw new IllegalArgumentException("Bài học phải thuộc một học kỳ của giáo trình");
             }
         }
         target.setLesson(lesson);
