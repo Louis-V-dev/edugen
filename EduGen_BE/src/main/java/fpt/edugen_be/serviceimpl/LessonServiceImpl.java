@@ -35,7 +35,8 @@ public class LessonServiceImpl implements LessonService {
                     .toList();
         }
 
-        return lessonRepository.findByIsDeletedFalse().stream()
+        return lessonRepository.findAll().stream()
+                .filter(lesson -> !lesson.isDeleted())
                 .map(this::toResponse)
                 .toList();
     }
@@ -66,7 +67,6 @@ public class LessonServiceImpl implements LessonService {
 
         // Verify curriculum semester belongs to the grade
         if (curriculumSemester.getCurriculum() != null && 
-            curriculumSemester.getCurriculum().getGrade() != null &&
             !curriculumSemester.getCurriculum().getGrade().getGradeId().equals(request.getGradeId())) {
             log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, "CurriculumSemester does not belong to the specified grade");
             throw new IllegalArgumentException("Học kỳ không thuộc khối lớp được chỉ định");
@@ -76,7 +76,6 @@ public class LessonServiceImpl implements LessonService {
                 .lessonName(request.getLessonName())
                 .lessonOrder(request.getLessonOrder())
                 .periodsAllocated(request.getPeriodsAllocated())
-                .description(request.getDescription())
                 .grade(grade)
                 .curriculumSemester(curriculumSemester)
                 .build();
@@ -93,9 +92,7 @@ public class LessonServiceImpl implements LessonService {
 
         Lesson lesson = getLessonEntityById(id);
 
-        // Update grade if provided and different
-        if (request.getGradeId() != null && 
-            (lesson.getGrade() == null || !lesson.getGrade().getGradeId().equals(request.getGradeId()))) {
+        if (request.getGradeId() != null) {
             Grade grade = gradeRepository.findById(request.getGradeId())
                     .orElseThrow(() -> {
                         log.warn(GradeConstant.LOG_FAILED_GRADE_NOT_FOUND, request.getGradeId());
@@ -104,9 +101,7 @@ public class LessonServiceImpl implements LessonService {
             lesson.setGrade(grade);
         }
 
-        // Update curriculum semester if provided and different
-        if (request.getCurriculumSemesterId() != null && 
-            (lesson.getCurriculumSemester() == null || !lesson.getCurriculumSemester().getId().equals(request.getCurriculumSemesterId()))) {
+        if (request.getCurriculumSemesterId() != null) {
             CurriculumSemester curriculumSemester = curriculumSemesterRepository.findByIdAndIsDeletedFalse(
                     request.getCurriculumSemesterId())
                     .orElseThrow(() -> {
@@ -117,7 +112,6 @@ public class LessonServiceImpl implements LessonService {
             // Verify curriculum semester belongs to the grade
             Long gradeId = request.getGradeId() != null ? request.getGradeId() : lesson.getGrade().getGradeId();
             if (curriculumSemester.getCurriculum() != null && 
-                curriculumSemester.getCurriculum().getGrade() != null &&
                 !curriculumSemester.getCurriculum().getGrade().getGradeId().equals(gradeId)) {
                 log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, "CurriculumSemester does not belong to the specified grade");
                 throw new IllegalArgumentException("Học kỳ không thuộc khối lớp được chỉ định");
@@ -125,15 +119,9 @@ public class LessonServiceImpl implements LessonService {
             lesson.setCurriculumSemester(curriculumSemester);
         }
 
-        // Always update these fields
         lesson.setLessonName(request.getLessonName());
-        if (request.getLessonOrder() != null) {
-            lesson.setLessonOrder(request.getLessonOrder());
-        }
-        if (request.getPeriodsAllocated() != null) {
-            lesson.setPeriodsAllocated(request.getPeriodsAllocated());
-        }
-        lesson.setDescription(request.getDescription());
+        lesson.setLessonOrder(request.getLessonOrder());
+        lesson.setPeriodsAllocated(request.getPeriodsAllocated());
 
         lessonRepository.save(lesson);
         log.info(LessonConstant.LOG_SUCCESS_UPDATE_LESSON, id);
@@ -154,13 +142,7 @@ public class LessonServiceImpl implements LessonService {
     public void restore(Long id) {
         log.info(LessonConstant.LOG_INFO_RESTORING_LESSON, id);
 
-        // For restore, we need to find even deleted lessons
-        Lesson lesson = lessonRepository.findById(id)
-                .orElseThrow(() -> {
-                    log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, id);
-                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
-                });
-        
+        Lesson lesson = getLessonEntityById(id);
         if (!lesson.isDeleted()) {
             log.warn(LessonConstant.LOG_FAILED_RESTORE_LESSON, id);
             throw new IllegalStateException(LessonConstant.MESSAGE_FAILED_RESTORE_LESSON);
@@ -172,7 +154,7 @@ public class LessonServiceImpl implements LessonService {
     }
 
     private Lesson getLessonEntityById(Long id) {
-        return lessonRepository.findByIdAndIsDeletedFalse(id)
+        return lessonRepository.findById(id)
                 .orElseThrow(() -> {
                     log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, id);
                     return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
@@ -189,7 +171,6 @@ public class LessonServiceImpl implements LessonService {
                 .lessonName(lesson.getLessonName())
                 .lessonOrder(lesson.getLessonOrder())
                 .periodsAllocated(lesson.getPeriodsAllocated())
-                .description(lesson.getDescription())
                 .build();
     }
 }

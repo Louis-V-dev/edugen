@@ -1,15 +1,3 @@
-export interface LessonResponse {
-  id: number;
-  gradeId: number;
-  curriculumSemesterId: number;
-  semesterNumber?: number;
-  semesterName?: string;
-  lessonName: string;
-  lessonOrder?: number;
-  periodsAllocated?: number;
-  description?: string;
-}
-
 export interface CurriculumSemesterResponse {
   id: number;
   curriculumId: number;
@@ -18,7 +6,7 @@ export interface CurriculumSemesterResponse {
   startDate?: string | null;
   endDate?: string | null;
   totalPeriods?: number;
-  lessons?: LessonResponse[]; // Array of lessons
+  lessons?: any[]; // Array of lessons
   isDeleted?: boolean;
   isActive?: boolean;
   createdAt?: string;
@@ -28,8 +16,8 @@ export interface CurriculumSemesterResponse {
 export interface CurriculumSemesterRequest {
   semesterNumber: number;
   semesterName: string;
-  startDate?: string | null;
-  endDate?: string | null;
+  startDate?: string;
+  endDate?: string;
   totalPeriods?: number;
 }
 

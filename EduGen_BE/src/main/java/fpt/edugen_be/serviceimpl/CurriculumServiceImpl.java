@@ -65,7 +65,7 @@ public class CurriculumServiceImpl implements CurriculumService {
     @Override
     public CurriculumResponse create(CurriculumRequest request) {
         log.info(CurriculumConstant.LOG_INFO_CREATING_CURRICULUM, request.getCurriculumName());
-
+        
         // Check if curriculum name already exists for this grade
         Curriculum existingByName = curriculumRepository.findByCurriculumNameAndGradeGradeIdAndIsDeletedFalse(
                 request.getCurriculumName(), request.getGradeId());
@@ -87,7 +87,7 @@ public class CurriculumServiceImpl implements CurriculumService {
         Curriculum curriculum = mapToEntity(request);
         curriculum.setDeleted(false);
         curriculum.setActive(true);
-
+        
         // Save curriculum first to get ID
         Curriculum savedCurriculum = curriculumRepository.save(curriculum);
 
@@ -111,7 +111,7 @@ public class CurriculumServiceImpl implements CurriculumService {
     @Override
     public CurriculumResponse update(Long id, CurriculumRequest request) {
         log.info(CurriculumConstant.LOG_INFO_UPDATING_CURRICULUM, id);
-
+        
         Curriculum curriculum = getCurriculumEntityById(id);
 
         // Check if name is being changed and already exists
@@ -126,8 +126,7 @@ public class CurriculumServiceImpl implements CurriculumService {
 
         // Check if code is being changed and already exists
         if (request.getCurriculumCode() != null && !request.getCurriculumCode().isBlank()) {
-            if (curriculum.getCurriculumCode() == null
-                    || !curriculum.getCurriculumCode().equals(request.getCurriculumCode())) {
+            if (curriculum.getCurriculumCode() == null || !curriculum.getCurriculumCode().equals(request.getCurriculumCode())) {
                 Curriculum existingByCode = curriculumRepository.findByCurriculumCodeAndIsDeletedFalse(
                         request.getCurriculumCode());
                 if (existingByCode != null && !existingByCode.getId().equals(id)) {
@@ -138,69 +137,27 @@ public class CurriculumServiceImpl implements CurriculumService {
         }
 
         mapUpdateToEntity(request, curriculum);
-
-        // Update semesters if provided (before saving curriculum)
-        if (request.getSemesters() != null && !request.getSemesters().isEmpty()) {
-            // Load existing semesters from database (not from lazy-loaded collection)
-            List<CurriculumSemester> existingSemesters = curriculumSemesterRepository
-                    .findByCurriculumIdAndIsDeletedFalse(curriculum.getId());
-
-            // Soft delete existing semesters that are not in the request
-            // Check which semesters need to be updated vs created
+        
+        // Update semesters if provided
+        if (request.getSemesters() != null) {
+            // Delete old semesters
+            if (curriculum.getSemesters() != null && !curriculum.getSemesters().isEmpty()) {
+                curriculumSemesterRepository.deleteAll(curriculum.getSemesters());
+                curriculum.getSemesters().clear();
+            }
+            
+            // Add new semesters
+            List<CurriculumSemester> newSemesters = new ArrayList<>();
             for (CurriculumSemesterRequest semesterRequest : request.getSemesters()) {
-                // Try to find existing semester by semester number
-                CurriculumSemester existingSemester = existingSemesters.stream()
-                        .filter(s -> s.getSemesterNumber().equals(semesterRequest.getSemesterNumber()))
-                        .findFirst()
-                        .orElse(null);
-
-                if (existingSemester != null) {
-                    // Update existing semester
-                    existingSemester.setSemesterName(semesterRequest.getSemesterName());
-                    // Explicitly set dates - if null in request, set to null (don't skip)
-                    existingSemester.setStartDate(semesterRequest.getStartDate());
-                    existingSemester.setEndDate(semesterRequest.getEndDate());
-                    existingSemester.setTotalPeriods(
-                            semesterRequest.getTotalPeriods() != null ? semesterRequest.getTotalPeriods() : 0);
-                    existingSemester.setDeleted(false);
-                    existingSemester.setActive(true);
-                    curriculumSemesterRepository.save(existingSemester);
-                    log.debug("Updated semester {} for curriculum {}", existingSemester.getId(), curriculum.getId());
-                } else {
-                    // Create new semester
-                    CurriculumSemester newSemester = mapSemesterToEntity(semesterRequest, curriculum);
-                    newSemester.setDeleted(false);
-                    newSemester.setActive(true);
-                    curriculumSemesterRepository.save(newSemester);
-                }
+                CurriculumSemester semester = mapSemesterToEntity(semesterRequest, curriculum);
+                semester.setDeleted(false);
+                semester.setActive(true);
+                newSemesters.add(semester);
             }
-
-            // Soft delete semesters that are not in the request
-            List<Integer> requestSemesterNumbers = request.getSemesters().stream()
-                    .map(CurriculumSemesterRequest::getSemesterNumber)
-                    .collect(Collectors.toList());
-
-            for (CurriculumSemester existingSemester : existingSemesters) {
-                if (!requestSemesterNumbers.contains(existingSemester.getSemesterNumber())) {
-                    // Check if semester has lessons
-                    List<Lesson> lessons = lessonRepository
-                            .findByIsDeletedFalseAndCurriculumSemester_IdOrderByLessonOrder(
-                                    existingSemester.getId());
-                    if (!lessons.isEmpty()) {
-                        log.warn("Cannot delete semester {} because it has {} lessons",
-                                existingSemester.getId(), lessons.size());
-                        // Soft delete instead
-                        existingSemester.setDeleted(true);
-                        curriculumSemesterRepository.save(existingSemester);
-                    } else {
-                        // Hard delete if no lessons
-                        curriculumSemesterRepository.delete(existingSemester);
-                    }
-                }
-            }
+            curriculumSemesterRepository.saveAll(newSemesters);
+            curriculum.setSemesters(newSemesters);
         }
-
-        // Save curriculum (this will persist all changes including semester updates)
+        
         Curriculum updatedCurriculum = curriculumRepository.save(curriculum);
         log.info(CurriculumConstant.LOG_SUCCESS_UPDATE_CURRICULUM, updatedCurriculum.getId());
         return mapToResponse(updatedCurriculum);
@@ -209,18 +166,18 @@ public class CurriculumServiceImpl implements CurriculumService {
     @Override
     public void delete(Long id) {
         log.info(CurriculumConstant.LOG_INFO_DELETING_CURRICULUM, id);
-
+        
         Curriculum curriculum = getCurriculumEntityById(id);
         curriculum.setDeleted(true);
         curriculumRepository.save(curriculum);
-
+        
         log.info(CurriculumConstant.LOG_SUCCESS_DELETE_CURRICULUM, id);
     }
 
     @Override
     public CurriculumResponse restore(Long id) {
         log.info(CurriculumConstant.LOG_INFO_RESTORING_CURRICULUM, id);
-
+        
         Curriculum curriculum = getCurriculumEntityById(id);
         if (!curriculum.isDeleted()) {
             log.warn(CurriculumConstant.LOG_FAILED_RESTORE_CURRICULUM, id);
@@ -237,8 +194,7 @@ public class CurriculumServiceImpl implements CurriculumService {
         return curriculumRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> {
                     log.warn(CurriculumConstant.LOG_FAILED_CURRICULUM_NOT_FOUND, id);
-                    return new ResourceNotFoundException(
-                            CurriculumConstant.MESSAGE_FAILED_INVALID_CURRICULUM_NOT_FOUND);
+                    return new ResourceNotFoundException(CurriculumConstant.MESSAGE_FAILED_INVALID_CURRICULUM_NOT_FOUND);
                 });
     }
 
@@ -282,56 +238,18 @@ public class CurriculumServiceImpl implements CurriculumService {
     }
 
     private CurriculumResponse mapToResponse(Curriculum curriculum) {
-        // Load semesters from repository to ensure they are loaded (avoid lazy loading
-        // issues)
         List<CurriculumSemesterResponse> semesterResponses = null;
-        List<CurriculumSemester> semesters = curriculumSemesterRepository
-                .findByCurriculumIdAndIsDeletedFalse(curriculum.getId());
-        if (semesters != null && !semesters.isEmpty()) {
-            semesterResponses = semesters.stream()
+        if (curriculum.getSemesters() != null && !curriculum.getSemesters().isEmpty()) {
+            semesterResponses = curriculum.getSemesters().stream()
+                    .filter(s -> !s.isDeleted())
                     .map(this::mapSemesterToResponse)
                     .collect(Collectors.toList());
         }
 
-        // Safely access Grade to avoid lazy loading issues
-        Long gradeId = null;
-        String gradeName = null;
-        try {
-            if (curriculum.getGrade() != null) {
-                // Try to get ID first (usually works even with lazy loading)
-                try {
-                    gradeId = curriculum.getGrade().getGradeId();
-                } catch (Exception e) {
-                    log.warn("Could not get gradeId for curriculum {}: {}", curriculum.getId(), e.getMessage());
-                }
-                // Then try to get name
-                try {
-                    gradeName = curriculum.getGrade().getGradeName();
-                } catch (org.hibernate.LazyInitializationException e) {
-                    log.warn("LazyInitializationException when accessing gradeName for curriculum {}: {}",
-                            curriculum.getId(), e.getMessage());
-                    // Try to load grade from repository if we have the ID
-                    if (gradeId != null) {
-                        try {
-                            java.util.Optional<Grade> gradeOpt = gradeRepository.findById(gradeId);
-                            if (gradeOpt.isPresent()) {
-                                gradeName = gradeOpt.get().getGradeName();
-                            }
-                        } catch (Exception ex) {
-                            log.warn("Could not load grade details for curriculum {}: {}",
-                                    curriculum.getId(), ex.getMessage());
-                        }
-                    }
-                }
-            }
-        } catch (Exception e) {
-            log.warn("Error accessing Grade for curriculum {}: {}", curriculum.getId(), e.getMessage());
-        }
-
         return CurriculumResponse.builder()
                 .id(curriculum.getId())
-                .gradeId(gradeId)
-                .gradeName(gradeName)
+                .gradeId(curriculum.getGrade() != null ? curriculum.getGrade().getGradeId() : null)
+                .gradeName(curriculum.getGrade() != null ? curriculum.getGrade().getGradeName() : null)
                 .curriculumName(curriculum.getCurriculumName())
                 .curriculumCode(curriculum.getCurriculumCode())
                 .academicYear(curriculum.getAcademicYear())
@@ -347,24 +265,15 @@ public class CurriculumServiceImpl implements CurriculumService {
     }
 
     private CurriculumSemesterResponse mapSemesterToResponse(CurriculumSemester semester) {
-        // Always load lessons for this semester from repository (never rely on lazy
-        // loading)
+        // Load lessons for this semester
         List<LessonResponse> lessonResponses = new ArrayList<>();
         if (semester.getId() != null) {
-            try {
-                List<Lesson> lessons = lessonRepository
-                        .findByIsDeletedFalseAndCurriculumSemester_IdOrderByLessonOrder(semester.getId());
-                if (lessons != null && !lessons.isEmpty()) {
-                    lessonResponses = lessons.stream()
-                            .map(this::mapLessonToResponse)
-                            .collect(Collectors.toList());
-                }
-            } catch (Exception e) {
-                log.warn("Error loading lessons for semester {}: {}", semester.getId(), e.getMessage());
-                // Continue with empty list if there's an error
-            }
+            List<Lesson> lessons = lessonRepository.findByIsDeletedFalseAndCurriculumSemester_IdOrderByLessonOrder(semester.getId());
+            lessonResponses = lessons.stream()
+                    .map(this::mapLessonToResponse)
+                    .collect(Collectors.toList());
         }
-
+        
         return CurriculumSemesterResponse.builder()
                 .id(semester.getId())
                 .curriculumId(semester.getCurriculum() != null ? semester.getCurriculum().getId() : null)
@@ -373,7 +282,7 @@ public class CurriculumServiceImpl implements CurriculumService {
                 .startDate(semester.getStartDate())
                 .endDate(semester.getEndDate())
                 .totalPeriods(semester.getTotalPeriods())
-                .lessons(lessonResponses) // Always return list (empty if no lessons)
+                .lessons(lessonResponses)
                 .isDeleted(semester.isDeleted())
                 .isActive(semester.isActive())
                 .createdAt(semester.getCreatedAt())
@@ -382,74 +291,22 @@ public class CurriculumServiceImpl implements CurriculumService {
     }
 
     private LessonResponse mapLessonToResponse(Lesson lesson) {
-        // Safely access curriculumSemester to avoid lazy loading issues
-        Long curriculumSemesterId = null;
-        Integer semesterNumber = null;
-        String semesterName = null;
-
-        // Try to get semester ID first (this should work even with lazy loading)
-        try {
-            if (lesson.getCurriculumSemester() != null) {
-                curriculumSemesterId = lesson.getCurriculumSemester().getId();
-            }
-        } catch (org.hibernate.LazyInitializationException e) {
-            log.warn("LazyInitializationException when accessing curriculumSemester for lesson {}: {}",
-                    lesson.getId(), e.getMessage());
-        } catch (Exception e) {
-            log.warn("Error accessing curriculumSemester ID for lesson {}: {}", lesson.getId(), e.getMessage());
-        }
-
-        // If we have semester ID, try to load semester details from repository
-        if (curriculumSemesterId != null) {
-            try {
-                java.util.Optional<CurriculumSemester> semesterOpt = curriculumSemesterRepository
-                        .findById(curriculumSemesterId);
-                if (semesterOpt.isPresent()) {
-                    CurriculumSemester semester = semesterOpt.get();
-                    semesterNumber = semester.getSemesterNumber();
-                    semesterName = semester.getSemesterName();
-                }
-            } catch (Exception e) {
-                log.warn("Could not load semester details for lesson {} from repository: {}",
-                        lesson.getId(), e.getMessage());
-            }
-        }
-
-        // Fallback: try to access semester directly if still in session and we don't
-        // have the details yet
-        if ((semesterNumber == null || semesterName == null) && curriculumSemesterId != null) {
-            try {
-                if (lesson.getCurriculumSemester() != null) {
-                    if (semesterNumber == null) {
-                        semesterNumber = lesson.getCurriculumSemester().getSemesterNumber();
-                    }
-                    if (semesterName == null) {
-                        semesterName = lesson.getCurriculumSemester().getSemesterName();
-                    }
-                }
-            } catch (Exception e) {
-                // Ignore - we already have semesterId which is the most important
-                log.debug("Could not access semester details directly for lesson {}: {}",
-                        lesson.getId(), e.getMessage());
-            }
-        }
-
         return LessonResponse.builder()
                 .id(lesson.getId())
                 .gradeId(lesson.getGrade() != null ? lesson.getGrade().getGradeId() : null)
-                .curriculumSemesterId(curriculumSemesterId)
-                .semesterNumber(semesterNumber)
-                .semesterName(semesterName)
+                .curriculumSemesterId(lesson.getCurriculumSemester() != null ? lesson.getCurriculumSemester().getId() : null)
+                .semesterNumber(lesson.getCurriculumSemester() != null ? lesson.getCurriculumSemester().getSemesterNumber() : null)
+                .semesterName(lesson.getCurriculumSemester() != null ? lesson.getCurriculumSemester().getSemesterName() : null)
                 .lessonName(lesson.getLessonName())
                 .lessonOrder(lesson.getLessonOrder())
                 .periodsAllocated(lesson.getPeriodsAllocated())
-                .description(lesson.getDescription())
+                .description(null) // Lesson entity doesn't have description field
                 .build();
     }
 
     private void mapUpdateToEntity(CurriculumRequest request, Curriculum curriculum) {
-        if (request.getGradeId() != null &&
-                (curriculum.getGrade() == null || !curriculum.getGrade().getGradeId().equals(request.getGradeId()))) {
+        if (request.getGradeId() != null && 
+            (curriculum.getGrade() == null || !curriculum.getGrade().getGradeId().equals(request.getGradeId()))) {
             Grade grade = gradeRepository.findById(request.getGradeId())
                     .orElseThrow(() -> {
                         log.warn(GradeConstant.LOG_FAILED_GRADE_NOT_FOUND, request.getGradeId());
@@ -457,11 +314,11 @@ public class CurriculumServiceImpl implements CurriculumService {
                     });
             curriculum.setGrade(grade);
         }
-
+        
         curriculum.setCurriculumName(request.getCurriculumName());
         curriculum.setCurriculumCode(request.getCurriculumCode());
         curriculum.setAcademicYear(request.getAcademicYear());
-
+        
         if (request.getStatus() != null && !request.getStatus().isBlank()) {
             try {
                 CurriculumStatus status = CurriculumStatus.valueOf(request.getStatus().toUpperCase());
@@ -470,13 +327,15 @@ public class CurriculumServiceImpl implements CurriculumService {
                 log.warn("Invalid curriculum status: {}", request.getStatus());
             }
         }
-
+        
         if (request.getCreatedById() != null) {
             curriculum.setCreatedById(request.getCreatedById());
         }
-
+        
         if (request.getDescription() != null) {
             curriculum.setDescription(request.getDescription());
         }
     }
 }
+
+

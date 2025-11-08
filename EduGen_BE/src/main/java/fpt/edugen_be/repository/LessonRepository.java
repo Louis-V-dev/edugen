@@ -11,8 +11,4 @@ public interface LessonRepository extends JpaRepository<Lesson, Long> {
     List<Lesson> findByIsDeletedFalseAndGrade_GradeIdOrderByLessonOrder(Long gradeId);
     
     List<Lesson> findByIsDeletedFalseAndCurriculumSemester_IdOrderByLessonOrder(Long curriculumSemesterId);
-    
-    java.util.Optional<Lesson> findByIdAndIsDeletedFalse(Long id);
-    
-    List<Lesson> findByIsDeletedFalse();
 }

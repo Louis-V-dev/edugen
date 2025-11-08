@@ -39,8 +39,7 @@ public class Lesson extends BaseEntity {
     @Column(name = "periods_allocated")
     private Integer periodsAllocated;
 
-    @Column(name = "description", length = 1000)
-    private String description;
+    
 
     @OneToMany(mappedBy = "lesson", fetch = FetchType.LAZY)
     @Builder.Default

@@ -1,9 +1,10 @@
+import { API_BASE_URL } from '../constants/apiConstants';
 import { CURRICULUM, RESTORE } from '../constants/curriculumConstant';
 import type { CurriculumRequest, CurriculumResponse } from '../types/curriculum';
 import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
-const API_BASE = `/${CURRICULUM}`;
+const API_BASE = `${API_BASE_URL}/${CURRICULUM}`;
 
 export const curriculumService = {
   /**

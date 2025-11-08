@@ -32,7 +32,7 @@ export const CurriculumManagement = () => {
     clearError,
   } = useCurriculums();
 
-  const { grades, fetchGrades, isLoading: isLoadingGrades } = useGrades();
+  const { grades, fetchGrades } = useGrades();
   const { user } = useAuthStore();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -66,14 +66,6 @@ export const CurriculumManagement = () => {
     description: ''
   });
   const [submittingLesson, setSubmittingLesson] = useState(false);
-  const [editingLessonId, setEditingLessonId] = useState<number | null>(null);
-  const [editingLessonData, setEditingLessonData] = useState<{
-    lessonName: string;
-    lessonOrder: number;
-    periodsAllocated: number;
-    description: string;
-  } | null>(null);
-  const [deletingLessonId, setDeletingLessonId] = useState<number | null>(null);
 
   useEffect(() => {
     fetchGrades();
@@ -168,12 +160,12 @@ export const CurriculumManagement = () => {
     e.preventDefault();
     
     if (!formData.gradeId || formData.gradeId <= 0) {
-      notify.error('Vui lòng chọn khối lớp');
+      alert('Vui lòng chọn khối lớp');
       return;
     }
 
     if (!formData.curriculumName.trim()) {
-      notify.error('Vui lòng nhập tên giáo trình');
+      alert('Vui lòng nhập tên giáo trình');
       return;
     }
 
@@ -191,8 +183,8 @@ export const CurriculumManagement = () => {
           semesters: formData.semesters.map(s => ({
             semesterNumber: s.semesterNumber,
             semesterName: s.semesterName,
-            startDate: s.startDate && s.startDate.trim() ? s.startDate.trim() : null,
-            endDate: s.endDate && s.endDate.trim() ? s.endDate.trim() : null,
+            startDate: s.startDate || undefined,
+            endDate: s.endDate || undefined,
             totalPeriods: s.totalPeriods || 0
           }))
         });
@@ -212,40 +204,20 @@ export const CurriculumManagement = () => {
               { semesterNumber: 2, semesterName: 'Học kỳ 2', startDate: '', endDate: '', totalPeriods: 0 }
             ]
           });
-          // Refresh danh sách theo filter hiện tại
-          if (selectedGradeId) {
-            await fetchCurriculumsByGradeId(selectedGradeId);
-          } else {
-            await fetchCurriculums();
-          }
         }
       } else if (editingCurriculum) {
-        // Cảnh báo nếu thay đổi lớp và curriculum có lessons
-        const hasLessons = editingCurriculum.semesters?.some(s => s.lessons && s.lessons.length > 0);
-        const gradeChanged = editingCurriculum.gradeId !== formData.gradeId;
-        
-        if (gradeChanged && hasLessons) {
-          const confirmChange = window.confirm(
-            'Giáo trình này đã có bài học. Việc thay đổi khối lớp có thể ảnh hưởng đến các bài học hiện có. Bạn có chắc chắn muốn tiếp tục?'
-          );
-          if (!confirmChange) {
-            setSubmitting(false);
-            return;
-          }
-        }
-        
         const updated = await updateCurriculum(editingCurriculum.id, {
           gradeId: formData.gradeId,
           curriculumName: formData.curriculumName.trim(),
-          curriculumCode: formData.curriculumCode?.trim() || undefined,
-          academicYear: formData.academicYear?.trim() || undefined,
-          description: formData.description?.trim() || undefined,
+          curriculumCode: formData.curriculumCode || undefined,
+          academicYear: formData.academicYear || undefined,
+          description: formData.description || undefined,
           status: formData.status || undefined,
           semesters: formData.semesters.map(s => ({
             semesterNumber: s.semesterNumber,
             semesterName: s.semesterName,
-            startDate: s.startDate && s.startDate.trim() ? s.startDate.trim() : null,
-            endDate: s.endDate && s.endDate.trim() ? s.endDate.trim() : null,
+            startDate: s.startDate || undefined,
+            endDate: s.endDate || undefined,
             totalPeriods: s.totalPeriods || 0
           }))
         });
@@ -265,12 +237,6 @@ export const CurriculumManagement = () => {
               { semesterNumber: 2, semesterName: 'Học kỳ 2', startDate: '', endDate: '', totalPeriods: 0 }
             ]
           });
-          // Refresh danh sách theo filter hiện tại
-          if (selectedGradeId) {
-            await fetchCurriculumsByGradeId(selectedGradeId);
-          } else {
-            await fetchCurriculums();
-          }
         }
       }
     } catch (err) {
@@ -317,10 +283,7 @@ export const CurriculumManagement = () => {
     }
   };
 
-  const handleOpenLessonForm = (semesterId: number) => {
-    // Đóng form edit lesson nếu đang mở
-    setEditingLessonId(null);
-    setEditingLessonData(null);
+  const handleOpenLessonForm = (semesterId: number, curriculumGradeId: number) => {
     setOpenLessonFormSemesterId(semesterId);
     // Tính lessonOrder tiếp theo dựa trên số lượng lessons hiện có
     const curriculum = curriculums.find(c => c.semesters?.some(s => s.id === semesterId));
@@ -334,85 +297,8 @@ export const CurriculumManagement = () => {
     });
   };
 
-  interface LessonListItem {
-    id: number;
-    lessonName?: string;
-    name?: string;
-    lessonOrder?: number;
-    periodsAllocated?: number;
-    description?: string;
-  }
-
-  const handleEditLesson = (lesson: LessonListItem) => {
-    setEditingLessonId(lesson.id);
-    setEditingLessonData({
-      lessonName: lesson.lessonName || lesson.name || '',
-      lessonOrder: lesson.lessonOrder || 0,
-      periodsAllocated: lesson.periodsAllocated || 0,
-      description: lesson.description || ''
-    });
-    // Đóng form tạo lesson mới nếu đang mở
-    setOpenLessonFormSemesterId(null);
-  };
-
-  const handleCancelEditLesson = () => {
-    setEditingLessonId(null);
-    setEditingLessonData(null);
-  };
-
-  const handleUpdateLesson = async (lessonId: number, semesterId: number, curriculumGradeId: number) => {
-    if (!editingLessonData || !editingLessonData.lessonName.trim()) {
-      notify.error('Vui lòng nhập tên bài học');
-      return;
-    }
-
-    setSubmittingLesson(true);
-    try {
-      const payload: LessonRequest = {
-        gradeId: curriculumGradeId,
-        curriculumSemesterId: semesterId,
-        lessonName: editingLessonData.lessonName.trim(),
-        lessonOrder: editingLessonData.lessonOrder || null,
-        periodsAllocated: editingLessonData.periodsAllocated || null,
-        description: editingLessonData.description || null
-      };
-
-      await lessonService.updateLesson(lessonId, payload);
-      notify.success('Cập nhật bài học thành công!', { autoClose: 2000 });
-      handleCancelEditLesson();
-      await fetchCurriculums();
-    } catch (err) {
-      console.error('Error updating lesson:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Không thể cập nhật bài học';
-      notify.error(errorMessage);
-    } finally {
-      setSubmittingLesson(false);
-    }
-  };
-
-  const handleDeleteLesson = async (lessonId: number) => {
-    if (!confirm('Bạn có chắc chắn muốn xóa bài học này?')) {
-      return;
-    }
-
-    setDeletingLessonId(lessonId);
-    try {
-      await lessonService.deleteLesson(lessonId);
-      notify.success('Xóa bài học thành công!', { autoClose: 2000 });
-      await fetchCurriculums();
-    } catch (err) {
-      console.error('Error deleting lesson:', err);
-      const errorMessage = err instanceof Error ? err.message : 'Không thể xóa bài học';
-      notify.error(errorMessage);
-    } finally {
-      setDeletingLessonId(null);
-    }
-  };
-
   const handleCloseLessonForm = () => {
     setOpenLessonFormSemesterId(null);
-    setEditingLessonId(null);
-    setEditingLessonData(null);
     setLessonFormData({
       lessonName: '',
       lessonOrder: 0,
@@ -602,23 +488,23 @@ export const CurriculumManagement = () => {
                               </button>
                             )}
                             <div>
-                      <div className="text-sm font-medium text-gray-900">{curriculum.curriculumName}</div>
-                      {curriculum.description && (
-                        <div className="text-sm text-gray-500">{curriculum.description}</div>
-                      )}
+                              <div className="text-sm font-medium text-gray-900">{curriculum.curriculumName}</div>
+                              {curriculum.description && (
+                                <div className="text-sm text-gray-500">{curriculum.description}</div>
+                              )}
                             </div>
                           </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900 font-mono">{curriculum.curriculumCode || '-'}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">{curriculum.gradeName || `Grade ${curriculum.gradeId}`}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-gray-900">{curriculum.academicYear || '-'}</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900 font-mono">{curriculum.curriculumCode || '-'}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">{curriculum.gradeName || `Grade ${curriculum.gradeId}`}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          <div className="text-sm text-gray-900">{curriculum.academicYear || '-'}</div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">
                             {curriculum.semesters?.length || 0} học kỳ
                             {totalLessons > 0 && (
@@ -628,61 +514,61 @@ export const CurriculumManagement = () => {
                         </td>
                         <td className="px-6 py-4 whitespace-nowrap">
                           <div className="text-sm text-gray-900">{totalPeriods} tiết</div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      {curriculum.isDeleted ? (
-                        <span className="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
-                          Đã xóa
-                        </span>
-                      ) : curriculum.status === 'ACTIVE' ? (
-                        <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
-                          Đang hoạt động
-                        </span>
-                      ) : curriculum.status === 'DRAFT' ? (
-                        <span className="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
-                          Bản nháp
-                        </span>
-                      ) : curriculum.status === 'ARCHIVED' ? (
-                        <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
-                          Đã lưu trữ
-                        </span>
-                      ) : (
-                        <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
-                          -
-                        </span>
-                      )}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex justify-end gap-2">
-                        {curriculum.isDeleted ? (
-                          <button
-                            onClick={() => handleRestore(curriculum.id)}
-                            className="text-green-600 hover:text-green-900"
-                            title="Khôi phục"
-                          >
-                            <RotateCcw className="h-5 w-5" />
-                          </button>
-                        ) : (
-                          <>
-                            <button
-                              onClick={() => handleEdit(curriculum)}
-                              className="text-blue-600 hover:text-blue-900"
-                              title="Sửa"
-                            >
-                              <Edit className="h-5 w-5" />
-                            </button>
-                            <button
-                              onClick={() => handleDelete(curriculum.id)}
-                              className="text-red-600 hover:text-red-900"
-                              title="Xóa"
-                            >
-                              <Trash2 className="h-5 w-5" />
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap">
+                          {curriculum.isDeleted ? (
+                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-red-100 text-red-800">
+                              Đã xóa
+                            </span>
+                          ) : curriculum.status === 'ACTIVE' ? (
+                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-800">
+                              Đang hoạt động
+                            </span>
+                          ) : curriculum.status === 'DRAFT' ? (
+                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                              Bản nháp
+                            </span>
+                          ) : curriculum.status === 'ARCHIVED' ? (
+                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
+                              Đã lưu trữ
+                            </span>
+                          ) : (
+                            <span className="px-2 py-1 text-xs font-semibold rounded-full bg-gray-100 text-gray-800">
+                              -
+                            </span>
+                          )}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                          <div className="flex justify-end gap-2">
+                            {curriculum.isDeleted ? (
+                              <button
+                                onClick={() => handleRestore(curriculum.id)}
+                                className="text-green-600 hover:text-green-900"
+                                title="Khôi phục"
+                              >
+                                <RotateCcw className="h-5 w-5" />
+                              </button>
+                            ) : (
+                              <>
+                                <button
+                                  onClick={() => handleEdit(curriculum)}
+                                  className="text-blue-600 hover:text-blue-900"
+                                  title="Sửa"
+                                >
+                                  <Edit className="h-5 w-5" />
+                                </button>
+                                <button
+                                  onClick={() => handleDelete(curriculum.id)}
+                                  className="text-red-600 hover:text-red-900"
+                                  title="Xóa"
+                                >
+                                  <Trash2 className="h-5 w-5" />
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
                       {isExpanded && curriculum.semesters && curriculum.semesters.length > 0 && (
                         <tr>
                           <td colSpan={8} className="px-6 py-4 bg-gray-50">
@@ -717,9 +603,8 @@ export const CurriculumManagement = () => {
                                     </div>
                                     <div className="border-t border-gray-200 pt-3 mt-3">
                                       <button
-                                        onClick={() => handleOpenLessonForm(semester.id)}
-                                        disabled={editingLessonId !== null || submittingLesson}
-                                        className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                                        onClick={() => handleOpenLessonForm(semester.id, curriculum.gradeId)}
+                                        className="w-full flex items-center justify-center gap-2 px-3 py-2 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
                                       >
                                         <Plus className="h-3 w-3" />
                                         Thêm bài học
@@ -804,139 +689,18 @@ export const CurriculumManagement = () => {
                                       )}
 
                                       {semester.lessons && semester.lessons.length > 0 && (
-                                        <div className="mt-3 space-y-2">
+                                        <div className="mt-3 space-y-1">
                                           <div className="text-xs font-medium text-gray-700 mb-2">Danh sách bài học:</div>
-                                          {semester.lessons.map((lesson: LessonListItem) => (
-                                            <div key={lesson.id}>
-                                              {editingLessonId === lesson.id ? (
-                                                <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
-                                                  <div className="space-y-2">
-                                                    <div>
-                                                      <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                        Tên bài học <span className="text-red-500">*</span>
-                                                      </label>
-                                                      <input
-                                                        type="text"
-                                                        value={editingLessonData?.lessonName || ''}
-                                                        onChange={(e) => setEditingLessonData({
-                                                          ...editingLessonData!,
-                                                          lessonName: e.target.value
-                                                        })}
-                                                        className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                                        placeholder="Nhập tên bài học"
-                                                      />
-                                                    </div>
-                                                    <div className="grid grid-cols-2 gap-2">
-                                                      <div>
-                                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                          Thứ tự
-                                                        </label>
-                                                        <input
-                                                          type="number"
-                                                          min="0"
-                                                          value={editingLessonData?.lessonOrder || 0}
-                                                          onChange={(e) => setEditingLessonData({
-                                                            ...editingLessonData!,
-                                                            lessonOrder: Number(e.target.value) || 0
-                                                          })}
-                                                          className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                                        />
-                                                      </div>
-                                                      <div>
-                                                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                          Số tiết
-                                                        </label>
-                                                        <input
-                                                          type="number"
-                                                          min="0"
-                                                          value={editingLessonData?.periodsAllocated || 0}
-                                                          onChange={(e) => setEditingLessonData({
-                                                            ...editingLessonData!,
-                                                            periodsAllocated: Number(e.target.value) || 0
-                                                          })}
-                                                          className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                                        />
-                                                      </div>
-                                                    </div>
-                                                    <div>
-                                                      <label className="block text-xs font-medium text-gray-700 mb-1">
-                                                        Mô tả
-                                                      </label>
-                                                      <textarea
-                                                        value={editingLessonData?.description || ''}
-                                                        onChange={(e) => setEditingLessonData({
-                                                          ...editingLessonData!,
-                                                          description: e.target.value
-                                                        })}
-                                                        rows={2}
-                                                        className="w-full px-2 py-1.5 text-xs border border-gray-300 rounded focus:ring-1 focus:ring-blue-500 focus:border-blue-500"
-                                                        placeholder="Nhập mô tả (tùy chọn)"
-                                                      />
-                                                    </div>
-                                                    <div className="flex gap-2 pt-2">
-                                                      <Button
-                                                        type="button"
-                                                        variant="outline"
-                                                        size="sm"
-                                                        onClick={handleCancelEditLesson}
-                                                        disabled={submittingLesson}
-                                                        className="flex-1 text-xs"
-                                                      >
-                                                        Hủy
-                                                      </Button>
-                                                      <Button
-                                                        type="button"
-                                                        size="sm"
-                                                        onClick={() => handleUpdateLesson(lesson.id, semester.id, curriculum.gradeId)}
-                                                        disabled={submittingLesson}
-                                                        className="flex-1 text-xs"
-                                                      >
-                                                        {submittingLesson ? 'Đang cập nhật...' : 'Cập nhật'}
-                                                      </Button>
-                                                    </div>
-                                                  </div>
-                                                </div>
-                                              ) : (
-                                                <div className="text-xs text-gray-600 bg-gray-50 p-2 rounded flex justify-between items-start gap-2">
-                                                  <div className="flex-1">
-                                                    <div className="flex justify-between items-center">
-                                                      <span className="font-medium">{lesson.lessonName || lesson.name}</span>
-                                                      {lesson.periodsAllocated && (
-                                                        <span className="text-gray-500 ml-2">{lesson.periodsAllocated} tiết</span>
-                                                      )}
-                                                    </div>
-                                                    {lesson.lessonOrder && (
-                                                      <div className="text-gray-500 mt-1">Thứ tự: {lesson.lessonOrder}</div>
-                                                    )}
-                                                    {lesson.description && (
-                                                      <div className="text-gray-500 mt-1 text-xs italic">
-                                                        {lesson.description}
-                                                      </div>
-                                                    )}
-                                                  </div>
-                                                  <div className="flex gap-1">
-                                                    <button
-                                                      onClick={() => handleEditLesson(lesson)}
-                                                      className="text-blue-600 hover:text-blue-900 p-1 disabled:opacity-50 disabled:cursor-not-allowed"
-                                                      title="Sửa"
-                                                      disabled={deletingLessonId === lesson.id || submittingLesson || editingLessonId !== null}
-                                                    >
-                                                      <Edit className="h-3 w-3" />
-                                                    </button>
-                                                    <button
-                                                      onClick={() => handleDeleteLesson(lesson.id)}
-                                                      className="text-red-600 hover:text-red-900 p-1 disabled:opacity-50 disabled:cursor-not-allowed"
-                                                      title="Xóa"
-                                                      disabled={deletingLessonId === lesson.id || submittingLesson || editingLessonId !== null}
-                                                    >
-                                                      {deletingLessonId === lesson.id ? (
-                                                        <div className="h-3 w-3 animate-spin rounded-full border-2 border-red-600 border-t-transparent" />
-                                                      ) : (
-                                                        <Trash2 className="h-3 w-3" />
-                                                      )}
-                                                    </button>
-                                                  </div>
-                                                </div>
+                                          {semester.lessons.map((lesson: any) => (
+                                            <div key={lesson.id} className="text-xs text-gray-600 bg-gray-50 p-2 rounded">
+                                              <div className="flex justify-between items-center">
+                                                <span className="font-medium">{lesson.lessonName || lesson.name}</span>
+                                                {lesson.periodsAllocated && (
+                                                  <span className="text-gray-500">{lesson.periodsAllocated} tiết</span>
+                                                )}
+                                              </div>
+                                              {lesson.lessonOrder && (
+                                                <div className="text-gray-500 mt-1">Thứ tự: {lesson.lessonOrder}</div>
                                               )}
                                             </div>
                                           ))}
@@ -980,31 +744,19 @@ export const CurriculumManagement = () => {
                   Khối lớp <span className="text-red-500">*</span>
                 </label>
                 <select
-                  value={formData.gradeId || ''}
-                  onChange={(e) => {
-                    const selectedGradeId = e.target.value ? Number(e.target.value) : 0;
-                    setFormData({ ...formData, gradeId: selectedGradeId });
-                  }}
+                  value={formData.gradeId}
+                  onChange={(e) => setFormData({ ...formData, gradeId: Number(e.target.value) })}
                   required
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
-                  disabled={isLoadingGrades}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  disabled={formMode === 'edit'}
                 >
-                  <option value="">-- Chọn khối lớp --</option>
-                  {grades
-                    .filter(grade => grade.status === 'active')
-                    .sort((a, b) => (a.gradeLevel || 0) - (b.gradeLevel || 0))
-                    .map(grade => (
+                  <option value={0}>Chọn khối lớp</option>
+                  {grades.map(grade => (
                     <option key={grade.gradeId} value={grade.gradeId}>
                       {grade.gradeName}
                     </option>
                   ))}
-                  {!isLoadingGrades && grades.filter(grade => grade.status === 'active').length === 0 && (
-                    <option value="" disabled>Không có khối lớp nào</option>
-                  )}
                 </select>
-                {isLoadingGrades && (
-                  <p className="mt-1 text-xs text-gray-500">Đang tải danh sách khối lớp...</p>
-                )}
               </div>
 
               <div>
@@ -1066,9 +818,9 @@ export const CurriculumManagement = () => {
 
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                <label className="block text-sm font-medium text-gray-700">
+                  <label className="block text-sm font-medium text-gray-700">
                     Học kỳ
-                </label>
+                  </label>
                   <Button
                     type="button"
                     variant="outline"
@@ -1137,10 +889,10 @@ export const CurriculumManagement = () => {
                           </label>
                           <input
                             type="date"
-                            value={semester.startDate || ''}
+                            value={semester.startDate}
                             onChange={(e) => {
                               const updatedSemesters = [...formData.semesters];
-                              updatedSemesters[index] = { ...semester, startDate: e.target.value || null };
+                              updatedSemesters[index] = { ...semester, startDate: e.target.value };
                               setFormData({ ...formData, semesters: updatedSemesters });
                             }}
                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
@@ -1152,10 +904,10 @@ export const CurriculumManagement = () => {
                           </label>
                           <input
                             type="date"
-                            value={semester.endDate || ''}
+                            value={semester.endDate}
                             onChange={(e) => {
                               const updatedSemesters = [...formData.semesters];
-                              updatedSemesters[index] = { ...semester, endDate: e.target.value || null };
+                              updatedSemesters[index] = { ...semester, endDate: e.target.value };
                               setFormData({ ...formData, semesters: updatedSemesters });
                             }}
                             className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 text-sm"
