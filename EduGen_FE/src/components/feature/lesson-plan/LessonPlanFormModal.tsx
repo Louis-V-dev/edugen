@@ -67,6 +67,7 @@ export const LessonPlanFormModal = ({
     reset,
     watch,
     setValue,
+    getValues,
     formState: { errors },
   } = useForm<LessonPlanForm>({
     defaultValues: getLessonPlanDefaultValues(defaultLessonPlan),
@@ -78,28 +79,51 @@ export const LessonPlanFormModal = ({
   });
 
   const selectedGradeId = watch('gradeId');
-  const normalizedSelectedGradeId = typeof selectedGradeId === 'number' ? selectedGradeId : null;
-  const activities = watch('activities');
+  const selectedCurriculumId = watch('curriculumId');
   const selectedLessonId = watch('lessonId');
-  const selectedCurriculumId = watch('curriculumId' as any);
+  const activities = watch('activities');
 
-  // Filter curriculums by selected grade
+  const normalizedSelectedGradeId = typeof selectedGradeId === 'number' ? selectedGradeId : null;
+  const normalizedCurriculumId = typeof selectedCurriculumId === 'number' ? selectedCurriculumId : null;
+
   const filteredCurriculums = useMemo(() => {
-    if (!normalizedSelectedGradeId) return [];
-    return curriculums.filter(c => c.gradeId === normalizedSelectedGradeId && !c.isDeleted);
+    if (!normalizedSelectedGradeId) {
+      return [];
+    }
+    return curriculums.filter((curriculum) => curriculum.gradeId === normalizedSelectedGradeId && !curriculum.isDeleted);
   }, [curriculums, normalizedSelectedGradeId]);
 
-  // Get lessons for selected curriculum
-  const curriculumLessons = useMemo(() => {
-    if (!selectedCurriculumId) return [];
-    return lessons.filter(l => l.curriculumId === selectedCurriculumId && !(l as any).isDeleted)
-      .sort((a, b) => (a.lessonNo || 0) - (b.lessonNo || 0));
-  }, [lessons, selectedCurriculumId]);
+  const selectedCurriculum = useMemo(() => {
+    if (!normalizedCurriculumId) {
+      return null;
+    }
+    return filteredCurriculums.find((curriculum) => curriculum.id === normalizedCurriculumId) ?? null;
+  }, [filteredCurriculums, normalizedCurriculumId]);
 
-  // Get selected lesson
+  const curriculumSemesterIds = useMemo(() => {
+    if (!selectedCurriculum?.semesters?.length) {
+      return [];
+    }
+    return selectedCurriculum.semesters
+      .filter((semester) => !semester.isDeleted)
+      .map((semester) => semester.id)
+      .filter((id): id is number => typeof id === 'number');
+  }, [selectedCurriculum]);
+
+  const lessonsInCurriculum = useMemo(() => {
+    if (!curriculumSemesterIds.length) {
+      return [];
+    }
+    return lessons
+      .filter((lesson) => lesson.curriculumSemesterId && curriculumSemesterIds.includes(lesson.curriculumSemesterId))
+      .sort((a, b) => (a.lessonOrder ?? 0) - (b.lessonOrder ?? 0));
+  }, [lessons, curriculumSemesterIds]);
+
   const selectedLesson = useMemo(() => {
-    if (!selectedLessonId || typeof selectedLessonId !== 'number') return null;
-    return lessons.find(l => l.id === selectedLessonId);
+    if (!selectedLessonId || typeof selectedLessonId !== 'number') {
+      return null;
+    }
+    return lessons.find((lesson) => lesson.id === selectedLessonId) ?? null;
   }, [lessons, selectedLessonId]);
 
   useEffect(() => {
@@ -108,61 +132,9 @@ export const LessonPlanFormModal = ({
     }
   }, [open, defaultLessonPlan, reset]);
 
-  // Clear curriculumId và lessonId khi gradeId thay đổi
   useEffect(() => {
-    if (!open || normalizedSelectedGradeId === null) {
-      return;
-    }
-    // Clear curriculum và lesson khi grade thay đổi
-    setValue('curriculumId' as any, '');
-    setValue('lessonId', '');
-  }, [normalizedSelectedGradeId, open, setValue]);
-
-  // Clear lessonId khi curriculumId thay đổi
-  useEffect(() => {
-    if (!open) return;
-    setValue('lessonId', '');
-  }, [selectedCurriculumId, open, setValue]);
-
-  // Auto-generate activities from curriculum when curriculum is selected
-  useEffect(() => {
-    if (!open || !selectedCurriculumId || curriculumLessons.length === 0) {
-      return;
-    }
-
-    // Don't auto-generate if activities already exist (user might have edited)
-    if (activities && activities.length > 0) {
-      return;
-    }
-
-    // Generate activities from curriculum lessons
-    const newActivities = curriculumLessons
-      .map((lesson, index) => {
-        // Determine activity type based on order
-        let activityType: 'introduction' | 'main_activity' | 'practice' | 'assessment' | 'conclusion' = 'main_activity';
-        if (index === 0) activityType = 'introduction';
-        else if (index === curriculumLessons.length - 1) activityType = 'conclusion';
-        else if (index < curriculumLessons.length * 0.3) {
-          activityType = 'main_activity';
-        } else if (index < curriculumLessons.length * 0.7) {
-          activityType = 'practice';
-        } else {
-          activityType = 'assessment';
-        }
-
-        return {
-          uid: undefined,
-          title: lesson.name,
-          description: lesson.lessonNo ? `Bài ${lesson.lessonNo}` : '',
-          duration: undefined,
-          type: activityType,
-          order: index,
-        };
-      });
-
-    // Replace all activities
-    setValue('activities', newActivities);
-  }, [selectedCurriculumId, curriculumLessons, open, activities, setValue]);
+    register('curriculumSemesterId');
+  }, [register]);
 
   useEffect(() => {
     if (!open) {
@@ -177,6 +149,34 @@ export const LessonPlanFormModal = ({
       setValue(`activities.${index}.order`, index);
     });
   }, [activities, open, setValue]);
+
+  useEffect(() => {
+    if (!open || !defaultLessonPlan?.lessonId) {
+      return;
+    }
+
+    const currentLesson = lessons.find((lesson) => lesson.id === defaultLessonPlan.lessonId);
+    if (!currentLesson) {
+      return;
+    }
+
+    const { curriculumId, curriculumSemesterId, lessonId } = getValues();
+
+    if (!lessonId) {
+      setValue('lessonId', currentLesson.id);
+    }
+    if (!curriculumSemesterId && currentLesson.curriculumSemesterId) {
+      setValue('curriculumSemesterId', currentLesson.curriculumSemesterId);
+    }
+    if (!curriculumId && currentLesson.curriculumSemesterId) {
+      const owningCurriculum = curriculums.find((curriculum) =>
+        curriculum.semesters?.some((semester) => semester.id === currentLesson.curriculumSemesterId)
+      );
+      if (owningCurriculum?.id) {
+        setValue('curriculumId', owningCurriculum.id);
+      }
+    }
+  }, [open, defaultLessonPlan, lessons, curriculums, getValues, setValue]);
 
   if (!open) {
     return null;
@@ -198,9 +198,16 @@ export const LessonPlanFormModal = ({
   };
 
   const handleFormSubmit = async (values: LessonPlanForm) => {
+    const normalizedLessonId =
+      typeof values.lessonId === 'number'
+        ? values.lessonId
+        : values.lessonId
+          ? Number(values.lessonId)
+          : undefined;
+
     await onSubmit({
       ...values,
-      lessonId: typeof values.lessonId === 'number' ? values.lessonId : undefined,
+      lessonId: normalizedLessonId,
       activities: values.activities?.map((activity, index) => ({
         ...activity,
         order: index,
@@ -246,12 +253,23 @@ export const LessonPlanFormModal = ({
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1">Khối lớp *</label>
+              <Controller
+                control={control}
+                name="gradeId"
+                rules={{ required: 'Vui lòng chọn khối lớp' }}
+                render={({ field }) => (
               <select
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                {...register('gradeId', {
-                  required: 'Vui lòng chọn khối lớp',
-                  setValueAs: (value) => (value === '' ? '' : Number(value)),
-                })}
+                    value={field.value ?? ''}
+                    onChange={(event) => {
+                      const rawValue = event.target.value;
+                      const nextValue = rawValue === '' ? '' : Number(rawValue);
+                      field.onChange(nextValue);
+                      setValue('curriculumId', '');
+                      setValue('curriculumSemesterId', '');
+                      setValue('lessonId', '');
+                      setValue('activities', []);
+                    }}
               >
                 <option value="">Chọn khối lớp</option>
                 {grades
@@ -263,6 +281,8 @@ export const LessonPlanFormModal = ({
                     </option>
                   ))}
               </select>
+                )}
+              />
               {errors.gradeId && <p className="mt-1 text-sm text-red-600">{errors.gradeId.message}</p>}
             </div>
 
@@ -270,39 +290,42 @@ export const LessonPlanFormModal = ({
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Khung chương trình <span className="text-red-500">*</span>
               </label>
+              <Controller
+                control={control}
+                name="curriculumId"
+                rules={{ required: 'Vui lòng chọn khung chương trình' }}
+                render={({ field }) => (
               <select
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
-                {...register('curriculumId' as any, {
-                  required: 'Vui lòng chọn khung chương trình',
-                  setValueAs: (value) => (value === '' ? '' : Number(value)),
-                })}
+                    value={field.value ?? ''}
                 disabled={!normalizedSelectedGradeId}
-                onChange={(e) => {
-                  const value = e.target.value ? Number(e.target.value) : '';
-                  setValue('curriculumId' as any, value);
-                  setValue('lessonId', ''); // Clear lesson when curriculum changes
-                  // Clear activities when curriculum changes to allow auto-regeneration
-                  if (value) {
+                    onChange={(event) => {
+                      const rawValue = event.target.value;
+                      const nextValue = rawValue === '' ? '' : Number(rawValue);
+                      field.onChange(nextValue);
+                      setValue('curriculumSemesterId', '');
+                      setValue('lessonId', '');
                     setValue('activities', []);
-                  }
                 }}
               >
                 <option value="">{normalizedSelectedGradeId ? 'Chọn khung chương trình' : 'Chọn khối lớp trước'}</option>
                 {filteredCurriculums.map((curriculum) => (
                   <option key={curriculum.id} value={curriculum.id}>
-                    {curriculum.name}
+                        {curriculum.curriculumName}
                   </option>
                 ))}
               </select>
+                )}
+              />
               {errors.curriculumId && <p className="mt-1 text-sm text-red-600">{errors.curriculumId.message}</p>}
               {!normalizedSelectedGradeId && (
                 <p className="mt-1 text-xs text-gray-500">
                   Vui lòng chọn khối lớp trước
                 </p>
               )}
-              {selectedCurriculumId && (
+              {normalizedCurriculumId && (
                 <p className="mt-1 text-xs text-blue-600">
-                  Sẽ tự động tạo hoạt động từ {curriculumLessons.length} bài học trong khung chương trình này
+                  Hãy lựa chọn bài học và tự thêm hoạt động phù hợp với chương trình này
                 </p>
               )}
             </div>
@@ -311,34 +334,54 @@ export const LessonPlanFormModal = ({
               <label className="block text-sm font-medium text-gray-700 mb-1">
                 Bài học <span className="text-red-500">*</span>
               </label>
+              <Controller
+                control={control}
+                name="lessonId"
+                rules={{
+                  required: 'Vui lòng chọn bài học',
+                }}
+                render={({ field }) => (
               <select
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
-                {...register('lessonId', {
-                  required: 'Vui lòng chọn bài học',
-                  setValueAs: (value) => (value === '' ? '' : Number(value)),
-                })}
-                disabled={!selectedCurriculumId}
-                onChange={(e) => {
-                  const value = e.target.value ? Number(e.target.value) : '';
-                  setValue('lessonId', value);
-                }}
-              >
-                <option value="">{selectedCurriculumId ? 'Chọn bài học' : 'Chọn khung chương trình trước'}</option>
-                {curriculumLessons.map((lesson) => (
+                    value={field.value ?? ''}
+                    disabled={!normalizedCurriculumId}
+                    onChange={(event) => {
+                      const rawValue = event.target.value;
+                      const nextValue = rawValue === '' ? '' : Number(rawValue);
+                      field.onChange(nextValue);
+
+                      if (rawValue === '') {
+                        setValue('curriculumSemesterId', '');
+                        return;
+                      }
+
+                      const relatedLesson = lessons.find((lesson) => lesson.id === nextValue);
+                      if (relatedLesson?.curriculumSemesterId) {
+                        setValue('curriculumSemesterId', relatedLesson.curriculumSemesterId);
+                      } else {
+                        setValue('curriculumSemesterId', '');
+                      }
+                    }}
+                  >
+                    <option value="">{normalizedCurriculumId ? 'Chọn bài học' : 'Chọn khung chương trình trước'}</option>
+                    {lessonsInCurriculum.map((lesson) => (
                   <option key={lesson.id} value={lesson.id}>
-                    {lesson.lessonNo ? `Bài ${lesson.lessonNo}: ${lesson.name}` : lesson.name}
+                        {lesson.lessonOrder ? `Bài ${lesson.lessonOrder}: ${lesson.lessonName}` : lesson.lessonName}
+                        {lesson.semesterName ? ` • ${lesson.semesterName}` : ''}
                   </option>
                 ))}
               </select>
+                )}
+              />
               {errors.lessonId && <p className="mt-1 text-sm text-red-600">{errors.lessonId.message}</p>}
-              {!selectedCurriculumId && (
+              {!normalizedCurriculumId && (
                 <p className="mt-1 text-xs text-gray-500">
                   Vui lòng chọn khung chương trình trước
                 </p>
               )}
               {selectedLesson && (
                 <p className="mt-1 text-xs text-gray-500">
-                  Bài học phải cụ thể, không phải thể loại chung (VD: "Truyện cổ tích Tấm Cám" thay vì "Truyện cổ tích")
+                  Thuộc học kỳ: {selectedLesson.semesterName ?? `Học kỳ ${selectedLesson.semesterNumber ?? '-'}`}
                 </p>
               )}
             </div>

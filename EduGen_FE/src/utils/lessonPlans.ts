@@ -100,6 +100,8 @@ export const mapLessonPlanFromDto = (dto: LessonPlanResponseDto): LessonPlan => 
 
 export const toLessonPlanForm = (lessonPlan?: LessonPlan | null): LessonPlanForm => ({
   gradeId: lessonPlan?.gradeId ?? '',
+  curriculumId: '',
+  curriculumSemesterId: '',
   lessonId: lessonPlan?.lessonId ?? '',
   title: lessonPlan?.title ?? '',
   status: lessonPlan?.status ?? fallbackStatus,
@@ -147,10 +149,23 @@ export const buildLessonPlanPayload = (form: LessonPlanForm): LessonPlanPayload 
   if (form.gradeId === '' || form.gradeId === null) {
     throw new Error('Không thể tạo giáo án khi thiếu khối lớp.');
   }
+  if (form.lessonId === '' || form.lessonId === null || form.lessonId === undefined) {
+    throw new Error('Không thể tạo giáo án khi thiếu bài học cụ thể.');
+  }
+
+  const normalizedLessonId = typeof form.lessonId === 'number'
+    ? form.lessonId
+    : form.lessonId
+      ? Number(form.lessonId)
+      : null;
+
+  if (normalizedLessonId === null || Number.isNaN(normalizedLessonId)) {
+    throw new Error('Không thể tạo giáo án khi thiếu bài học cụ thể.');
+  }
 
   return {
     gradeId: Number(form.gradeId),
-    lessonId: form.lessonId === '' ? null : form.lessonId ?? null,
+    lessonId: normalizedLessonId,
     title: form.title.trim(),
     status: form.status ?? fallbackStatus,
     duration: form.duration ?? null,

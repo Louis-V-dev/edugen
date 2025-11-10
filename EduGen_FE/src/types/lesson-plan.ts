@@ -105,6 +105,8 @@ export interface LessonPlanPayload {
 
 export interface LessonPlanForm {
   gradeId: number | '';
+  curriculumId?: number | '';
+  curriculumSemesterId?: number | '';
   lessonId?: number | '';
   title: string;
   status: LessonPlan['status'];
