@@ -179,28 +179,24 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         }
         target.setGrade(grade);
 
-        // Set Lesson relationship (optional)
-        Lesson lesson = null;
-        if (request.getLessonId() != null) {
-            lesson = lessonRepository.findById(request.getLessonId())
-                    .orElseThrow(() -> {
-                        log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, request.getLessonId());
-                        return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
-                    });
-            if (lesson.isDeleted()) {
-                log.warn(LessonPlanConstant.LOG_FAILED_LESSON_DELETED, request.getLessonId());
-                throw new IllegalStateException(LessonPlanConstant.MESSAGE_FAILED_LESSON_DELETED);
-            }
-            // Verify lesson belongs to the grade
-            if (!lesson.getGrade().getGradeId().equals(request.getGradeId())) {
-                log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson does not belong to the specified grade");
-                throw new IllegalArgumentException("Bài học không thuộc khối lớp được chỉ định");
-            }
-            // Verify lesson has curriculum semester (required)
-            if (lesson.getCurriculumSemester() == null) {
-                log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson must belong to a curriculum semester");
-                throw new IllegalArgumentException("Bài học phải thuộc một học kỳ của giáo trình");
-            }
+        Lesson lesson = lessonRepository.findById(request.getLessonId())
+                .orElseThrow(() -> {
+                    log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, request.getLessonId());
+                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
+                });
+        if (lesson.isDeleted()) {
+            log.warn(LessonPlanConstant.LOG_FAILED_LESSON_DELETED, request.getLessonId());
+            throw new IllegalStateException(LessonPlanConstant.MESSAGE_FAILED_LESSON_DELETED);
+        }
+        // Verify lesson belongs to the grade
+        if (!lesson.getGrade().getGradeId().equals(request.getGradeId())) {
+            log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson does not belong to the specified grade");
+            throw new IllegalArgumentException("Bài học không thuộc khối lớp được chỉ định");
+        }
+        // Verify lesson has curriculum semester (required)
+        if (lesson.getCurriculumSemester() == null) {
+            log.warn(LessonPlanConstant.LOG_FAILED_LESSON_NOT_FOUND, "Lesson must belong to a curriculum semester");
+            throw new IllegalArgumentException("Bài học phải thuộc một học kỳ của giáo trình");
         }
         target.setLesson(lesson);
     }

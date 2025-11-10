@@ -20,6 +20,7 @@ public class LessonPlanRequest {
     @NotNull(message = "Khối lớp không được để trống")
     private Long gradeId;
 
+    @NotNull(message = "Bài học không được để trống")
     private Long lessonId;
 
     @NotBlank(message = "Tiêu đề không được để trống")
