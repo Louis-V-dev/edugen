@@ -33,8 +33,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   } = useMatrixDetails();
 
   const { topics, fetchTopics } = useTopics();
-  const { fetchQuestionTypes } = useQuestionTypes();
-  const { fetchSkills } = useSkills();
+  const { questionTypes, fetchQuestionTypes } = useQuestionTypes();
+  const { skills, fetchSkills } = useSkills();
   const { levels, fetchLevels } = useLevels();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -123,6 +123,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       matrixId: detail.matrixId,
       topicId: detail.topicId,
       levelId: detail.levelId,
+      questionTypeId: detail.questionTypeId || undefined,
+      skillId: detail.skillId || undefined,
       quantity: detail.quantity,
     });
     setIsFormOpen(true);
@@ -146,6 +148,16 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
 
     if (formData.topicId === 0) {
       alert('Vui lòng chọn chủ đề');
+      return;
+    }
+
+    if (!formData.questionTypeId || formData.questionTypeId === 0) {
+      alert('Vui lòng chọn loại câu hỏi');
+      return;
+    }
+
+    if (!formData.skillId || formData.skillId === 0) {
+      alert('Vui lòng chọn kỹ năng');
       return;
     }
 
@@ -189,6 +201,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
         matrixId: matrix.id,
         topicId: formData.topicId,
         levelId: formData.levelId,
+        questionTypeId: formData.questionTypeId || null,
+        skillId: formData.skillId || null,
         quantity: formData.quantity,
       };
 
@@ -236,7 +250,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20">
         <div className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" onClick={onClose} />
 
-        <div className="relative bg-white rounded-lg shadow-xl transform transition-all w-full max-w-6xl max-h-[90vh] overflow-hidden">
+        <div className="relative bg-white rounded-lg shadow-xl transform transition-all w-full max-w-7xl max-h-[90vh] overflow-hidden">
           {/* Header */}
           <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 flex items-center justify-between">
             <div className="text-white">
@@ -458,12 +472,12 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
 
           {/* Form Modal (nested) */}
           {isFormOpen && (
-            <div className="absolute inset-0 z-10 flex items-center justify-center bg-gray-900 bg-opacity-50">
-              <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div className="absolute inset-0 z-10 flex items-center justify-center bg-gray-900 bg-opacity-50 p-4">
+              <div className="bg-white rounded-lg shadow-xl max-w-lg w-full">
                 <form onSubmit={handleSubmit}>
                   {/* Form Header */}
-                  <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
-                    <h3 className="text-lg font-semibold text-gray-900">
+                  <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 flex items-center justify-between">
+                    <h3 className="text-base font-semibold text-gray-900">
                       {formMode === 'create' ? 'Thêm chi tiết mới' : 'Chỉnh sửa chi tiết'}
                     </h3>
                     <button
@@ -476,15 +490,15 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                   </div>
 
                   {/* Form Body */}
-                  <div className="px-6 py-4 space-y-4">
-                    <div>
+                  <div className="px-4 py-3 grid grid-cols-2 gap-3">
+                    <div className="col-span-2">
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Chủ đề <span className="text-red-500">*</span>
                       </label>
                       <select
                         value={(formData as any).topicId}
                         onChange={(e) => setFormData({ ...formData, topicId: Number(e.target.value) })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         required
                       >
                         <option value={0}>Chọn chủ đề</option>
@@ -496,15 +510,48 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                             </option>
                         ))}
                       </select>
-                      {/* Informational helper to indicate topics loaded for current grade */}
-                       <div className="mt-2 text-xs text-gray-500">
-                        {(() => {
-                          const filteredCount = topics.filter((t: any) => Number(t.gradeId) === Number(matrix?.gradeId)).length;
-                           if (!matrix?.gradeId) return 'Chưa có thông tin khối lớp của ma trận.';
-                           if (filteredCount === 0) return `Không tìm thấy chủ đề cho khối ${matrix.gradeId}. Kiểm tra data hoặc API.`;
-                           return `Đã tải ${filteredCount} chủ đề cho khối ${matrix.gradeId}.`;
-                         })()}
-                       </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Loại câu hỏi <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={(formData as any).questionTypeId || 0}
+                        onChange={(e) => setFormData({ ...formData, questionTypeId: Number(e.target.value) })}
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        required
+                      >
+                        <option value={0}>Chọn loại câu hỏi</option>
+                        {questionTypes
+                          .filter((qt: any) => qt.isActive && !qt.isDeleted)
+                          .map((questionType: any) => (
+                            <option key={questionType.id} value={questionType.id}>
+                              {questionType.displayName || questionType.name}
+                            </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Kỹ năng <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={(formData as any).skillId || 0}
+                        onChange={(e) => setFormData({ ...formData, skillId: Number(e.target.value) })}
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        required
+                      >
+                        <option value={0}>Chọn kỹ năng</option>
+                        {skills
+                          .filter((s: any) => s.status === 'active')
+                          .map((skill: any) => (
+                            <option key={skill.id} value={skill.id}>
+                              {skill.name}
+                            </option>
+                        ))}
+                      </select>
                     </div>
 
                     <div>
@@ -514,7 +561,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                       <select
                         value={formData.levelId}
                         onChange={(e) => setFormData({ ...formData, levelId: Number(e.target.value) })}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         required
                       >
                         <option value={0}>Chọn mức độ</option>
@@ -535,18 +582,18 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                         value={String(formData.quantity)}
                         onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
                         min={0}
-                        className="w-full"
+                        className="w-full text-sm"
                         required
                       />
                     </div>
                   </div>
 
                   {/* Footer */}
-                  <div className="bg-gray-50 px-6 py-3 border-t border-gray-200 flex justify-end gap-2">
-                    <Button variant="ghost" onClick={() => setIsFormOpen(false)} disabled={submitting}>
+                  <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 flex justify-end gap-2">
+                    <Button variant="ghost" onClick={() => setIsFormOpen(false)} disabled={submitting} size="sm">
                       Hủy
                     </Button>
-                    <Button type="submit" disabled={submitting}>
+                    <Button type="submit" disabled={submitting} size="sm">
                       {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Tạo' : 'Lưu'}
                     </Button>
                   </div>

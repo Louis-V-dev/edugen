@@ -4,13 +4,14 @@ import { useCallback, useState } from 'react';
 export interface SkillResponse {
   id: number;
   name: string;
+  status: string;
 }
 
-// Fallback static list mimicking backend SkillType enum
+// Fallback static list mimicking backend SkillType enum with better display names
 const FALLBACK_SKILLS: SkillResponse[] = [
-  { id: 1, name: 'DOC' },
-  { id: 2, name: 'VIET' },
-  { id: 3, name: 'NOI_VA_NGHE' },
+  { id: 1, name: 'Đọc', status: 'active' },
+  { id: 2, name: 'Viết', status: 'active' },
+  { id: 3, name: 'Nói và Nghe', status: 'active' },
 ];
 
 export const useSkills = () => {
