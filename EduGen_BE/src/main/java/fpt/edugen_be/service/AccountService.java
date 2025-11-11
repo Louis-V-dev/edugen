@@ -1,5 +1,6 @@
 package fpt.edugen_be.service;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import java.util.List;
 import java.util.UUID;
@@ -22,7 +23,7 @@ public interface AccountService {
     // Student management (Admin and Teacher)
     List<AccountResponse> findAllStudents();
 
-    void createStudent(AccountRequest request);
+    void createStudent(StudentRequest request);
 
     AccountResponse getCurrentAccount();
 

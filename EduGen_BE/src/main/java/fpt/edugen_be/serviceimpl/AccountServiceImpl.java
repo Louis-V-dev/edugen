@@ -1,16 +1,20 @@
 package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.constant.AccountConstant;
+import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import fpt.edugen_be.entity.Account;
 import fpt.edugen_be.entity.Role;
 import fpt.edugen_be.enums.RoleEnum;
+import fpt.edugen_be.exception.ResourceAlreadyExistsException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.service.AccountService;
 import fpt.edugen_be.service.RoleService;
+import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -28,6 +32,7 @@ public class AccountServiceImpl implements AccountService {
     private final AccountRepository accountRepository;
     private final RoleService roleService;
     private final PasswordEncoder passwordEncoder;
+    private final WalletService walletService;
 
     @Override
     public List<AccountResponse> getAll() {
@@ -98,13 +103,33 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public void createStudent(AccountRequest request) {
+    public void createStudent(StudentRequest request) {
         log.info(AccountConstant.LOG_INFO_ATTEMPTING_CREATE_ACCOUNT, request.getUsername());
         
+        // Check if username already exists
+        if (accountRepository.existsByUsername(request.getUsername())) {
+            log.warn("Username already exists: {}", request.getUsername());
+            throw new ResourceAlreadyExistsException(AccountConstant.MESSAGE_FAILED_USERNAME_EXISTS);
+        }
+
+        // Check if email already exists
+        if (accountRepository.existsByEmail(request.getEmail())) {
+            log.warn("Email already exists: {}", request.getEmail());
+            throw new ResourceAlreadyExistsException(AccountConstant.MESSAGE_FAILED_EMAIL_EXISTS);
+        }
+        
         Role role = roleService.findByRoleName(RoleEnum.STUDENT.name());
-        Account account = toEntity(request, role);
-        accountRepository.save(account);
+        Account account = toEntityFromStudentRequest(request, role);
+        Account savedAccount = accountRepository.save(account);
         log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
+        
+        // Initialize wallet for student
+        try {
+            walletService.initializeWallet(savedAccount.getId());
+            log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
+        } catch (Exception e) {
+            log.error(WalletConstant.LOG_ERROR_INITIALIZE_WALLET, e.getMessage());
+        }
     }
 
     @Override
@@ -131,6 +156,16 @@ public class AccountServiceImpl implements AccountService {
 
 
     private Account toEntity(AccountRequest request, Role role) {
+        return Account.builder()
+                .username(request.getUsername())
+                .password(passwordEncoder.encode(request.getPassword()))
+                .email(request.getEmail())
+                .role(role)
+                .deleted(false)
+                .build();
+    }
+
+    private Account toEntityFromStudentRequest(StudentRequest request, Role role) {
         return Account.builder()
                 .username(request.getUsername())
                 .password(passwordEncoder.encode(request.getPassword()))
