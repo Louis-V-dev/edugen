@@ -15,9 +15,10 @@ public class WalletConstant {
     public static final String SWAGGER_TAG_DESCRIPTION = "API quản lý điểm và token AI";
 
     // Exchange Rate Constants
-    public static final BigDecimal POINTS_REQUIRED_PER_EXCHANGE = BigDecimal.valueOf(100);
-    public static final Integer TOKENS_RECEIVED_PER_100_POINTS = 10;
-    public static final BigDecimal TOKENS_PER_100_POINTS = BigDecimal.valueOf(10);
+    // 10 points = 1 token
+    public static final BigDecimal POINTS_REQUIRED_PER_EXCHANGE = BigDecimal.valueOf(10);
+    public static final Integer TOKENS_RECEIVED_PER_100_POINTS = 10; // legacy, not used in new calc
+    public static final BigDecimal TOKENS_PER_100_POINTS = BigDecimal.valueOf(10);    // legacy, not used in new calc
 
     // Points Earning Thresholds (Cách 4: Điểm theo mức độ)
     public static final BigDecimal THRESHOLD_NO_POINTS = BigDecimal.valueOf(50);      // Dưới 50 điểm: không tích điểm

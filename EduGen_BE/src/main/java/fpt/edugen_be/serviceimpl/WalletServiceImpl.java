@@ -101,11 +101,10 @@ public class WalletServiceImpl implements WalletService {
             );
         }
         
-        // Tính số token nhận được: 100 điểm = 10 token
-        // Ví dụ: 150 điểm = 15 token, 250 điểm = 25 token
+        // Tính số token nhận được theo tỉ lệ 10 points = 1 token (làm tròn xuống)
+        // Ví dụ: 185 points -> 18 token, dư 5 points trả lại
         BigDecimal tokensDecimal = pointsToExchange
-            .divide(WalletConstant.POINTS_REQUIRED_PER_EXCHANGE, 0, RoundingMode.DOWN)
-            .multiply(WalletConstant.TOKENS_PER_100_POINTS);
+            .divide(WalletConstant.POINTS_REQUIRED_PER_EXCHANGE, 0, RoundingMode.DOWN);
         int tokensReceived = tokensDecimal.intValue();
         
         if (tokensReceived <= 0) {
@@ -116,9 +115,8 @@ public class WalletServiceImpl implements WalletService {
         }
         
         // Get or create wallet (consistent with other methods)
-        UserWallet wallet = userWalletRepository.findByUser_IdAndIsDeletedFalse(userId).orElseThrow();
+        UserWallet wallet = getOrCreateWallet(userId);
         BigDecimal currentPoints = wallet.getPoints();
-        
         // Validate sufficient points
         if (currentPoints.compareTo(pointsToExchange) < 0) {
             log.warn("Insufficient points - User: {}, Requested: {}, Available: {}", 
@@ -129,15 +127,16 @@ public class WalletServiceImpl implements WalletService {
             );
         }
         
-        // Update wallet: subtract points and add tokens
-        wallet.setPoints(currentPoints.subtract(pointsToExchange));
+        // Update wallet: subtract ONLY exchanged points and add tokens, keep remainder
+        BigDecimal pointsExchanged = BigDecimal.valueOf(tokensReceived).multiply(WalletConstant.POINTS_REQUIRED_PER_EXCHANGE);
+        wallet.setPoints(currentPoints.subtract(pointsExchanged));
         wallet.setAiTokens(wallet.getAiTokens() + tokensReceived);
         UserWallet saved = userWalletRepository.save(wallet);
         
         // Create transaction record
         createTransaction(userId, WalletConstant.TRANSACTION_TYPE_EXCHANGE_POINTS,
-            pointsToExchange.negate(), tokensReceived, 
-            String.format(WalletConstant.DESCRIPTION_EXCHANGE_FORMAT, pointsToExchange, tokensReceived));
+            pointsExchanged.negate(), tokensReceived, 
+            String.format(WalletConstant.DESCRIPTION_EXCHANGE_FORMAT, pointsExchanged, tokensReceived));
         
         log.info(WalletConstant.LOG_INFO_EXCHANGED_POINTS, userId, pointsToExchange, tokensReceived);
         return toResponse(saved);
