@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Plus, RefreshCcw, Edit, Trash2, X } from 'lucide-react';
+import { Plus, RefreshCcw, Edit, Trash2, X, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useMatrixDetails } from '../../../hooks/useMatrixDetails';
 import { useMatrices } from '../../../hooks/useMatrices';
-import { useLessons } from '../../../hooks/useLessons';
+import { useTopics } from '../../../hooks/useTopics';
+import { useQuestionTypes } from '../../../hooks/useQuestionTypes';
+import { useSkills } from '../../../hooks/useSkills';
 import { useLevels } from '../../../hooks/useLevels';
 import type { MatrixDetailResponse, MatrixDetailRequest } from '../../../types';
 
@@ -15,9 +17,11 @@ interface MatrixDetailForm extends MatrixDetailRequest {
 export const MatrixDetailManagement = () => {
   const {
     matrixDetails,
+    pageData,
     isLoading,
     error,
     fetchMatrixDetails,
+    searchMatrixDetails,
     createMatrixDetail,
     updateMatrixDetail,
     deleteMatrixDetail,
@@ -25,7 +29,9 @@ export const MatrixDetailManagement = () => {
   } = useMatrixDetails();
 
   const { matrices, fetchMatrices } = useMatrices();
-  const { lessons, fetchLessons } = useLessons();
+  const { topics, fetchTopics } = useTopics();
+  const { questionTypes, fetchQuestionTypes } = useQuestionTypes();
+  const { skills, fetchSkills } = useSkills();
   const { levels, fetchLevels } = useLevels();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -34,25 +40,80 @@ export const MatrixDetailManagement = () => {
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState<MatrixDetailForm>({
     matrixId: 0,
-    lessonId: 0,
+    topicId: 0,
     levelId: 0,
     quantity: 0,
   });
   const [filterMatrixId, setFilterMatrixId] = useState<number>(0);
 
+  // Search and pagination state
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [filterTopicId, setFilterTopicId] = useState<number | undefined>(undefined);
+  const [currentPage, setCurrentPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+  const [sortBy, setSortBy] = useState('id,asc');
+
   useEffect(() => {
-    fetchMatrixDetails();
     fetchMatrices();
-    fetchLessons();
+    fetchTopics();
+    fetchQuestionTypes();
+    fetchSkills();
     fetchLevels();
-  }, [fetchMatrixDetails, fetchMatrices, fetchLessons, fetchLevels]);
+  }, [fetchMatrices, fetchTopics, fetchQuestionTypes, fetchSkills, fetchLevels]);
+
+  useEffect(() => {
+    // Use search with pagination instead of fetchMatrixDetails
+    searchMatrixDetails({
+      keyword: searchKeyword,
+      matrixId: filterMatrixId || undefined,
+      topicId: filterTopicId,
+      page: currentPage,
+      size: pageSize,
+      sort: sortBy,
+    });
+  }, [searchMatrixDetails, searchKeyword, filterMatrixId, filterTopicId, currentPage, pageSize, sortBy]);
+
+  const handleSearch = (keyword: string) => {
+    setSearchKeyword(keyword);
+    setCurrentPage(0); // Reset to first page on new search
+  };
+
+  const handleFilterMatrix = (matrixId: number) => {
+    setFilterMatrixId(matrixId);
+    setCurrentPage(0); // Reset to first page on filter change
+  };
+
+  const handleFilterTopic = (topicId: number | undefined) => {
+    setFilterTopicId(topicId);
+    setCurrentPage(0); // Reset to first page on filter change
+  };
+
+  const handlePageChange = (newPage: number) => {
+    setCurrentPage(newPage);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(0); // Reset to first page on page size change
+  };
+
+  const handleRefresh = () => {
+    searchMatrixDetails({
+      keyword: searchKeyword,
+      matrixId: filterMatrixId || undefined,
+      topicId: filterTopicId,
+      page: currentPage,
+      size: pageSize,
+      sort: sortBy,
+    });
+  };
 
   const handleCreate = () => {
     setFormMode('create');
     setEditingDetail(null);
     setFormData({
       matrixId: filterMatrixId || 0,
-      lessonId: 0,
+      topicId: 0,
       levelId: 0,
       quantity: 0,
     });
@@ -64,7 +125,7 @@ export const MatrixDetailManagement = () => {
     setEditingDetail(detail);
     setFormData({
       matrixId: detail.matrixId,
-      lessonId: detail.lessonId,
+      topicId: detail.topicId,
       levelId: detail.levelId,
       quantity: detail.quantity,
     });
@@ -90,8 +151,8 @@ export const MatrixDetailManagement = () => {
       return;
     }
 
-    if (formData.lessonId === 0) {
-      alert('Vui lòng chọn bài học');
+    if (formData.topicId === 0) {
+      alert('Vui lòng chọn chủ đề');
       return;
     }
 
@@ -109,8 +170,11 @@ export const MatrixDetailManagement = () => {
     try {
       const requestData: MatrixDetailRequest = {
         matrixId: formData.matrixId,
-        lessonId: formData.lessonId,
+        topicId: formData.topicId,
         levelId: formData.levelId,
+        // include optional fields if provided
+        questionTypeId: (formData as any).questionTypeId || null,
+        skillId: (formData as any).skillId || null,
         quantity: formData.quantity,
       };
 
@@ -119,14 +183,14 @@ export const MatrixDetailManagement = () => {
         if (created) {
           setIsFormOpen(false);
           setEditingDetail(null);
-          setFormData({ matrixId: 0, lessonId: 0, levelId: 0, quantity: 0 });
+          setFormData({ matrixId: 0, topicId: 0, levelId: 0, quantity: 0 });
         }
       } else if (editingDetail) {
         const updated = await updateMatrixDetail(editingDetail.id, requestData);
         if (updated) {
           setIsFormOpen(false);
           setEditingDetail(null);
-          setFormData({ matrixId: 0, lessonId: 0, levelId: 0, quantity: 0 });
+          setFormData({ matrixId: 0, topicId: 0, levelId: 0, quantity: 0 });
         }
       }
     } catch (err) {
@@ -142,9 +206,10 @@ export const MatrixDetailManagement = () => {
     return matrix ? matrix.name : `ID: ${matrixId}`;
   };
 
-  const getLessonName = (lessonId: number) => {
-    const lesson = lessons.find(l => l.id === lessonId);
-    return lesson ? lesson.name : `ID: ${lessonId}`;
+  const getTopicName = (topicId: number) => {
+    const topic = topics.find(t => t.id === topicId);
+    // TopicResponse uses `topicName` field
+    return topic ? (topic as any).topicName : `ID: ${topicId}`;
   };
 
   const getLevelName = (levelId: number) => {
@@ -174,13 +239,13 @@ export const MatrixDetailManagement = () => {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Quản lý chi tiết ma trận</h1>
           <p className="mt-2 text-sm text-gray-600">
-            Phân bổ số lượng câu hỏi theo bài học và mức độ cho từng ma trận
+            Phân bổ số lượng câu hỏi theo chủ đề, mức độ và loại câu hỏi cho từng ma trận
           </p>
         </div>
         <div className="flex gap-3">
           <Button
             variant="outline"
-            onClick={fetchMatrixDetails}
+            onClick={handleRefresh}
             disabled={isLoading}
             className="flex items-center gap-2"
           >
@@ -211,11 +276,67 @@ export const MatrixDetailManagement = () => {
         </div>
       )}
 
+      {/* Search and Filter */}
+      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <Input
+                  type="text"
+                  placeholder="Tìm kiếm chi tiết ma trận..."
+                  value={searchKeyword}
+                  onChange={(e) => handleSearch(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+            <div className="w-full md:w-64">
+              <select
+                value={filterMatrixId}
+                onChange={(e) => handleFilterMatrix(Number(e.target.value))}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value={0}>Tất cả ma trận</option>
+                {matrices.map(matrix => (
+                  <option key={matrix.id} value={matrix.id}>
+                    {matrix.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-full md:w-64">
+              <select
+                value={filterTopicId || ''}
+                onChange={(e) => handleFilterTopic(e.target.value ? Number(e.target.value) : undefined)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Tất cả chủ đề</option>
+                {topics.filter(t => t.status === 'active').map(topic => (
+                  <option key={topic.id} value={topic.id}>
+                    {(topic as any).topicName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Tổng chi tiết</div>
-          <div className="text-2xl font-bold text-gray-900 mt-1">{matrixDetails.length}</div>
+          <div className="text-2xl font-bold text-gray-900 mt-1">
+            {pageData?.totalElements || 0}
+          </div>
+        </div>
+        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+          <div className="text-sm text-gray-600">Hiển thị</div>
+          <div className="text-2xl font-bold text-gray-900 mt-1">
+            {matrixDetails.length}
+          </div>
         </div>
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Tổng câu hỏi</div>
@@ -224,41 +345,10 @@ export const MatrixDetailManagement = () => {
           </div>
         </div>
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-          <div className="text-sm text-gray-600">Ma trận đang lọc</div>
-          <div className="text-2xl font-bold text-purple-600 mt-1">
-            {filterMatrixId === 0 ? 'Tất cả' : filteredDetails.length}
-          </div>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-          <div className="text-sm text-gray-600">Trạng thái</div>
+          <div className="text-sm text-gray-600">Trang</div>
           <div className="text-2xl font-bold text-gray-900 mt-1">
-            {isLoading ? '...' : 'Sẵn sàng'}
+            {pageData ? `${pageData.page + 1}/${pageData.totalPages}` : '0/0'}
           </div>
-        </div>
-      </div>
-
-      {/* Filter */}
-      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-        <div className="flex items-center gap-4">
-          <label className="text-sm font-medium text-gray-700">Lọc theo ma trận:</label>
-          <select
-            value={filterMatrixId}
-            onChange={(e) => setFilterMatrixId(Number(e.target.value))}
-            className="px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-          >
-            <option value={0}>Tất cả ma trận</option>
-            {matrices.map(matrix => (
-              <option key={matrix.id} value={matrix.id}>
-                {matrix.name}
-              </option>
-            ))}
-          </select>
-          {filterMatrixId > 0 && matrixSummary[filterMatrixId] && (
-            <span className="text-sm text-gray-600">
-              ({matrixSummary[filterMatrixId].count} chi tiết, 
-              {matrixSummary[filterMatrixId].total} câu hỏi)
-            </span>
-          )}
         </div>
       </div>
 
@@ -268,81 +358,167 @@ export const MatrixDetailManagement = () => {
           <div className="p-8 text-center text-gray-500">
             <div className="animate-pulse">Đang tải...</div>
           </div>
-        ) : filteredDetails.length === 0 ? (
+        ) : matrixDetails.length === 0 ? (
           <div className="p-12 text-center text-gray-500">
             <p className="text-lg font-medium mb-2">Chưa có chi tiết ma trận nào</p>
             <p className="text-sm">Hãy tạo chi tiết ma trận mới để bắt đầu.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead className="bg-gray-50 border-b border-gray-200">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    STT
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Ma trận
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Bài học
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Mức độ
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Số lượng
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Thao tác
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {filteredDetails.map((detail, index) => (
-                  <tr key={detail.id} className="hover:bg-gray-50">
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {index + 1}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {getMatrixName(detail.matrixId)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {getLessonName(detail.lessonId)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                      {getLevelName(detail.levelId)}
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                      {detail.quantity} câu
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                      <div className="flex items-center justify-end gap-2">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleEdit(detail)}
-                          className="text-blue-600 hover:text-blue-700"
-                          title="Chỉnh sửa"
-                        >
-                          <Edit className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleDelete(detail.id)}
-                          className="text-red-600 hover:text-red-700"
-                          title="Xóa"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </td>
+          <>
+            <div className="overflow-x-auto">
+              <table className="w-full">
+                <thead className="bg-gray-50 border-b border-gray-200">
+                  <tr>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      STT
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Ma trận
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Chủ đề
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Loại câu hỏi
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Kỹ năng
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Mức độ
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Số lượng
+                    </th>
+                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Thao tác
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody className="bg-white divide-y divide-gray-200">
+                  {matrixDetails.map((detail, index) => (
+                    <tr key={detail.id} className="hover:bg-gray-50">
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                        {currentPage * pageSize + index + 1}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {getMatrixName(detail.matrixId)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {detail.topicName ?? getTopicName(detail.topicId)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {detail.questionTypeName ?? (detail.questionTypeId ? `ID: ${detail.questionTypeId}` : '-')}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {detail.skillName ?? (detail.skillId ? `ID: ${detail.skillId}` : '-')}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {getLevelName(detail.levelId)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                        {detail.quantity} câu
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleEdit(detail)}
+                            className="text-blue-600 hover:text-blue-700"
+                            title="Chỉnh sửa"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(detail.id)}
+                            className="text-red-600 hover:text-red-700"
+                            title="Xóa"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination Controls */}
+            {pageData && pageData.totalPages > 1 && (
+              <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm text-gray-700">
+                    Hiển thị {currentPage * pageSize + 1} - {Math.min((currentPage + 1) * pageSize, pageData.totalElements)} trong tổng số {pageData.totalElements}
+                  </span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                    className="px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value={5}>5 / trang</option>
+                    <option value={10}>10 / trang</option>
+                    <option value={20}>20 / trang</option>
+                    <option value={50}>50 / trang</option>
+                  </select>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    disabled={currentPage === 0}
+                    className="flex items-center gap-1"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    Trước
+                  </Button>
+
+                  <div className="flex gap-1">
+                    {Array.from({ length: Math.min(5, pageData.totalPages) }, (_, i) => {
+                      let pageNum;
+                      if (pageData.totalPages <= 5) {
+                        pageNum = i;
+                      } else if (currentPage < 3) {
+                        pageNum = i;
+                      } else if (currentPage > pageData.totalPages - 4) {
+                        pageNum = pageData.totalPages - 5 + i;
+                      } else {
+                        pageNum = currentPage - 2 + i;
+                      }
+
+                      return (
+                        <Button
+                          key={pageNum}
+                          variant={currentPage === pageNum ? 'default' : 'outline'}
+                          size="sm"
+                          onClick={() => handlePageChange(pageNum)}
+                          className="min-w-[2.5rem]"
+                        >
+                          {pageNum + 1}
+                        </Button>
+                      );
+                    })}
+                  </div>
+
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    disabled={currentPage >= pageData.totalPages - 1}
+                    className="flex items-center gap-1"
+                  >
+                    Sau
+                    <ChevronRight className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+            )}
+          </>
         )}
       </div>
 
@@ -391,19 +567,47 @@ export const MatrixDetailManagement = () => {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Bài học <span className="text-red-500">*</span>
+                      Chủ đề <span className="text-red-500">*</span>
                     </label>
                     <select
-                      value={formData.lessonId}
-                      onChange={(e) => setFormData({ ...formData, lessonId: Number(e.target.value) })}
+                      value={(formData as any).topicId}
+                      onChange={(e) => setFormData({ ...formData, topicId: Number(e.target.value) })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
                     >
-                      <option value={0}>Chọn bài học</option>
-                      {lessons.map(lesson => (
-                        <option key={lesson.id} value={lesson.id}>
-                          {lesson.name}
+                      <option value={0}>Chọn chủ đề</option>
+                      {topics.map(topic => (
+                        <option key={(topic as any).id} value={(topic as any).id}>
+                          {(topic as any).topicName}
                         </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Loại câu hỏi</label>
+                    <select
+                      value={(formData as any).questionTypeId || ''}
+                      onChange={(e) => setFormData({ ...formData, questionTypeId: e.target.value ? Number(e.target.value) : null } as any)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">-- Không chọn --</option>
+                      {questionTypes.map(qt => (
+                        <option key={qt.id} value={qt.id}>{qt.name}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Kỹ năng</label>
+                    <select
+                      value={(formData as any).skillId || ''}
+                      onChange={(e) => setFormData({ ...formData, skillId: e.target.value ? Number(e.target.value) : null } as any)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    >
+                      <option value="">-- Không chọn --</option>
+                      {skills.map(s => (
+                        <option key={s.id} value={s.id}>{s.name}</option>
                       ))}
                     </select>
                   </div>
@@ -419,7 +623,7 @@ export const MatrixDetailManagement = () => {
                       required
                     >
                       <option value={0}>Chọn mức độ</option>
-                      {levels.filter(l => !l.isDeleted && l.isActive).map(level => (
+                      {levels.map(level => (
                         <option key={level.id} value={level.id}>
                           {level.name}
                         </option>
@@ -429,35 +633,26 @@ export const MatrixDetailManagement = () => {
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Số lượng câu hỏi <span className="text-red-500">*</span>
+                      Số lượng <span className="text-red-500">*</span>
                     </label>
                     <Input
                       type="number"
-                      min={0}
-                      value={formData.quantity}
+                      value={String(formData.quantity)}
                       onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
-                      placeholder="VD: 10"
+                      min={0}
+                      className="w-full"
                       required
                     />
                   </div>
                 </div>
 
                 {/* Footer */}
-                <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex items-center justify-end gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsFormOpen(false)}
-                    disabled={submitting}
-                  >
+                <div className="bg-gray-50 px-6 py-3 border-t border-gray-200 flex justify-end gap-2">
+                  <Button variant="ghost" onClick={() => setIsFormOpen(false)} disabled={submitting}>
                     Hủy
                   </Button>
-                  <Button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex items-center gap-2"
-                  >
-                    {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Tạo chi tiết' : 'Cập nhật'}
+                  <Button type="submit" disabled={submitting}>
+                    {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Tạo' : 'Lưu'}
                   </Button>
                 </div>
               </form>

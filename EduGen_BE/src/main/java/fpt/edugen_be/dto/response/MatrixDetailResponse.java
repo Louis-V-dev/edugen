@@ -10,8 +10,15 @@ import lombok.*;
 public class MatrixDetailResponse {
     private Long id;
     private Long matrixId;
-    private Long lessonId;
+    private String matrixName;
+    private Long topicId;
+    private String topicName;
     private Long levelId;
+    private String levelName;
+    private Long questionTypeId;
+    private String questionTypeName;
+    private Long skillId;
+    private String skillName;
     private Integer quantity;
 }
 

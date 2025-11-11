@@ -16,7 +16,8 @@ import {
   UserCheck,
   UserCog, 
   Grid2x2Icon,
-  User as UserIcon
+  User as UserIcon,
+  FolderTree
 } from 'lucide-react';
 import { useAuthStore } from '../../store/useAuthStore';
 import { accountService } from '../../services/accountService';
@@ -146,6 +147,12 @@ export const AdminLayout: React.FC = () => {
       href: '/admin/curriculum',
       icon: BookOpen,
       current: location.pathname.startsWith('/admin/curriculum')
+    },
+    {
+      name: 'Quản lý chủ đề',
+      href: '/admin/topics',
+      icon: FolderTree,
+      current: location.pathname.startsWith('/admin/topics')
     },
     {
       name: 'Quản lý giáo án',

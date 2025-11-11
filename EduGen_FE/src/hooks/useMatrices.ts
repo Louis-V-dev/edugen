@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
 import { matrixService } from '../services/matrixService';
+import type { PageResponse, SearchMatricesParams } from '../services/matrixService';
 import type { MatrixResponse, MatrixRequest } from '../types';
 
 export const useMatrices = () => {
   const [matrices, setMatrices] = useState<MatrixResponse[]>([]);
+  const [pageData, setPageData] = useState<PageResponse<MatrixResponse> | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -18,6 +20,24 @@ export const useMatrices = () => {
       const message = err instanceof Error ? err.message : 'Không thể tải danh sách ma trận';
       setError(message);
       setMatrices([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  const searchMatrices = useCallback(async (params: SearchMatricesParams) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await matrixService.searchMatrices(params);
+      setPageData(data);
+      setMatrices(data.data || []);
+    } catch (err) {
+      console.error('Error searching matrices:', err);
+      const message = err instanceof Error ? err.message : 'Không thể tìm kiếm ma trận';
+      setError(message);
+      setMatrices([]);
+      setPageData(null);
     } finally {
       setIsLoading(false);
     }
@@ -108,9 +128,11 @@ export const useMatrices = () => {
 
   return {
     matrices,
+    pageData,
     isLoading,
     error,
     fetchMatrices,
+    searchMatrices,
     fetchMatrix,
     createMatrix,
     updateMatrix,

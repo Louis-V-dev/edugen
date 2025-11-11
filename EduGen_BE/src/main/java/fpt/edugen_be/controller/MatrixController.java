@@ -1,6 +1,7 @@
 package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
+import fpt.edugen_be.base.PageResponse;
 import fpt.edugen_be.constant.MatrixConstant;
 import fpt.edugen_be.dto.request.MatrixRequest;
 import fpt.edugen_be.dto.response.MatrixResponse;
@@ -9,6 +10,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -45,6 +49,35 @@ public class MatrixController {
                 .success(true)
                 .message(MatrixConstant.MESSAGE_SUCCESS_GET_MATRIX)
                 .data(matrix)
+                .build());
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tìm kiếm/lọc ma trận đề (hỗ trợ pagination và sorting)")
+    public ResponseEntity<ApiResponse<PageResponse<MatrixResponse>>> searchMatrices(
+            @RequestParam(required = false, defaultValue = "") String keyword,
+            @RequestParam(required = false) Long gradeId,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "10") int size,
+            @RequestParam(required = false, defaultValue = "id,asc") String sort) {
+
+        Sort sortObj = Sort.unsorted();
+        if (sort != null && !sort.isBlank()) {
+            String[] parts = sort.split(",");
+            if (parts.length == 2) {
+                sortObj = Sort.by(Sort.Direction.fromString(parts[1]), parts[0]);
+            } else {
+                sortObj = Sort.by(parts[0]);
+            }
+        }
+
+        Pageable pageable = PageRequest.of(page, size, sortObj);
+        PageResponse<MatrixResponse> result = matrixService.search(keyword, gradeId, pageable);
+        return ResponseEntity.ok(ApiResponse.<PageResponse<MatrixResponse>>builder()
+                .success(true)
+                .message("Tìm kiếm ma trận thành công")
+                .data(result)
                 .build());
     }
 
@@ -94,4 +127,3 @@ public class MatrixController {
                 .build());
     }
 }
-

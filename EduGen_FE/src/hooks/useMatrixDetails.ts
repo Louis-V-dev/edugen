@@ -1,9 +1,11 @@
 import { useCallback, useState } from 'react';
 import { matrixDetailService } from '../services/matrixDetailService';
+import type { PageResponse, SearchMatrixDetailsParams } from '../services/matrixDetailService';
 import type { MatrixDetailResponse, MatrixDetailRequest } from '../types';
 
 export const useMatrixDetails = () => {
   const [matrixDetails, setMatrixDetails] = useState<MatrixDetailResponse[]>([]);
+  const [pageData, setPageData] = useState<PageResponse<MatrixDetailResponse> | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,10 +25,27 @@ export const useMatrixDetails = () => {
     }
   }, []);
 
+  const searchMatrixDetails = useCallback(async (params: SearchMatrixDetailsParams) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await matrixDetailService.searchMatrixDetails(params);
+      setPageData(data);
+      setMatrixDetails(data.data || []);
+    } catch (err) {
+      console.error('Error searching matrix details:', err);
+      const message = err instanceof Error ? err.message : 'Không thể tìm kiếm chi tiết ma trận';
+      setError(message);
+      setMatrixDetails([]);
+      setPageData(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   const fetchMatrixDetail = useCallback(async (id: number): Promise<MatrixDetailResponse | null> => {
     try {
-      const data = await matrixDetailService.getMatrixDetail(id);
-      return data;
+      return await matrixDetailService.getMatrixDetail(id);
     } catch (err) {
       console.error('Error fetching matrix detail:', err);
       const message = err instanceof Error ? err.message : 'Không thể tải chi tiết ma trận';
@@ -117,9 +136,11 @@ export const useMatrixDetails = () => {
 
   return {
     matrixDetails,
+    pageData,
     isLoading,
     error,
     fetchMatrixDetails,
+    searchMatrixDetails,
     fetchMatrixDetail,
     createMatrixDetail,
     updateMatrixDetail,
@@ -128,4 +149,3 @@ export const useMatrixDetails = () => {
     clearError,
   };
 };
-

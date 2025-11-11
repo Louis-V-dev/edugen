@@ -5,6 +5,10 @@ import fpt.edugen_be.constant.MatrixDetailConstant;
 import fpt.edugen_be.dto.request.MatrixDetailRequest;
 import fpt.edugen_be.dto.response.MatrixDetailResponse;
 import fpt.edugen_be.service.MatrixDetailService;
+import fpt.edugen_be.base.PageResponse;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -33,6 +37,36 @@ public class MatrixDetailController {
                 .success(true)
                 .message(MatrixDetailConstant.MESSAGE_SUCCESS_GET_ALL_MATRIX_DETAILS)
                 .data(matrixDetails)
+                .build());
+    }
+
+    @GetMapping("/search")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tìm kiếm/lọc chi tiết ma trận đề (hỗ trợ pagination và sorting)")
+    public ResponseEntity<ApiResponse<PageResponse<MatrixDetailResponse>>> searchMatrixDetails(
+            @RequestParam(required = false, defaultValue = "") String keyword,
+            @RequestParam(required = false) Long matrixId,
+            @RequestParam(required = false) Long topicId,
+            @RequestParam(required = false, defaultValue = "0") int page,
+            @RequestParam(required = false, defaultValue = "10") int size,
+            @RequestParam(required = false, defaultValue = "id,asc") String sort) {
+
+        Sort sortObj = Sort.unsorted();
+        if (sort != null && !sort.isBlank()) {
+            String[] parts = sort.split(",");
+            if (parts.length == 2) {
+                sortObj = Sort.by(Sort.Direction.fromString(parts[1]), parts[0]);
+            } else {
+                sortObj = Sort.by(parts[0]);
+            }
+        }
+
+        Pageable pageable = PageRequest.of(page, size, sortObj);
+        PageResponse<MatrixDetailResponse> result = matrixDetailService.search(keyword, matrixId, topicId, pageable);
+        return ResponseEntity.ok(ApiResponse.<PageResponse<MatrixDetailResponse>>builder()
+                .success(true)
+                .message("Tìm kiếm chi tiết ma trận thành công")
+                .data(result)
                 .build());
     }
 
@@ -97,4 +131,3 @@ public class MatrixDetailController {
                 .build());
     }
 }
-

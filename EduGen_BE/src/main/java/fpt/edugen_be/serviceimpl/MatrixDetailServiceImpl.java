@@ -1,23 +1,19 @@
 package fpt.edugen_be.serviceimpl;
 
-import fpt.edugen_be.constant.LessonConstant;
-import fpt.edugen_be.constant.LevelConstant;
-import fpt.edugen_be.constant.MatrixConstant;
-import fpt.edugen_be.constant.MatrixDetailConstant;
+import fpt.edugen_be.base.PageResponse;
+import fpt.edugen_be.constant.*;
 import fpt.edugen_be.dto.request.MatrixDetailRequest;
 import fpt.edugen_be.dto.response.MatrixDetailResponse;
-import fpt.edugen_be.entity.Lesson;
-import fpt.edugen_be.entity.Level;
-import fpt.edugen_be.entity.Matrix;
-import fpt.edugen_be.entity.MatrixDetail;
+import fpt.edugen_be.entity.*;
 import fpt.edugen_be.exception.ResourceNotFoundException;
-import fpt.edugen_be.repository.LessonRepository;
-import fpt.edugen_be.repository.LevelRepository;
-import fpt.edugen_be.repository.MatrixDetailRepository;
-import fpt.edugen_be.repository.MatrixRepository;
+import fpt.edugen_be.repository.*;
+import fpt.edugen_be.repository.specification.MatrixDetailSpecification;
 import fpt.edugen_be.service.MatrixDetailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -29,8 +25,10 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
 
     private final MatrixDetailRepository matrixDetailRepository;
     private final MatrixRepository matrixRepository;
-    private final LessonRepository lessonRepository;
+    private final TopicRepository topicRepository;
     private final LevelRepository levelRepository;
+    private final QuestionTypeRepository questionTypeRepository;
+    private final SkillRepository skillRepository;
 
     @Override
     public List<MatrixDetailResponse> getAll() {
@@ -38,6 +36,21 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
                 .filter(matrixDetail -> !matrixDetail.isDeleted())
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Override
+    public PageResponse<MatrixDetailResponse> getAll(Pageable pageable) {
+        Specification<MatrixDetail> spec = Specification.allOf(MatrixDetailSpecification.notDeleted());
+        Page<MatrixDetail> page = matrixDetailRepository.findAll(spec, pageable);
+        List<MatrixDetailResponse> data = page.getContent().stream().map(this::toResponse).toList();
+        return PageResponse.<MatrixDetailResponse>builder()
+                .data(data)
+                .page(page.getNumber())
+                .size(page.getSize())
+                .totalElements(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .last(page.isLast())
+                .build();
     }
 
     @Override
@@ -57,10 +70,10 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
                     return new ResourceNotFoundException(MatrixConstant.MESSAGE_FAILED_MATRIX_NOT_FOUND);
                 });
 
-        Lesson lesson = lessonRepository.findById(request.getLessonId())
+        Topic topic = topicRepository.findById(request.getTopicId())
                 .orElseThrow(() -> {
-                    log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, request.getLessonId());
-                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
+                    log.warn(TopicConstant.LOG_FAILED_TOPIC_NOT_FOUND, request.getTopicId());
+                    return new ResourceNotFoundException(TopicConstant.MESSAGE_FAILED_TOPIC_NOT_FOUND);
                 });
 
         Level level = levelRepository.findById(request.getLevelId())
@@ -69,10 +82,30 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
                     return new ResourceNotFoundException(LevelConstant.MESSAGE_FAILED_LEVEL_NOT_FOUND);
                 });
 
+        QuestionType questionType = null;
+        if (request.getQuestionTypeId() != null) {
+            questionType = questionTypeRepository.findById(request.getQuestionTypeId())
+                    .orElseThrow(() -> {
+                        log.warn("QuestionType not found: {}", request.getQuestionTypeId());
+                        return new ResourceNotFoundException("Không tìm thấy loại câu hỏi");
+                    });
+        }
+
+        Skill skill = null;
+        if (request.getSkillId() != null) {
+            skill = skillRepository.findById(request.getSkillId())
+                    .orElseThrow(() -> {
+                        log.warn(SkillConstant.LOG_FAILED_SKILL_NOT_FOUND, request.getSkillId());
+                        return new ResourceNotFoundException(SkillConstant.MESSAGE_FAILED_INVALID_SKILL_NOT_FOUND);
+                    });
+        }
+
         MatrixDetail matrixDetail = MatrixDetail.builder()
                 .matrix(matrix)
-                .lesson(lesson)
+                .topic(topic)
                 .level(level)
+                .questionType(questionType)
+                .skill(skill)
                 .quantity(request.getQuantity())
                 .build();
 
@@ -96,13 +129,13 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
             matrixDetail.setMatrix(matrix);
         }
 
-        if (request.getLessonId() != null) {
-            Lesson lesson = lessonRepository.findById(request.getLessonId())
+        if (request.getTopicId() != null) {
+            Topic topic = topicRepository.findById(request.getTopicId())
                     .orElseThrow(() -> {
-                        log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, request.getLessonId());
-                        return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
+                        log.warn(TopicConstant.LOG_FAILED_TOPIC_NOT_FOUND, request.getTopicId());
+                        return new ResourceNotFoundException(TopicConstant.MESSAGE_FAILED_TOPIC_NOT_FOUND);
                     });
-            matrixDetail.setLesson(lesson);
+            matrixDetail.setTopic(topic);
         }
 
         if (request.getLevelId() != null) {
@@ -114,7 +147,27 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
             matrixDetail.setLevel(level);
         }
 
-        matrixDetail.setQuantity(request.getQuantity());
+        if (request.getQuestionTypeId() != null) {
+            QuestionType questionType = questionTypeRepository.findById(request.getQuestionTypeId())
+                    .orElseThrow(() -> {
+                        log.warn("QuestionType not found: {}", request.getQuestionTypeId());
+                        return new ResourceNotFoundException("Không tìm thấy loại câu hỏi");
+                    });
+            matrixDetail.setQuestionType(questionType);
+        }
+
+        if (request.getSkillId() != null) {
+            Skill skill = skillRepository.findById(request.getSkillId())
+                    .orElseThrow(() -> {
+                        log.warn(SkillConstant.LOG_FAILED_SKILL_NOT_FOUND, request.getSkillId());
+                        return new ResourceNotFoundException(SkillConstant.MESSAGE_FAILED_INVALID_SKILL_NOT_FOUND);
+                    });
+            matrixDetail.setSkill(skill);
+        }
+
+        if (request.getQuantity() != null) {
+            matrixDetail.setQuantity(request.getQuantity());
+        }
 
         MatrixDetail updatedMatrixDetail = matrixDetailRepository.save(matrixDetail);
         log.info(MatrixDetailConstant.LOG_SUCCESS_UPDATE_MATRIX_DETAIL, id);
@@ -148,6 +201,31 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
         return toResponse(restoredMatrixDetail);
     }
 
+    @Override
+    public PageResponse<MatrixDetailResponse> search(String keyword, Long matrixId, Long topicId, Pageable pageable) {
+        Specification<MatrixDetail> spec = Specification.allOf(MatrixDetailSpecification.notDeleted());
+        if (keyword != null && !keyword.isBlank()) {
+            spec = spec.and(MatrixDetailSpecification.keywordLike(keyword));
+        }
+        if (matrixId != null) {
+            spec = spec.and(MatrixDetailSpecification.hasMatrixId(matrixId));
+        }
+        if (topicId != null) {
+            spec = spec.and(MatrixDetailSpecification.hasTopicId(topicId));
+        }
+
+        Page<MatrixDetail> page = matrixDetailRepository.findAll(spec, pageable);
+        List<MatrixDetailResponse> data = page.getContent().stream().map(this::toResponse).toList();
+        return PageResponse.<MatrixDetailResponse>builder()
+                .data(data)
+                .page(page.getNumber())
+                .size(page.getSize())
+                .totalElements(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .last(page.isLast())
+                .build();
+    }
+
     private MatrixDetail getMatrixDetailEntityById(Long id) {
         return matrixDetailRepository.findById(id)
                 .orElseThrow(() -> {
@@ -160,8 +238,15 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
         return MatrixDetailResponse.builder()
                 .id(matrixDetail.getId())
                 .matrixId(matrixDetail.getMatrix() != null ? matrixDetail.getMatrix().getId() : null)
-                .lessonId(matrixDetail.getLesson() != null ? matrixDetail.getLesson().getId() : null)
+                .matrixName(matrixDetail.getMatrix() != null ? matrixDetail.getMatrix().getName() : null)
+                .topicId(matrixDetail.getTopic() != null ? matrixDetail.getTopic().getId() : null)
+                .topicName(matrixDetail.getTopic() != null ? matrixDetail.getTopic().getTopicName() : null)
                 .levelId(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getId() : null)
+                .levelName(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getName() : null)
+                .questionTypeId(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getId() : null)
+                .questionTypeName(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getDisplayName() : null)
+                .skillId(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getId() : null)
+                .skillName(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getDisplayName() : null)
                 .quantity(matrixDetail.getQuantity())
                 .build();
     }

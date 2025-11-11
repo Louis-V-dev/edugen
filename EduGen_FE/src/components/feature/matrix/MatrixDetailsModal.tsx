@@ -1,9 +1,11 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Plus, X, Edit, Trash2 } from 'lucide-react';
+import { Plus, X, Edit, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useMatrixDetails } from '../../../hooks/useMatrixDetails';
-import { useLessons } from '../../../hooks/useLessons';
+import { useTopics } from '../../../hooks/useTopics';
+import { useQuestionTypes } from '../../../hooks/useQuestionTypes';
+import { useSkills } from '../../../hooks/useSkills';
 import { useLevels } from '../../../hooks/useLevels';
 import type { MatrixResponse, MatrixDetailResponse, MatrixDetailRequest } from '../../../types';
 
@@ -20,16 +22,19 @@ interface MatrixDetailForm extends MatrixDetailRequest {
 export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, isOpen, onClose }) => {
   const {
     matrixDetails,
+    pageData,
     isLoading,
     error,
-    fetchMatrixDetails,
+    searchMatrixDetails,
     createMatrixDetail,
     updateMatrixDetail,
     deleteMatrixDetail,
     clearError,
   } = useMatrixDetails();
 
-  const { lessons, fetchLessons } = useLessons();
+  const { topics, fetchTopics } = useTopics();
+  const { fetchQuestionTypes } = useQuestionTypes();
+  const { fetchSkills } = useSkills();
   const { levels, fetchLevels } = useLevels();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
@@ -38,31 +43,65 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState<MatrixDetailForm>({
     matrixId: matrix.id,
-    lessonId: 0,
+    topicId: 0,
     levelId: 0,
     quantity: 0,
   });
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
+
   useEffect(() => {
     if (isOpen) {
-      fetchMatrixDetails();
-      // Fetch all lessons to display names correctly in the table
-      fetchLessons();
+      // Use searchMatrixDetails with pagination for this specific matrix
+      searchMatrixDetails({
+        matrixId: matrix.id,
+        page: currentPage,
+        size: pageSize,
+        sort: 'id,asc',
+      });
+      // Fetch topics for this matrix's grade so the select shows only relevant topics
+      if (typeof matrix?.gradeId === 'number') {
+        fetchTopics(matrix.gradeId);
+      } else {
+        fetchTopics();
+      }
+      fetchQuestionTypes();
+      fetchSkills();
       fetchLevels();
     }
-  }, [isOpen, fetchMatrixDetails, fetchLessons, fetchLevels]);
+  }, [isOpen, matrix.id, currentPage, pageSize, searchMatrixDetails, matrix?.gradeId, fetchTopics, fetchQuestionTypes, fetchSkills, fetchLevels]);
 
+  // Debug: log topics and matrix grade when they change to help troubleshoot empty lists
+  useEffect(() => {
+    if (isOpen) {
+      console.log(`MatrixDetailsModal: matrix.gradeId=${matrix?.gradeId}, topics.length=${topics.length}`);
+    }
+  }, [isOpen, matrix?.gradeId, topics.length]);
 
-  // Filter details for this specific matrix - use useMemo to ensure recalculation
-  const filteredDetails = useMemo(() => {
-    console.log('Recalculating filteredDetails, matrixDetails length:', matrixDetails.length);
-    return matrixDetails.filter(d => d.matrixId === matrix.id);
-  }, [matrixDetails, matrix.id]);
-
-  // Calculate summary
+  // Calculate summary from matrixDetails (already filtered by backend)
   const totalQuestions = useMemo(() => {
-    return filteredDetails.reduce((sum, d) => sum + d.quantity, 0);
-  }, [filteredDetails]);
+    return matrixDetails.reduce((sum, d) => sum + d.quantity, 0);
+  }, [matrixDetails]);
+
+  const handlePageChange = (newPage: number) => {
+    setCurrentPage(newPage);
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setPageSize(newSize);
+    setCurrentPage(0); // Reset to first page on page size change
+  };
+
+  const handleRefresh = () => {
+    searchMatrixDetails({
+      matrixId: matrix.id,
+      page: currentPage,
+      size: pageSize,
+      sort: 'id,asc',
+    });
+  };
 
 
   const handleCreate = () => {
@@ -70,7 +109,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     setEditingDetail(null);
     setFormData({
       matrixId: matrix.id,
-      lessonId: 0,
+      topicId: 0,
       levelId: 0,
       quantity: 0,
     });
@@ -82,7 +121,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     setEditingDetail(detail);
     setFormData({
       matrixId: detail.matrixId,
-      lessonId: detail.lessonId,
+      topicId: detail.topicId,
       levelId: detail.levelId,
       quantity: detail.quantity,
     });
@@ -103,8 +142,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (formData.lessonId === 0) {
-      alert('Vui lòng chọn bài học');
+    if (formData.topicId === 0) {
+      alert('Vui lòng chọn chủ đề');
       return;
     }
 
@@ -146,7 +185,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     try {
       const requestData: MatrixDetailRequest = {
         matrixId: matrix.id,
-        lessonId: formData.lessonId,
+        topicId: formData.topicId,
         levelId: formData.levelId,
         quantity: formData.quantity,
       };
@@ -165,7 +204,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
         // Close form immediately - hook already refreshed data
         setIsFormOpen(false);
         setEditingDetail(null);
-        setFormData({ matrixId: matrix.id, lessonId: 0, levelId: 0, quantity: 0 });
+        setFormData({ matrixId: matrix.id, topicId: 0, levelId: 0, quantity: 0 });
       }
     } catch (err) {
       console.error('Error submitting matrix detail:', err);
@@ -175,9 +214,9 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     }
   };
 
-  const getLessonName = (lessonId: number) => {
-    const lesson = lessons.find(l => l.id === lessonId);
-    return lesson ? lesson.name : `ID: ${lessonId}`;
+  const getTopicName = (topicId: number) => {
+    const topic = topics.find(t => t.id === topicId);
+    return topic ? ((topic as any).topicName || (topic as any).name) : `ID: ${topicId}`;
   };
 
   const getLevelName = (levelId: number) => {
@@ -198,7 +237,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
             <div className="text-white">
               <h2 className="text-2xl font-bold">{matrix.name}</h2>
               <p className="text-blue-100 text-sm mt-1">
-                Chi tiết phân bổ câu hỏi theo bài học và mức độ
+                Chi tiết phân bổ câu hỏi theo chủ đề và mức độ
               </p>
             </div>
             <button
@@ -232,7 +271,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
           {/* Actions Bar */}
           <div className="px-6 py-3 bg-white border-b border-gray-200 flex items-center justify-between">
             <h3 className="text-lg font-semibold text-gray-900">
-              Chi tiết phân bổ ({filteredDetails.length})
+              Chi tiết phân bổ ({pageData?.totalElements || 0})
             </h3>
             <div className="flex gap-2">
               <Button
@@ -266,75 +305,149 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
               <div className="p-8 text-center text-gray-500">
                 <div className="animate-pulse">Đang tải...</div>
               </div>
-            ) : filteredDetails.length === 0 ? (
+            ) : matrixDetails.length === 0 ? (
               <div className="p-12 text-center text-gray-500">
                 <p className="text-lg font-medium mb-2">Chưa có chi tiết nào</p>
                 <p className="text-sm">Hãy thêm chi tiết phân bổ câu hỏi cho ma trận này.</p>
               </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full">
-                  <thead className="bg-gray-50 border-b border-gray-200">
-                    <tr>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        STT
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Bài học
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Mức độ
-                      </th>
-                      <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Số lượng
-                      </th>
-                      <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                        Thao tác
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-gray-200">
-                    {filteredDetails.map((detail, index) => (
-                      <tr key={detail.id} className="hover:bg-gray-50">
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                          {index + 1}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                          {getLessonName(detail.lessonId)}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                          {getLevelName(detail.levelId)}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-blue-600">
-                          {detail.quantity} câu
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
-                          <div className="flex items-center justify-end gap-2">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleEdit(detail)}
-                              className="text-blue-600 hover:text-blue-700"
-                              title="Chỉnh sửa"
-                            >
-                              <Edit className="h-4 w-4" />
-                            </Button>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleDelete(detail.id)}
-                              className="text-red-600 hover:text-red-700"
-                              title="Xóa"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </td>
+              <>
+                <div className="overflow-x-auto">
+                  <table className="w-full">
+                    <thead className="bg-gray-50 border-b border-gray-200">
+                      <tr>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          STT
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Chủ đề
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Mức độ
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Số lượng
+                        </th>
+                        <th className="px-4 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Thao tác
+                        </th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-gray-200">
+                      {matrixDetails.map((detail, index) => (
+                        <tr key={detail.id} className="hover:bg-gray-50">
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                            {currentPage * pageSize + index + 1}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                            {detail.topicName ?? getTopicName(detail.topicId)}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                            {getLevelName(detail.levelId)}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-blue-600">
+                            {detail.quantity} câu
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-right text-sm font-medium">
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEdit(detail)}
+                                className="text-blue-600 hover:text-blue-700"
+                                title="Chỉnh sửa"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDelete(detail.id)}
+                                className="text-red-600 hover:text-red-700"
+                                title="Xóa"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination Controls */}
+                {pageData && pageData.totalPages > 1 && (
+                  <div className="mt-4 pt-4 border-t border-gray-200 flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm text-gray-700">
+                        Hiển thị {currentPage * pageSize + 1} - {Math.min((currentPage + 1) * pageSize, pageData.totalElements)} trong tổng số {pageData.totalElements}
+                      </span>
+                      <select
+                        value={pageSize}
+                        onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                        className="px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value={5}>5 / trang</option>
+                        <option value={10}>10 / trang</option>
+                        <option value={20}>20 / trang</option>
+                        <option value={50}>50 / trang</option>
+                      </select>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handlePageChange(currentPage - 1)}
+                        disabled={currentPage === 0}
+                        className="flex items-center gap-1"
+                      >
+                        <ChevronLeft className="h-4 w-4" />
+                        Trước
+                      </Button>
+
+                      <div className="flex gap-1">
+                        {Array.from({ length: Math.min(5, pageData.totalPages) }, (_, i) => {
+                          let pageNum;
+                          if (pageData.totalPages <= 5) {
+                            pageNum = i;
+                          } else if (currentPage < 3) {
+                            pageNum = i;
+                          } else if (currentPage > pageData.totalPages - 4) {
+                            pageNum = pageData.totalPages - 5 + i;
+                          } else {
+                            pageNum = currentPage - 2 + i;
+                          }
+
+                          return (
+                            <Button
+                              key={pageNum}
+                              variant={currentPage === pageNum ? 'default' : 'outline'}
+                              size="sm"
+                              onClick={() => handlePageChange(pageNum)}
+                              className="min-w-[2.5rem]"
+                            >
+                              {pageNum + 1}
+                            </Button>
+                          );
+                        })}
+                      </div>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => handlePageChange(currentPage + 1)}
+                        disabled={currentPage >= pageData.totalPages - 1}
+                        className="flex items-center gap-1"
+                      >
+                        Sau
+                        <ChevronRight className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
 
@@ -361,21 +474,32 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                   <div className="px-6 py-4 space-y-4">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Bài học <span className="text-red-500">*</span>
+                        Chủ đề <span className="text-red-500">*</span>
                       </label>
                       <select
-                        value={formData.lessonId}
-                        onChange={(e) => setFormData({ ...formData, lessonId: Number(e.target.value) })}
+                        value={(formData as any).topicId}
+                        onChange={(e) => setFormData({ ...formData, topicId: Number(e.target.value) })}
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                         required
                       >
-                        <option value={0}>Chọn bài học</option>
-                        {lessons.filter(lesson => lesson.gradeId === matrix.gradeId).map(lesson => (
-                          <option key={lesson.id} value={lesson.id}>
-                            {lesson.name}
-                          </option>
+                        <option value={0}>Chọn chủ đề</option>
+                        {topics
+                          .filter((t: any) => Number(t.gradeId) === Number(matrix?.gradeId))
+                          .map((topic: any) => (
+                            <option key={topic.id} value={topic.id}>
+                              {topic.topicName || topic.name}
+                            </option>
                         ))}
                       </select>
+                      {/* Informational helper to indicate topics loaded for current grade */}
+                       <div className="mt-2 text-xs text-gray-500">
+                        {(() => {
+                          const filteredCount = topics.filter((t: any) => Number(t.gradeId) === Number(matrix?.gradeId)).length;
+                           if (!matrix?.gradeId) return 'Chưa có thông tin khối lớp của ma trận.';
+                           if (filteredCount === 0) return `Không tìm thấy chủ đề cho khối ${matrix.gradeId}. Kiểm tra data hoặc API.`;
+                           return `Đã tải ${filteredCount} chủ đề cho khối ${matrix.gradeId}.`;
+                         })()}
+                       </div>
                     </div>
 
                     <div>
@@ -399,34 +523,26 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Số lượng câu hỏi <span className="text-red-500">*</span>
+                        Số lượng <span className="text-red-500">*</span>
                       </label>
                       <Input
                         type="number"
-                        min={0}
-                        value={formData.quantity}
+                        value={String(formData.quantity)}
                         onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
-                        placeholder="VD: 10"
+                        min={0}
+                        className="w-full"
                         required
                       />
                     </div>
                   </div>
 
-                  {/* Form Footer */}
-                  <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex items-center justify-end gap-3">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setIsFormOpen(false)}
-                      disabled={submitting}
-                    >
+                  {/* Footer */}
+                  <div className="bg-gray-50 px-6 py-3 border-t border-gray-200 flex justify-end gap-2">
+                    <Button variant="ghost" onClick={() => setIsFormOpen(false)} disabled={submitting}>
                       Hủy
                     </Button>
-                    <Button
-                      type="submit"
-                      disabled={submitting}
-                    >
-                      {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Thêm' : 'Cập nhật'}
+                    <Button type="submit" disabled={submitting}>
+                      {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Tạo' : 'Lưu'}
                     </Button>
                   </div>
                 </form>
@@ -438,4 +554,3 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     </div>
   );
 };
-

@@ -18,6 +18,8 @@ public class LessonRequest {
     @NotNull(message = "ID học kỳ của giáo trình không được để trống")
     private Long curriculumSemesterId;
     
+    private Long topicId;
+    
     @NotBlank(message = "Tên bài học không được để trống")
     @Size(max = 255, message = "Tên bài học không được vượt quá 255 ký tự")
     private String lessonName;
@@ -25,8 +27,6 @@ public class LessonRequest {
     private Integer lessonOrder;
     
     private Integer periodsAllocated;
-    
-    private String description;
 }
 
 

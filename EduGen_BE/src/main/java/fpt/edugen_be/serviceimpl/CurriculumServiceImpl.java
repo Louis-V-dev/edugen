@@ -300,7 +300,6 @@ public class CurriculumServiceImpl implements CurriculumService {
                 .lessonName(lesson.getLessonName())
                 .lessonOrder(lesson.getLessonOrder())
                 .periodsAllocated(lesson.getPeriodsAllocated())
-                .description(null) // Lesson entity doesn't have description field
                 .build();
     }
 

@@ -5,6 +5,24 @@ import { apiClient } from './api';
 
 const API_BASE = `${API_BASE_URL}/${MATRICES}`;
 
+// Backend returns PageResponse with structure: { data: T[], page, size, totalElements, totalPages, last }
+export interface PageResponse<T> {
+  data: T[];
+  page: number;
+  size: number;
+  totalElements: number;
+  totalPages: number;
+  last: boolean;
+}
+
+export interface SearchMatricesParams {
+  keyword?: string;
+  gradeId?: number;
+  page?: number;
+  size?: number;
+  sort?: string;
+}
+
 export const matrixService = {
 
   getMatrices: async (): Promise<MatrixResponse[]> => {
@@ -21,6 +39,30 @@ export const matrixService = {
     }
 
     return Array.isArray(apiResponse.data) ? apiResponse.data : [];
+  },
+
+  searchMatrices: async (params: SearchMatricesParams): Promise<PageResponse<MatrixResponse>> => {
+    const queryParams = new URLSearchParams();
+
+    if (params.keyword) queryParams.append('keyword', params.keyword);
+    if (params.gradeId) queryParams.append('gradeId', params.gradeId.toString());
+    if (params.page !== undefined) queryParams.append('page', params.page.toString());
+    if (params.size !== undefined) queryParams.append('size', params.size.toString());
+    if (params.sort) queryParams.append('sort', params.sort);
+
+    const url = `${API_BASE}/search?${queryParams.toString()}`;
+    const response = await apiClient.get<ApiResponse<PageResponse<MatrixResponse>>>(url);
+
+    if (response.status >= 400) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const apiResponse = response.data;
+    if (!apiResponse?.success || !apiResponse.data) {
+      throw new Error(apiResponse?.message || 'Không thể tìm kiếm ma trận');
+    }
+
+    return apiResponse.data;
   },
 
   getMatrix: async (id: number): Promise<MatrixResponse> => {

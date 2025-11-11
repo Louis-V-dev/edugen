@@ -3,6 +3,7 @@ package fpt.edugen_be.dto.response;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -12,8 +13,14 @@ import java.time.LocalDateTime;
 public class MatrixResponse {
     private Long id;
     private Long gradeId;
+    private String gradeName;
     private String name;
     private Integer totalQuestions;
+    private List<MatrixDetailResponse> details;
+    private Boolean isDeleted;
+    private Boolean isActive;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }
 
 

@@ -1,18 +1,17 @@
 import { useCallback, useState } from 'react';
 import { lessonService } from '../services/lessonService';
-import type { Lesson } from '../types';
-import type { LessonRequest, GetLessonsParams } from '../services/lessonService';
+import type { LessonResponse, LessonRequest } from '../types';
 
 export const useLessons = () => {
-  const [lessons, setLessons] = useState<Lesson[]>([]);
+  const [lessons, setLessons] = useState<LessonResponse[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchLessons = useCallback(async (params?: GetLessonsParams) => {
+  const fetchLessons = useCallback(async (gradeId?: number) => {
     setIsLoading(true);
     setError(null);
     try {
-      const data = await lessonService.getLessons(params);
+      const data = await lessonService.getLessons(gradeId);
       setLessons(data || []);
     } catch (err) {
       console.error('Error fetching lessons:', err);
@@ -24,7 +23,7 @@ export const useLessons = () => {
     }
   }, []);
 
-  const fetchLesson = useCallback(async (id: number): Promise<Lesson | null> => {
+  const fetchLesson = useCallback(async (id: number): Promise<LessonResponse | null> => {
     try {
       const data = await lessonService.getLesson(id);
       return data;
@@ -36,44 +35,46 @@ export const useLessons = () => {
     }
   }, []);
 
-  const createLesson = useCallback(async (data: LessonRequest, refreshParams?: GetLessonsParams): Promise<void> => {
+  const createLesson = useCallback(async (data: LessonRequest): Promise<boolean> => {
     setIsLoading(true);
     setError(null);
     try {
       await lessonService.createLesson(data);
-      await fetchLessons(refreshParams);
+      await fetchLessons();
+      return true;
     } catch (err) {
       console.error('Error creating lesson:', err);
       const message = err instanceof Error ? err.message : 'Không thể tạo bài học';
       setError(message);
-      throw err;
+      return false;
     } finally {
       setIsLoading(false);
     }
   }, [fetchLessons]);
 
-  const updateLesson = useCallback(async (id: number, data: LessonRequest, refreshParams?: GetLessonsParams): Promise<void> => {
+  const updateLesson = useCallback(async (id: number, data: LessonRequest): Promise<boolean> => {
     setIsLoading(true);
     setError(null);
     try {
       await lessonService.updateLesson(id, data);
-      await fetchLessons(refreshParams);
+      await fetchLessons();
+      return true;
     } catch (err) {
       console.error('Error updating lesson:', err);
       const message = err instanceof Error ? err.message : 'Không thể cập nhật bài học';
       setError(message);
-      throw err;
+      return false;
     } finally {
       setIsLoading(false);
     }
   }, [fetchLessons]);
 
-  const deleteLesson = useCallback(async (id: number, refreshParams?: GetLessonsParams): Promise<void> => {
+  const deleteLesson = useCallback(async (id: number): Promise<void> => {
     setIsLoading(true);
     setError(null);
     try {
       await lessonService.deleteLesson(id);
-      await fetchLessons(refreshParams);
+      await fetchLessons();
     } catch (err) {
       console.error('Error deleting lesson:', err);
       const message = err instanceof Error ? err.message : 'Không thể xóa bài học';
@@ -84,17 +85,18 @@ export const useLessons = () => {
     }
   }, [fetchLessons]);
 
-  const restoreLesson = useCallback(async (id: number, refreshParams?: GetLessonsParams): Promise<void> => {
+  const restoreLesson = useCallback(async (id: number): Promise<boolean> => {
     setIsLoading(true);
     setError(null);
     try {
       await lessonService.restoreLesson(id);
-      await fetchLessons(refreshParams);
+      await fetchLessons();
+      return true;
     } catch (err) {
       console.error('Error restoring lesson:', err);
       const message = err instanceof Error ? err.message : 'Không thể khôi phục bài học';
       setError(message);
-      throw err;
+      return false;
     } finally {
       setIsLoading(false);
     }
@@ -117,3 +119,4 @@ export const useLessons = () => {
     clearError,
   };
 };
+

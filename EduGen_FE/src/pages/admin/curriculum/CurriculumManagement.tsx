@@ -6,7 +6,8 @@ import { useGrades } from '../../../hooks/useGrades';
 import type { CurriculumResponse, CurriculumSemesterRequest } from '../../../types/curriculum';
 import { notify } from '../../../components/common/Toast';
 import { useAuthStore } from '../../../store/useAuthStore';
-import { lessonService, type LessonRequest } from '../../../services/lessonService';
+import { lessonService } from '../../../services/lessonService';
+import type { LessonRequest } from '../../../types/lesson';
 
 interface CurriculumForm {
   gradeId: number;
@@ -973,5 +974,4 @@ export const CurriculumManagement = () => {
     </div>
   );
 };
-
 

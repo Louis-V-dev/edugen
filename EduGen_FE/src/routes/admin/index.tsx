@@ -9,6 +9,7 @@ import { QuestionTypeManagement } from '../../pages/admin/question-types/Questio
 import { LessonManagement } from '../../pages/admin/lessons/LessonManagement';
 import { MatrixManagement } from '../../pages/admin/matrices/MatrixManagement';
 import { MatrixDetailManagement } from '../../pages/admin/matrix-details/MatrixDetailManagement';
+import { TopicManagement } from '../../pages/admin/topics/TopicManagement';
 import { SettingsManagement } from '../../pages/admin/settings/SettingsManagement';
 import { TeacherAccountManagement } from '../../pages/admin/accounts/TeacherAccountManagement';
 import { StudentAccountManagement } from '../../pages/admin/accounts/StudentAccountManagement';
@@ -21,6 +22,7 @@ export const AdminRoutes: RouteObject[] = [
   { path: 'curriculum', element: <CurriculumManagement /> },
   { path: 'lesson-plans', element: <LessonPlanManagement /> },
   { path: 'lessons', element: <LessonManagement /> },
+  { path: 'topics', element: <TopicManagement /> },
   { path: 'questions', element: <QuestionManagement /> },
   { path: 'levels', element: <LevelManagement /> },
   { path: 'question-types', element: <QuestionTypeManagement /> },

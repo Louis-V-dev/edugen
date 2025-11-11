@@ -1,5 +1,6 @@
 package fpt.edugen_be.serviceimpl;
 
+import fpt.edugen_be.base.PageResponse;
 import fpt.edugen_be.constant.GradeConstant;
 import fpt.edugen_be.constant.MatrixConstant;
 import fpt.edugen_be.dto.request.MatrixRequest;
@@ -9,9 +10,13 @@ import fpt.edugen_be.entity.Matrix;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.MatrixRepository;
+import fpt.edugen_be.repository.specification.MatrixSpecification;
 import fpt.edugen_be.service.MatrixService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -30,6 +35,21 @@ public class MatrixServiceImpl implements MatrixService {
                 .filter(matrix -> !matrix.isDeleted())
                 .map(this::toResponse)
                 .toList();
+    }
+
+    @Override
+    public PageResponse<MatrixResponse> getAll(Pageable pageable) {
+        Specification<Matrix> spec = Specification.allOf(MatrixSpecification.notDeleted());
+        Page<Matrix> page = matrixRepository.findAll(spec, pageable);
+        List<MatrixResponse> data = page.getContent().stream().map(this::toResponse).toList();
+        return PageResponse.<MatrixResponse>builder()
+                .data(data)
+                .page(page.getNumber())
+                .size(page.getSize())
+                .totalElements(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .last(page.isLast())
+                .build();
     }
 
     @Override
@@ -115,6 +135,27 @@ public class MatrixServiceImpl implements MatrixService {
         return toResponse(restoredMatrix);
     }
 
+    @Override
+    public PageResponse<MatrixResponse> search(String keyword, Long gradeId, Pageable pageable) {
+        Specification<Matrix> spec = Specification.allOf(MatrixSpecification.notDeleted());
+        if (keyword != null && !keyword.isBlank()) {
+            spec = spec.and(MatrixSpecification.nameLike(keyword));
+        }
+        if (gradeId != null) {
+            spec = spec.and(MatrixSpecification.hasGradeId(gradeId));
+        }
+        Page<Matrix> page = matrixRepository.findAll(spec, pageable);
+        List<MatrixResponse> data = page.getContent().stream().map(this::toResponse).toList();
+        return PageResponse.<MatrixResponse>builder()
+                .data(data)
+                .page(page.getNumber())
+                .size(page.getSize())
+                .totalElements(page.getTotalElements())
+                .totalPages(page.getTotalPages())
+                .last(page.isLast())
+                .build();
+    }
+
     private Matrix getMatrixEntityById(Long id) {
         return matrixRepository.findById(id)
                 .orElseThrow(() -> {
@@ -127,8 +168,14 @@ public class MatrixServiceImpl implements MatrixService {
         return MatrixResponse.builder()
                 .id(matrix.getId())
                 .gradeId(matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null)
+                .gradeName(matrix.getGrade() != null ? matrix.getGrade().getGradeName() : null)
                 .name(matrix.getName())
                 .totalQuestions(matrix.getTotalQuestions())
+                .details(null)
+                .isDeleted(matrix.isDeleted())
+                .isActive(matrix.isActive())
+                .createdAt(matrix.getCreatedAt())
+                .updatedAt(matrix.getUpdatedAt())
                 .build();
     }
 }

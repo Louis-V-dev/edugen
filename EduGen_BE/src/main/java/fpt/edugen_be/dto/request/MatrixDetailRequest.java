@@ -14,11 +14,15 @@ public class MatrixDetailRequest {
     @NotNull(message = "ID ma trận không được để trống")
     private Long matrixId;
     
-    @NotNull(message = "ID bài học không được để trống")
-    private Long lessonId;
+    @NotNull(message = "ID chủ đề không được để trống")
+    private Long topicId;
     
     @NotNull(message = "ID mức độ không được để trống")
     private Long levelId;
+    
+    private Long questionTypeId;
+    
+    private Long skillId;
     
     @NotNull(message = "Số lượng không được để trống")
     @Min(value = 0, message = "Số lượng phải lớn hơn hoặc bằng 0")

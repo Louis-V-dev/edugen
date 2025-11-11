@@ -24,16 +24,21 @@ public class MatrixDetail extends BaseEntity {
     private Matrix matrix;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "lesson_id", nullable = false)
-    private Lesson lesson;
+    @JoinColumn(name = "topic_id", nullable = false)
+    private Topic topic;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "level_id", nullable = false)
     private Level level;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "question_type_id")
+    private QuestionType questionType;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "skill_id")
+    private Skill skill;
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 
-    @Column(name = "note", length = 255)
-    private String note;
 }

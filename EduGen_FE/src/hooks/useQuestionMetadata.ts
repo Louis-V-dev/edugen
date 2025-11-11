@@ -1,8 +1,7 @@
-import { useEffect, useState, useCallback, useMemo } from 'react';
-import { questionTypeService } from '../services/questionTypeService';
+import { useEffect, useMemo } from 'react';
 import { useLevels } from './useLevels';
 import { useQuestionTypes } from './useQuestionTypes';
-import type { LevelResponse, QuestionTypeDetail, QuestionTypeResponse } from '../types';
+import type { QuestionTypeDetail } from '../types';
 
 export const useQuestionMetadata = () => {
   const { levels, isLoading: isLevelsLoading, error: levelsError, fetchLevels } = useLevels();
@@ -44,4 +43,3 @@ export const useQuestionMetadata = () => {
     },
   };
 };
-

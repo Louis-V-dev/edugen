@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { Plus, RefreshCcw, Edit, Trash2, RotateCcw, X } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -8,14 +8,14 @@ import { useMatrices } from '../../../hooks/useMatrices';
 import { useMatrixDetails } from '../../../hooks/useMatrixDetails';
 import { useLevels } from '../../../hooks/useLevels';
 import { useCurriculums } from '../../../hooks/useCurriculums';
-import type { Lesson, Grade, MatrixResponse, MatrixDetailResponse } from '../../../types';
-import type { LessonRequest } from '../../../services/lessonService';
+import type { LessonResponse, Grade, MatrixResponse } from '../../../types/lesson-plan';
+import type { LessonRequest } from '../../../types/lesson';
 
 interface LessonForm {
   gradeId: number | '';
-  curriculumId: number | '';
-  name: string;
-  lessonNo: number | '';
+  curriculumSemesterId: number | '';
+  lessonName: string;
+  lessonOrder: number | '';
 }
 
 export const LessonManagement = () => {
@@ -53,7 +53,7 @@ export const LessonManagement = () => {
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingLesson, setEditingLesson] = useState<Lesson | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [formData, setFormData] = useState<LessonForm>({ gradeId: '', curriculumId: '', name: '', lessonNo: '' });
+  const [formData, setFormData] = useState<LessonForm>({ gradeId: '', curriculumSemesterId: '', lessonName: '', lessonOrder: '' });
   const [gradeFilter, setGradeFilter] = useState<number | undefined>(undefined);
   const [matrixFilter, setMatrixFilter] = useState<number | undefined>(undefined);
   const [selectedMatrix, setSelectedMatrix] = useState<MatrixResponse | null>(null);
@@ -63,7 +63,7 @@ export const LessonManagement = () => {
   const [itemsPerPage, setItemsPerPage] = useState(10);
 
   useEffect(() => {
-    fetchLessons(gradeFilter ? { gradeId: gradeFilter } : undefined);
+    fetchLessons(gradeFilter);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gradeFilter]);
   
@@ -94,7 +94,10 @@ export const LessonManagement = () => {
 
   // Get unique lesson IDs from selected matrix details
   const lessonsInMatrix = useMemo(() => {
-    const lessonIds = new Set(selectedMatrixDetails.map(d => d.lessonId));
+    const ids = selectedMatrixDetails
+      .map(d => d.lessonId)
+      .filter((id): id is number => typeof id === 'number');
+    const lessonIds = new Set(ids);
     return lessons.filter(l => lessonIds.has(l.id));
   }, [selectedMatrixDetails, lessons]);
 
@@ -111,7 +114,7 @@ export const LessonManagement = () => {
   const handleCreate = () => {
     setFormMode('create');
     setEditingLesson(null);
-    setFormData({ gradeId: '', curriculumId: '', name: '', lessonNo: '' });
+    setFormData({ gradeId: '', curriculumSemesterId: '', lessonName: '', lessonOrder: '' });
     setIsFormOpen(true);
   };
 
@@ -120,9 +123,9 @@ export const LessonManagement = () => {
     setEditingLesson(lesson);
     setFormData({
       gradeId: lesson.gradeId || '',
-      curriculumId: lesson.curriculumId || '',
-      name: lesson.name || '',
-      lessonNo: lesson.lessonNo || '',
+      curriculumSemesterId: (lesson.curriculumSemesterId ?? lesson.curriculumSemesterId) || '',
+      lessonName: lesson.lessonName || '',
+      lessonOrder: lesson.lessonOrder || '',
     });
     setIsFormOpen(true);
   };
@@ -130,7 +133,8 @@ export const LessonManagement = () => {
   const handleDelete = async (id: number) => {
     if (window.confirm('Bạn có chắc chắn muốn xóa bài học này?')) {
       try {
-        await deleteLesson(id, gradeFilter ? { gradeId: gradeFilter } : undefined);
+        await deleteLesson(id);
+        await fetchLessons(gradeFilter);
       } catch (err) {
         console.error('Error deleting lesson:', err);
         alert(err instanceof Error ? err.message : 'Không thể xóa bài học');
@@ -140,7 +144,8 @@ export const LessonManagement = () => {
 
   const handleRestore = async (id: number) => {
     try {
-      await restoreLesson(id, gradeFilter ? { gradeId: gradeFilter } : undefined);
+      await restoreLesson(id);
+      await fetchLessons(gradeFilter);
     } catch (err) {
       console.error('Error restoring lesson:', err);
       alert(err instanceof Error ? err.message : 'Không thể khôi phục bài học');
@@ -150,7 +155,7 @@ export const LessonManagement = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!formData.gradeId || !formData.curriculumId || !formData.name.trim()) {
+    if (!formData.gradeId || !formData.curriculumSemesterId || !formData.lessonName.trim()) {
       alert('Vui lòng nhập đầy đủ thông tin bắt buộc');
       return;
     }
@@ -159,21 +164,24 @@ export const LessonManagement = () => {
     try {
       const payload: LessonRequest = {
         gradeId: Number(formData.gradeId),
-        curriculumId: Number(formData.curriculumId),
-        name: formData.name.trim(),
-        lessonNo: formData.lessonNo ? Number(formData.lessonNo) : null,
+        curriculumSemesterId: Number(formData.curriculumSemesterId),
+        lessonName: formData.lessonName.trim(),
+        lessonOrder: formData.lessonOrder ? Number(formData.lessonOrder) : null,
+        periodsAllocated: null,
       };
 
       if (formMode === 'create') {
-        await createLesson(payload, gradeFilter ? { gradeId: gradeFilter } : undefined);
+        await createLesson(payload);
+        await fetchLessons(gradeFilter);
         setIsFormOpen(false);
         setEditingLesson(null);
-        setFormData({ gradeId: '', curriculumId: '', name: '', lessonNo: '' });
+        setFormData({ gradeId: '', curriculumSemesterId: '', lessonName: '', lessonOrder: '' });
       } else if (editingLesson) {
-        await updateLesson(editingLesson.id, payload, gradeFilter ? { gradeId: gradeFilter } : undefined);
+        await updateLesson(editingLesson.id, payload);
+        await fetchLessons(gradeFilter);
         setIsFormOpen(false);
         setEditingLesson(null);
-        setFormData({ gradeId: '', curriculumId: '', name: '', lessonNo: '' });
+        setFormData({ gradeId: '', curriculumSemesterId: '', lessonName: '', lessonOrder: '' });
       }
     } catch (err) {
       console.error('Error submitting lesson:', err);
@@ -384,7 +392,7 @@ export const LessonManagement = () => {
                               {index + 1}
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap text-sm font-medium text-gray-900">
-                              {lesson?.name || `ID: ${detail.lessonId}`}
+                              {(lesson as LessonResponse | undefined)?.lessonName || `ID: ${detail.lessonId}`}
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
                               {level?.name || `ID: ${detail.levelId}`}
@@ -412,13 +420,13 @@ export const LessonManagement = () => {
           </div>
         ) : (
           (() => {
-            const filteredLessons = lessons.filter(lesson => !(lesson as any).isDeleted);
+            const filteredLessons = lessons.filter(lesson => !((lesson as unknown) as { isDeleted?: boolean }).isDeleted);
             const sortedLessons = filteredLessons.sort((a, b) => {
-              // Sắp xếp theo gradeId, sau đó theo lessonNo
+              // Sắp xếp theo gradeId, sau đó theo lessonOrder
               if (a.gradeId !== b.gradeId) {
                 return a.gradeId - b.gradeId;
               }
-              return (a.lessonNo || 0) - (b.lessonNo || 0);
+              return (a.lessonOrder || 0) - (b.lessonOrder || 0);
             });
             
             // Calculate pagination
@@ -455,10 +463,10 @@ export const LessonManagement = () => {
                   </thead>
                   <tbody className="bg-white divide-y divide-gray-200">
                     {paginatedLessons.map((lesson, index) => {
-                        const grade = grades.find(g => g.id === lesson.gradeId);
-                        return (
-                          <tr 
-                            key={lesson.id} 
+                         const grade = grades.find(g => g.id === lesson.gradeId);
+                         return (
+                           <tr
+                            key={lesson.id}
                             className="hover:bg-gray-50"
                           >
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
@@ -468,10 +476,10 @@ export const LessonManagement = () => {
                               {grade?.name || `Khối ${lesson.gradeId}`}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                              {lesson.name}
+                              {lesson.lessonName}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                              {lesson.lessonNo || '-'}
+                              {lesson.lessonOrder ?? '-'}
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                               <div className="flex items-center justify-end gap-2">
@@ -602,7 +610,7 @@ export const LessonManagement = () => {
                       value={formData.gradeId}
                       onChange={(e) => {
                         const newGradeId = e.target.value ? Number(e.target.value) : '';
-                        setFormData({ ...formData, gradeId: newGradeId, curriculumId: '' });
+                        setFormData({ ...formData, gradeId: newGradeId, curriculumSemesterId: '' });
                       }}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       required
@@ -621,8 +629,8 @@ export const LessonManagement = () => {
                       Khung chương trình <span className="text-red-500">*</span>
                     </label>
                     <select
-                      value={formData.curriculumId}
-                      onChange={(e) => setFormData({ ...formData, curriculumId: e.target.value ? Number(e.target.value) : '' })}
+                      value={formData.curriculumSemesterId}
+                      onChange={(e) => setFormData({ ...formData, curriculumSemesterId: e.target.value ? Number(e.target.value) : '' })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                       required
                       disabled={!formData.gradeId}
@@ -632,7 +640,7 @@ export const LessonManagement = () => {
                         .filter(c => c.gradeId === Number(formData.gradeId) && !c.isDeleted)
                         .map((curriculum) => (
                           <option key={curriculum.id} value={curriculum.id}>
-                            {curriculum.name}
+                            {curriculum.curriculumName}
                           </option>
                         ))}
                     </select>
@@ -643,8 +651,8 @@ export const LessonManagement = () => {
                       Tên bài học <span className="text-red-500">*</span>
                     </label>
                     <Input
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      value={formData.lessonName}
+                      onChange={(e) => setFormData({ ...formData, lessonName: e.target.value })}
                       placeholder="VD: Bài 1: Giới thiệu..."
                       required
                       autoFocus
@@ -657,8 +665,8 @@ export const LessonManagement = () => {
                     </label>
                     <Input
                       type="number"
-                      value={formData.lessonNo}
-                      onChange={(e) => setFormData({ ...formData, lessonNo: e.target.value ? Number(e.target.value) : '' })}
+                      value={formData.lessonOrder}
+                      onChange={(e) => setFormData({ ...formData, lessonOrder: e.target.value ? Number(e.target.value) : '' })}
                       placeholder="VD: 1, 2, 3..."
                       min="1"
                     />

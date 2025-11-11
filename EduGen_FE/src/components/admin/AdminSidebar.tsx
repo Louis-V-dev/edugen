@@ -26,6 +26,7 @@ import GridOnIcon from '@mui/icons-material/GridOn';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
+import TopicIcon from '@mui/icons-material/Topic';
 import { Link } from 'react-router-dom';
 
 const drawerWidth = 240;
@@ -95,6 +96,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
   const menuItems = [
     { text: 'Dashboard', icon: <DashboardIcon />, path: '/admin' },
     { text: 'Quản lý khối lớp', icon: <ClassIcon />, path: '/admin/grades' },
+    { text: 'Quản lý chủ đề', icon: <TopicIcon />, path: '/admin/topics' },
     { text: 'Quản lý khung chương trình', icon: <MenuBookIcon />, path: '/admin/curriculum' },
     { text: 'Quản lý mức độ', icon: <SchoolIcon />, path: '/admin/levels' },
     { text: 'Quản lý loại câu hỏi', icon: <QuizIcon />, path: '/admin/question-types' },
