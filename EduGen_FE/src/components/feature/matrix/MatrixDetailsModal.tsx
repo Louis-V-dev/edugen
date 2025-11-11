@@ -132,6 +132,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     if (window.confirm('Bạn có chắc chắn muốn xóa chi tiết này?')) {
       try {
         await deleteMatrixDetail(id);
+        // Refresh data with proper filter for this matrix
+        handleRefresh();
       } catch (err) {
         console.error('Error deleting matrix detail:', err);
         alert(err instanceof Error ? err.message : 'Không thể xóa chi tiết ma trận');
@@ -201,10 +203,13 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       }
 
       if (success) {
-        // Close form immediately - hook already refreshed data
+        // Close form immediately
         setIsFormOpen(false);
         setEditingDetail(null);
         setFormData({ matrixId: matrix.id, topicId: 0, levelId: 0, quantity: 0 });
+
+        // Refresh data with proper filter for this matrix
+        handleRefresh();
       }
     } catch (err) {
       console.error('Error submitting matrix detail:', err);

@@ -59,9 +59,7 @@ export const useMatrixDetails = () => {
     setError(null);
     try {
       const created = await matrixDetailService.createMatrixDetail(data);
-      // Force refetch to get fresh data from API
-      const freshData = await matrixDetailService.getMatrixDetails();
-      setMatrixDetails(freshData || []);
+      // Don't auto-refetch here - let the component handle refresh with proper filters
       return created;
     } catch (err) {
       console.error('❌ Error creating matrix detail:', err);
@@ -79,9 +77,7 @@ export const useMatrixDetails = () => {
     setError(null);
     try {
       const updated = await matrixDetailService.updateMatrixDetail(id, data);
-      // Force refetch to get fresh data from API
-      const freshData = await matrixDetailService.getMatrixDetails();
-      setMatrixDetails(freshData || []);
+      // Don't auto-refetch here - let the component handle refresh with proper filters
       return updated;
     } catch (err) {
       console.error('Error updating matrix detail:', err);
@@ -98,9 +94,7 @@ export const useMatrixDetails = () => {
     setError(null);
     try {
       await matrixDetailService.deleteMatrixDetail(id);
-      // Force refetch to get fresh data from API
-      const freshData = await matrixDetailService.getMatrixDetails();
-      setMatrixDetails(freshData || []);
+      // Don't auto-refetch here - let the component handle refresh with proper filters
     } catch (err) {
       console.error('Error deleting matrix detail:', err);
       const message = err instanceof Error ? err.message : 'Không thể xóa chi tiết ma trận';
@@ -116,9 +110,7 @@ export const useMatrixDetails = () => {
     setError(null);
     try {
       const restored = await matrixDetailService.restoreMatrixDetail(id);
-      // Force refetch to get fresh data from API
-      const freshData = await matrixDetailService.getMatrixDetails();
-      setMatrixDetails(freshData || []);
+      // Don't auto-refetch here - let the component handle refresh with proper filters
       return restored;
     } catch (err) {
       console.error('Error restoring matrix detail:', err);
