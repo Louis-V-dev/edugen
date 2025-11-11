@@ -25,6 +25,7 @@ import ClassIcon from '@mui/icons-material/Class';
 import GridOnIcon from '@mui/icons-material/GridOn';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
 import MenuBookIcon from '@mui/icons-material/MenuBook';
+import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import { Link } from 'react-router-dom';
 
 const drawerWidth = 240;
@@ -102,6 +103,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { text: 'Chi tiết ma trận', icon: <ViewModuleIcon />, path: '/admin/matrix-details' },
     { text: 'Quản lý Giáo án', icon: <DescriptionIcon />, path: '/admin/lesson-plans' },
     { text: 'Ngân hàng Câu hỏi', icon: <QuestionAnswerIcon />, path: '/admin/questions' },
+    { text: 'Quản lý Wallet', icon: <AccountBalanceWalletIcon />, path: '/admin/wallet' },
   ];
 
   return (

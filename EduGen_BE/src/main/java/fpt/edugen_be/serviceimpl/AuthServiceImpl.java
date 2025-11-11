@@ -8,12 +8,15 @@ import fpt.edugen_be.dto.response.AuthResponseDTO;
 import fpt.edugen_be.entity.Account;
 import fpt.edugen_be.entity.Role;
 import fpt.edugen_be.enums.RoleEnum;
+import fpt.edugen_be.exception.ResourceAlreadyExistsException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.repository.RoleRepository;
 import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.security.JwtTokenProvider;
+import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.service.AuthService;
+import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -34,6 +37,7 @@ public class AuthServiceImpl implements AuthService {
     private final AccountRepository accountRepository;
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
+    private final WalletService walletService;
 
     @Override
     public AuthResponseDTO login(LoginRequest loginRequest) {
@@ -74,6 +78,18 @@ public class AuthServiceImpl implements AuthService {
     public AuthResponseDTO register(AccountRequest accountRequest) {
         log.info(AuthConstant.LOG_INFO_ATTEMPTING_REGISTER, accountRequest.getUsername());
 
+        // Check if username already exists
+        if (accountRepository.existsByUsername(accountRequest.getUsername())) {
+            log.warn(AuthConstant.LOG_FAILED_USERNAME_EXISTS, accountRequest.getUsername());
+            throw new ResourceAlreadyExistsException(AuthConstant.MESSAGE_FAILED_USERNAME_EXISTS);
+        }
+
+        // Check if email already exists
+        if (accountRepository.existsByEmail(accountRequest.getEmail())) {
+            log.warn(AuthConstant.LOG_FAILED_EMAIL_EXISTS, accountRequest.getEmail());
+            throw new ResourceAlreadyExistsException(AuthConstant.MESSAGE_FAILED_EMAIL_EXISTS);
+        }
+
         Role studentRole = roleRepository.findByRoleName(RoleEnum.STUDENT.name());
         if (studentRole == null) {
             throw new ResourceNotFoundException(RoleConstant.MESSAGE_FAILED_STUDENT_ROLE_NOT_FOUND);
@@ -89,6 +105,13 @@ public class AuthServiceImpl implements AuthService {
 
         Account savedAccount = accountRepository.save(account);
         log.info(AuthConstant.LOG_SUCCESS_ACCOUNT_CREATED, savedAccount.getId());
+
+        try {
+            walletService.initializeWallet(savedAccount.getId());
+            log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
+        } catch (Exception e) {
+            log.error(WalletConstant.LOG_ERROR_INITIALIZE_WALLET, e.getMessage());
+        }
 
         // Generate token
         String token = tokenProvider.generateTokenByAccount(savedAccount);

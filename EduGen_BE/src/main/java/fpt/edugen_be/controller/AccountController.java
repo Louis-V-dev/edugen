@@ -3,6 +3,7 @@ package fpt.edugen_be.controller;
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.AccountConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import fpt.edugen_be.service.AccountService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -94,8 +95,8 @@ public class AccountController {
     @PostMapping(AccountConstant.STUDENTS_PATH)
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tạo tài khoản học sinh", 
-               description = "Tạo mới tài khoản học sinh. Quyền truy cập: Admin, Teacher")
-    public ResponseEntity<ApiResponse<Void>> createStudent(@Valid @RequestBody AccountRequest request) {
+               description = "Tạo mới tài khoản học sinh. Role sẽ tự động được set là STUDENT. Quyền truy cập: Admin, Teacher")
+    public ResponseEntity<ApiResponse<Void>> createStudent(@Valid @RequestBody StudentRequest request) {
         accountService.createStudent(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_CREATE_STUDENT));

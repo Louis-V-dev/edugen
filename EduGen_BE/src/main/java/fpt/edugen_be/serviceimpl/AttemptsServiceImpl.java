@@ -9,16 +9,20 @@ import fpt.edugen_be.enums.AttemptStatus;
 import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.repository.AttemptsRepository;
 import fpt.edugen_be.repository.ExamRepository;
+import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.service.AttemptsService;
+import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
-import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional
@@ -27,6 +31,7 @@ public class AttemptsServiceImpl implements AttemptsService {
     private final AttemptsRepository attemptsRepository;
     private final AccountRepository accountRepository;
     private final ExamRepository examRepository;
+    private final WalletService walletService;
 
     @Override
     @Transactional(readOnly = true)
@@ -128,6 +133,27 @@ public class AttemptsServiceImpl implements AttemptsService {
         attempt.setStatus(AttemptStatus.COMPLETED);
         
         Attempts updatedAttempt = attemptsRepository.save(attempt);
+        
+        try {
+            if (score != null && attempt.getExam() != null && attempt.getExam().getTotalPoints() != null) {
+                BigDecimal pointsToEarn = walletService.calculatePointsByScoreLevel(
+                    score, 
+                    attempt.getExam().getTotalPoints()
+                );
+                
+                if (pointsToEarn.compareTo(BigDecimal.ZERO) > 0) {
+                    String description = String.format(WalletConstant.DESCRIPTION_EARN_POINTS_FORMAT, 
+                        attempt.getExam().getName(), score);
+                    walletService.earnPoints(attempt.getUser().getId(), pointsToEarn, description);
+                    log.info(WalletConstant.LOG_INFO_WALLET_CREATED, pointsToEarn, attempt.getUser().getId());
+                } else {
+                    log.info(WalletConstant.LOG_INFO_NO_POINTS_EARNED, score, WalletConstant.THRESHOLD_NO_POINTS);
+                }
+            }
+        } catch (Exception e) {
+            log.error(WalletConstant.LOG_ERROR_EARN_POINTS, e.getMessage());
+        }
+        
         return toResponse(updatedAttempt);
     }
 
