@@ -49,6 +49,9 @@ export const MatrixDetailManagement = () => {
   // Search and pagination state
   const [searchKeyword, setSearchKeyword] = useState('');
   const [filterTopicId, setFilterTopicId] = useState<number | undefined>(undefined);
+  const [filterQuestionTypeId, setFilterQuestionTypeId] = useState<number | undefined>(undefined);
+  const [filterSkillId, setFilterSkillId] = useState<number | undefined>(undefined);
+  const [filterLevelId, setFilterLevelId] = useState<number | undefined>(undefined);
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
   const [sortBy, setSortBy] = useState('id,asc');
@@ -63,6 +66,8 @@ export const MatrixDetailManagement = () => {
 
   useEffect(() => {
     // Use search with pagination instead of fetchMatrixDetails
+    // Note: Backend API doesn't support questionTypeId and skillId filters yet
+    // So we only send supported params: keyword, matrixId, topicId, page, size, sort
     searchMatrixDetails({
       keyword: searchKeyword,
       matrixId: filterMatrixId || undefined,
@@ -72,6 +77,23 @@ export const MatrixDetailManagement = () => {
       sort: sortBy,
     });
   }, [searchMatrixDetails, searchKeyword, filterMatrixId, filterTopicId, currentPage, pageSize, sortBy]);
+
+  // Client-side filtering for questionTypeId and skillId (since backend doesn't support these filters)
+  const clientFilteredDetails = matrixDetails.filter(detail => {
+    // Filter by questionTypeId if selected
+    if (filterQuestionTypeId && detail.questionTypeId !== filterQuestionTypeId) {
+      return false;
+    }
+    // Filter by skillId if selected
+    if (filterSkillId && detail.skillId !== filterSkillId) {
+      return false;
+    }
+    // Filter by levelId if selected
+    if (filterLevelId && detail.levelId !== filterLevelId) {
+      return false;
+    }
+    return true;
+  });
 
   const handleSearch = (keyword: string) => {
     setSearchKeyword(keyword);
@@ -85,6 +107,21 @@ export const MatrixDetailManagement = () => {
 
   const handleFilterTopic = (topicId: number | undefined) => {
     setFilterTopicId(topicId);
+    setCurrentPage(0); // Reset to first page on filter change
+  };
+
+  const handleFilterQuestionType = (questionTypeId: number | undefined) => {
+    setFilterQuestionTypeId(questionTypeId);
+    setCurrentPage(0); // Reset to first page on filter change
+  };
+
+  const handleFilterSkill = (skillId: number | undefined) => {
+    setFilterSkillId(skillId);
+    setCurrentPage(0); // Reset to first page on filter change
+  };
+
+  const handleFilterLevel = (levelId: number | undefined) => {
+    setFilterLevelId(levelId);
     setCurrentPage(0); // Reset to first page on filter change
   };
 
@@ -217,6 +254,18 @@ export const MatrixDetailManagement = () => {
     return level ? level.name : `ID: ${levelId}`;
   };
 
+  const getQuestionTypeName = (questionTypeId: number | null | undefined) => {
+    if (!questionTypeId) return '-';
+    const qt = questionTypes.find(q => q.id === questionTypeId);
+    return qt ? (qt.displayName || qt.name) : `ID: ${questionTypeId}`;
+  };
+
+  const getSkillName = (skillId: number | null | undefined) => {
+    if (!skillId) return '-';
+    const skill = skills.find(s => s.id === skillId);
+    return skill ? skill.name : `ID: ${skillId}`;
+  };
+
   const filteredDetails = matrixDetails.filter(detail =>
     filterMatrixId === 0 || detail.matrixId === filterMatrixId
   );
@@ -292,7 +341,10 @@ export const MatrixDetailManagement = () => {
                 />
               </div>
             </div>
-            <div className="w-full md:w-64">
+            <div className="w-full md:w-48">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Ma trận
+              </label>
               <select
                 value={filterMatrixId}
                 onChange={(e) => handleFilterMatrix(Number(e.target.value))}
@@ -306,7 +358,10 @@ export const MatrixDetailManagement = () => {
                 ))}
               </select>
             </div>
-            <div className="w-full md:w-64">
+            <div className="w-full md:w-48">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Chủ đề
+              </label>
               <select
                 value={filterTopicId || ''}
                 onChange={(e) => handleFilterTopic(e.target.value ? Number(e.target.value) : undefined)}
@@ -316,6 +371,59 @@ export const MatrixDetailManagement = () => {
                 {topics.filter(t => t.status === 'active').map(topic => (
                   <option key={topic.id} value={topic.id}>
                     {(topic as any).topicName}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="w-full md:w-64">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Loại câu hỏi
+              </label>
+              <select
+                value={filterQuestionTypeId || ''}
+                onChange={(e) => handleFilterQuestionType(e.target.value ? Number(e.target.value) : undefined)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Tất cả loại câu hỏi</option>
+                {questionTypes.filter(qt => qt.isActive && !qt.isDeleted).map(qt => (
+                  <option key={qt.id} value={qt.id}>
+                    {qt.displayName || qt.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-full md:w-64">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Loại kỹ năng
+              </label>
+              <select
+                value={filterSkillId || ''}
+                onChange={(e) => handleFilterSkill(e.target.value ? Number(e.target.value) : undefined)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Tất cả loại kỹ năng</option>
+                {skills.filter(s => s.status === 'active').map(s => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-full md:w-64">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Mức độ
+              </label>
+              <select
+                value={filterLevelId || ''}
+                onChange={(e) => handleFilterLevel(e.target.value ? Number(e.target.value) : undefined)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Tất cả mức độ</option>
+                {levels.map(level => (
+                  <option key={level.id} value={level.id}>
+                    {level.name}
                   </option>
                 ))}
               </select>
@@ -335,13 +443,13 @@ export const MatrixDetailManagement = () => {
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Hiển thị</div>
           <div className="text-2xl font-bold text-gray-900 mt-1">
-            {matrixDetails.length}
+            {clientFilteredDetails.length}
           </div>
         </div>
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Tổng câu hỏi</div>
           <div className="text-2xl font-bold text-blue-600 mt-1">
-            {matrixDetails.reduce((sum, d) => sum + d.quantity, 0)}
+            {clientFilteredDetails.reduce((sum, d) => sum + d.quantity, 0)}
           </div>
         </div>
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
@@ -358,15 +466,16 @@ export const MatrixDetailManagement = () => {
           <div className="p-8 text-center text-gray-500">
             <div className="animate-pulse">Đang tải...</div>
           </div>
-        ) : matrixDetails.length === 0 ? (
+        ) : clientFilteredDetails.length === 0 ? (
           <div className="p-12 text-center text-gray-500">
             <p className="text-lg font-medium mb-2">Chưa có chi tiết ma trận nào</p>
-            <p className="text-sm">Hãy tạo chi tiết ma trận mới để bắt đầu.</p>
+            <p className="text-sm">Hãy tạo chi tiết ma trận mới hoặc thay đổi bộ lọc.</p>
           </div>
         ) : (
           <>
             <div className="overflow-x-auto">
               <table className="w-full">
+                {/* ...existing thead... */}
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -396,7 +505,7 @@ export const MatrixDetailManagement = () => {
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
-                  {matrixDetails.map((detail, index) => (
+                  {clientFilteredDetails.map((detail, index) => (
                     <tr key={detail.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {currentPage * pageSize + index + 1}
@@ -408,10 +517,10 @@ export const MatrixDetailManagement = () => {
                         {detail.topicName ?? getTopicName(detail.topicId)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {detail.questionTypeName ?? (detail.questionTypeId ? `ID: ${detail.questionTypeId}` : '-')}
+                        {detail.questionTypeName ?? getQuestionTypeName(detail.questionTypeId)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {detail.skillName ?? (detail.skillId ? `ID: ${detail.skillId}` : '-')}
+                        {detail.skillName ?? getSkillName(detail.skillId)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {getLevelName(detail.levelId)}

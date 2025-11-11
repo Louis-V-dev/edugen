@@ -341,12 +341,385 @@ public class DataSample implements CommandLineRunner {
         if (topicRepository.count() == 0) {
             log.info("Initializing Topics and Lessons...");
             
-            // Tạo Topics và Lessons cho lớp 10 (chi tiết theo sách giáo khoa)
+            // Tạo Topics và Lessons chi tiết cho tất cả các lớp theo sách giáo khoa
+            createTopicsAndLessonsForGrade6();
+            createTopicsAndLessonsForGrade7();
+            createTopicsAndLessonsForGrade8();
+            createTopicsAndLessonsForGrade9();
             createTopicsAndLessonsForGrade10();
-            
-            // Tạo Lessons đơn giản cho các lớp khác
-            createSimpleLessonsForOtherGrades();
+            createTopicsAndLessonsForGrade11();
+            createTopicsAndLessonsForGrade12();
         }
+    }
+
+    private void createTopicsAndLessonsForGrade6() {
+        Grade grade6 = gradeRepository.findAll().stream()
+                .filter(g -> g.getGradeName().equals("Lớp 6"))
+                .findFirst()
+                .orElse(null);
+
+        if (grade6 == null) {
+            log.warn("Grade 6 not found");
+            return;
+        }
+
+        Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(grade6.getGradeId())
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (curriculum == null) {
+            log.warn("No curriculum found for grade 6");
+            return;
+        }
+
+        CurriculumSemester semester1 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 1)
+                .orElse(null);
+
+        CurriculumSemester semester2 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 2)
+                .orElse(null);
+
+        if (semester1 == null || semester2 == null) {
+            log.warn("Semesters not found for grade 6");
+            return;
+        }
+
+        // HỌC KỲ 1 - Lớp 6
+        createTopicWithLessons(grade6, semester1, 1, "Tạo dựng thế giới", 12,
+                new String[][] {
+                    {"Thạch Sanh (Truyện cổ tích Việt Nam)", ""},
+                    {"Sọ Dừa (Truyện cổ tích Việt Nam)", ""},
+                    {"Tấm Cám (Truyện cổ tích Việt Nam)", ""},
+                    {"Kể lại truyện cổ tích", ""},
+                    {"Giới thiệu một truyện cổ tích", ""}
+                });
+
+        createTopicWithLessons(grade6, semester1, 2, "Bạn học trò", 10,
+                new String[][] {
+                    {"Những ngày thơ ấu (Nguyễn Hồng)", ""},
+                    {"Buổi học cuối cùng (An-phông-xơ Đô-đê)", ""},
+                    {"Cô bé bán diêm (An-đec-xen)", ""},
+                    {"Tả một người bạn thân", ""},
+                    {"Kể về kỷ niệm học đường", ""}
+                });
+
+        createTopicWithLessons(grade6, semester1, 3, "Quê hương, đất nước", 12,
+                new String[][] {
+                    {"Quê hương (Tế Hanh)", ""},
+                    {"Bài thơ về tiểu đội xe không kính (Phạm Tiến Duật)", ""},
+                    {"Nói với con (Y Phương)", ""},
+                    {"Tả cảnh quê hương", ""},
+                    {"Kể về quê hương mình", ""}
+                });
+
+        // HỌC KỲ 2 - Lớp 6
+        createTopicWithLessons(grade6, semester2, 4, "Tình thương yêu", 10,
+                new String[][] {
+                    {"Mẹ (Trần Đăng Khoa)", ""},
+                    {"Vào phủ chúa Trịnh (Truyện Kiều - Nguyễn Du)", ""},
+                    {"Tình mẫu tử thiêng liêng (Trần Đăng Khoa)", ""},
+                    {"Viết về người thân", ""},
+                    {"Kể chuyện cảm động về tình thương", ""}
+                });
+
+        createTopicWithLessons(grade6, semester2, 5, "Vẻ đẹp thiên nhiên", 12,
+                new String[][] {
+                    {"Mùa xuân nho nhỏ (Thanh Hải)", ""},
+                    {"Tiếng hát con tàu (Che Lan Viên)", ""},
+                    {"Cảnh núi rừng Tây Bắc (Nguyễn Trung Thành)", ""},
+                    {"Miêu tả cảnh thiên nhiên", ""},
+                    {"Giới thiệu cảnh đẹp quê hương", ""}
+                });
+
+        createTopicWithLessons(grade6, semester2, 6, "Làm quen văn bản thông tin", 8,
+                new String[][] {
+                    {"Rừng xà nu (Nguyễn Trung Thành)", ""},
+                    {"Giới thiệu sách hay", ""},
+                    {"Viết đoạn văn giới thiệu", ""},
+                    {"Thuyết trình về một chủ đề", ""}
+                });
+
+        log.info("Topics and Lessons created for Grade 6");
+    }
+
+    private void createTopicsAndLessonsForGrade7() {
+        Grade grade7 = gradeRepository.findAll().stream()
+                .filter(g -> g.getGradeName().equals("Lớp 7"))
+                .findFirst()
+                .orElse(null);
+
+        if (grade7 == null) {
+            log.warn("Grade 7 not found");
+            return;
+        }
+
+        Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(grade7.getGradeId())
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (curriculum == null) {
+            log.warn("No curriculum found for grade 7");
+            return;
+        }
+
+        CurriculumSemester semester1 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 1)
+                .orElse(null);
+
+        CurriculumSemester semester2 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 2)
+                .orElse(null);
+
+        if (semester1 == null || semester2 == null) {
+            log.warn("Semesters not found for grade 7");
+            return;
+        }
+
+        // HỌC KỲ 1 - Lớp 7
+        createTopicWithLessons(grade7, semester1, 1, "Kể chuyện về người", 12,
+                new String[][] {
+                    {"Bài học đường đời đầu tiên (Tô Hoài)", ""},
+                    {"Ông già và biển cả (Ác-nét Hem-min-guây)", ""},
+                    {"Tôi đi học (Thanh Tịnh)", ""},
+                    {"Viết văn tự sự kể về người", ""},
+                    {"Kể chuyện về người thân", ""}
+                });
+
+        createTopicWithLessons(grade7, semester1, 2, "Vẻ đẹp của truyền thống", 10,
+                new String[][] {
+                    {"Ông đồ (Vũ Đình Liên)", ""},
+                    {"Quê nội (Hoàng Trung Thông)", ""},
+                    {"Câu cá mùa thu (Nguyễn Khuyến)", ""},
+                    {"Tả phong tục làng quê", ""},
+                    {"Giới thiệu phong tục địa phương", ""}
+                });
+
+        createTopicWithLessons(grade7, semester1, 3, "Những bài học làm người", 12,
+                new String[][] {
+                    {"Tinh thần yêu nước của nhân dân ta (Hồ Chí Minh)", ""},
+                    {"Đức tính giản dị (Phạm Văn Đồng)", ""},
+                    {"Thầy thuốc (Anton Sê-khốp)", ""},
+                    {"Viết văn nghị luận đơn giản", ""},
+                    {"Nói về bài học đạo đức", ""}
+                });
+
+        // HỌC KỲ 2 - Lớp 7
+        createTopicWithLessons(grade7, semester2, 4, "Nét đẹp văn chương", 10,
+                new String[][] {
+                    {"Ánh trăng (Nguyễn Duy)", ""},
+                    {"Chuyện người con gái Nam Xương (Nguyễn Dữ)", ""},
+                    {"Thương nhớ mười hai (Nữ thi sĩ Đoàn Thị Điểm)", ""},
+                    {"Viết bài thơ ngắn", ""},
+                    {"Đọc diễn cảm bài thơ", ""}
+                });
+
+        createTopicWithLessons(grade7, semester2, 5, "Truyện kể và bài học", 12,
+                new String[][] {
+                    {"Ba người thầy của tôi (Lý Tự Trọng)", ""},
+                    {"Chí Phèo (Nam Cao)", ""},
+                    {"Rừng xà nu (Nguyễn Trung Thành)", ""},
+                    {"Kể lại truyện ngắn", ""},
+                    {"Thảo luận về nhân vật truyện", ""}
+                });
+
+        createTopicWithLessons(grade7, semester2, 6, "Văn bản thuyết minh", 8,
+                new String[][] {
+                    {"Vẻ đẹp của văn hóa Việt Nam", ""},
+                    {"Phong tục tết cổ truyền", ""},
+                    {"Viết bài thuyết minh", ""},
+                    {"Thuyết trình giới thiệu", ""}
+                });
+
+        log.info("Topics and Lessons created for Grade 7");
+    }
+
+    private void createTopicsAndLessonsForGrade8() {
+        Grade grade8 = gradeRepository.findAll().stream()
+                .filter(g -> g.getGradeName().equals("Lớp 8"))
+                .findFirst()
+                .orElse(null);
+
+        if (grade8 == null) {
+            log.warn("Grade 8 not found");
+            return;
+        }
+
+        Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(grade8.getGradeId())
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (curriculum == null) {
+            log.warn("No curriculum found for grade 8");
+            return;
+        }
+
+        CurriculumSemester semester1 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 1)
+                .orElse(null);
+
+        CurriculumSemester semester2 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 2)
+                .orElse(null);
+
+        if (semester1 == null || semester2 == null) {
+            log.warn("Semesters not found for grade 8");
+            return;
+        }
+
+        // HỌC KỲ 1 - Lớp 8
+        createTopicWithLessons(grade8, semester1, 1, "Đất nước", 12,
+                new String[][] {
+                    {"Đất nước (Nguyễn Khoa Điềm)", ""},
+                    {"Việt Bắc (Tố Hữu)", ""},
+                    {"Sóng (Xuân Quỳnh)", ""},
+                    {"Viết bài văn biểu cảm về đất nước", ""},
+                    {"Nói về tình yêu quê hương", ""}
+                });
+
+        createTopicWithLessons(grade8, semester1, 2, "Thấm nhuần lời dạy Bác", 10,
+                new String[][] {
+                    {"Sức mạnh của lòng yêu nước (Hồ Chí Minh)", ""},
+                    {"Lời kêu gọi toàn quốc kháng chiến (Hồ Chí Minh)", ""},
+                    {"Tuyên ngôn Độc lập (Hồ Chí Minh)", ""},
+                    {"Viết bài văn nghị luận về lời dạy của Bác", ""},
+                    {"Thảo luận về tư tưởng Hồ Chí Minh", ""}
+                });
+
+        createTopicWithLessons(grade8, semester1, 3, "Nhân vật và cách nhìn về cuộc sống", 12,
+                new String[][] {
+                    {"Hai đứa trẻ (Thạch Lam)", ""},
+                    {"Những đứa con trong gia đình (Nguyễn Thi)", ""},
+                    {"Chiếc lá cuối cùng (Ô Hen-ri)", ""},
+                    {"Viết văn nghị luận văn học", ""},
+                    {"Phân tích nhân vật văn học", ""}
+                });
+
+        // HỌC KỲ 2 - Lớp 8
+        createTopicWithLessons(grade8, semester2, 4, "Bức tranh lịch sử - văn hóa - con người", 10,
+                new String[][] {
+                    {"Đại cáo bình Ngô (Nguyễn Trãi)", ""},
+                    {"Thuật hoài (Nguyễn Trãi)", ""},
+                    {"Hịch tướng sĩ (Trần Quốc Tuấn)", ""},
+                    {"Viết bài văn bàn về giá trị lịch sử", ""},
+                    {"Thuyết trình về di sản văn hóa", ""}
+                });
+
+        createTopicWithLessons(grade8, semester2, 5, "Tản văn và truyện ngắn", 12,
+                new String[][] {
+                    {"Tràng giang (Huy Cận)", ""},
+                    {"Người lái đò sông Đà (Nguyễn Tuân)", ""},
+                    {"Vợ nhặt (Kim Lân)", ""},
+                    {"Viết bài văn phân tích tác phẩm", ""},
+                    {"Đọc diễn cảm đoạn văn", ""}
+                });
+
+        createTopicWithLessons(grade8, semester2, 6, "Kịch văn", 8,
+                new String[][] {
+                    {"Cô bé bán diêm (kịch) (Đoàn Hoàng Giang)", ""},
+                    {"Dế Mèn phiêu lưu ký (kịch)", ""},
+                    {"Viết kịch bản ngắn", ""},
+                    {"Đóng vai và thảo luận", ""}
+                });
+
+        log.info("Topics and Lessons created for Grade 8");
+    }
+
+    private void createTopicsAndLessonsForGrade9() {
+        Grade grade9 = gradeRepository.findAll().stream()
+                .filter(g -> g.getGradeName().equals("Lớp 9"))
+                .findFirst()
+                .orElse(null);
+
+        if (grade9 == null) {
+            log.warn("Grade 9 not found");
+            return;
+        }
+
+        Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(grade9.getGradeId())
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (curriculum == null) {
+            log.warn("No curriculum found for grade 9");
+            return;
+        }
+
+        CurriculumSemester semester1 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 1)
+                .orElse(null);
+
+        CurriculumSemester semester2 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 2)
+                .orElse(null);
+
+        if (semester1 == null || semester2 == null) {
+            log.warn("Semesters not found for grade 9");
+            return;
+        }
+
+        // HỌC KỲ 1 - Lớp 9
+        createTopicWithLessons(grade9, semester1, 1, "Tự hào về truyền thống dân tộc", 12,
+                new String[][] {
+                    {"Đất Việt (Nguyễn Khoa Điềm)", ""},
+                    {"Đồng chí (Chính Hữu)", ""},
+                    {"Tây Tiến (Quang Dũng)", ""},
+                    {"Viết bài văn nghị luận về truyền thống", ""},
+                    {"Thảo luận về giá trị truyền thống", ""}
+                });
+
+        createTopicWithLessons(grade9, semester1, 2, "Nghệ thuật kể chuyện", 10,
+                new String[][] {
+                    {"Làng (Kim Lân)", ""},
+                    {"Rừng xà nu (Nguyễn Trung Thành)", ""},
+                    {"Chiếc lược ngà (Nguyễn Quang Sáng)", ""},
+                    {"Viết bài văn phân tích nghệ thuật truyện", ""},
+                    {"Thuyết trình về tác phẩm văn học", ""}
+                });
+
+        createTopicWithLessons(grade9, semester1, 3, "Truyện Kiều - đỉnh cao văn học Việt Nam", 15,
+                new String[][] {
+                    {"Đoạn trường tân thanh (Truyện Kiều)", ""},
+                    {"Kiều ở lầu Ngưng Bích (Truyện Kiều)", ""},
+                    {"Kiều đến Lĩnh Nam (Truyện Kiều)", ""},
+                    {"Đoạn kết Truyện Kiều", ""},
+                    {"Viết bài văn nghị luận về Truyện Kiều", ""},
+                    {"Thảo luận về giá trị nhân văn Truyện Kiều", ""}
+                });
+
+        // HỌC KỲ 2 - Lớp 9
+        createTopicWithLessons(grade9, semester2, 4, "Thơ văn hiện thực", 10,
+                new String[][] {
+                    {"Sóng (Xuân Quỳnh)", ""},
+                    {"Đoàn thuyền đánh cá (Huy Cận)", ""},
+                    {"Người lái đò sông Đà (Nguyễn Tuân)", ""},
+                    {"Viết bài văn cảm nhận về tác phẩm", ""},
+                    {"Đọc diễn cảm thơ văn", ""}
+                });
+
+        createTopicWithLessons(grade9, semester2, 5, "Văn học hiện đại", 12,
+                new String[][] {
+                    {"Tức cảnh Pác Bó (Hồ Chí Minh)", ""},
+                    {"Việt Bắc (Tố Hữu)", ""},
+                    {"Hồn Trương Ba, da hàng thịt (Lưu Quang Vũ)", ""},
+                    {"Viết bài văn phê bình văn học", ""},
+                    {"Tranh luận về vấn đề văn học", ""}
+                });
+
+        createTopicWithLessons(grade9, semester2, 6, "Nhân - nghĩa - trí - dũng", 10,
+                new String[][] {
+                    {"Thuật hoài (Nguyễn Trãi)", ""},
+                    {"Đại cáo bình Ngô (Nguyễn Trãi)", ""},
+                    {"Bình Ngô đại cáo (Nguyễn Trãi)", ""},
+                    {"Viết bài văn về giá trị truyền thống", ""},
+                    {"Thuyết trình về tư tưởng Nguyễn Trãi", ""}
+                });
+
+        log.info("Topics and Lessons created for Grade 9");
     }
 
     private void createTopicsAndLessonsForGrade10() {
@@ -451,7 +824,219 @@ public class DataSample implements CommandLineRunner {
         log.info("Topics and Lessons created for Grade 10");
     }
 
-    private void createTopicWithLessons(Grade grade, CurriculumSemester semester, 
+    private void createTopicsAndLessonsForGrade11() {
+        Grade grade11 = gradeRepository.findAll().stream()
+                .filter(g -> g.getGradeName().equals("Lớp 11"))
+                .findFirst()
+                .orElse(null);
+
+        if (grade11 == null) {
+            log.warn("Grade 11 not found");
+            return;
+        }
+
+        Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(grade11.getGradeId())
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (curriculum == null) {
+            log.warn("No curriculum found for grade 11");
+            return;
+        }
+
+        CurriculumSemester semester1 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 1)
+                .orElse(null);
+
+        CurriculumSemester semester2 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 2)
+                .orElse(null);
+
+        if (semester1 == null || semester2 == null) {
+            log.warn("Semesters not found for grade 11");
+            return;
+        }
+
+        // HỌC KỲ 1 - Lớp 11
+        // Bài 1: THÔNG ĐIỆP TỪ THIÊN NHIÊN (TUỲ BÚT, TẢN VĂN)
+        createTopicWithLessons(grade11, semester1, 1, "Thông điệp từ thiên nhiên (Tùy bút, tản văn)", 15,
+                new String[][] {
+                    {"Ai đã đặt tên cho dòng sông? (Hoàng Phủ Ngọc Tường)", ""},
+                    {"Cái lá (Đỗ Phấn)", ""},
+                    {"Chiều xuân (Anh Thơ)", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Trăng sáng trên đầm sen (Chu Tự Thanh)", ""},
+                    {"Viết văn bản thuyết minh có lồng ghép một hay nhiều yếu tố như miêu tả, tự sự, biểu cảm, nghị luận", ""},
+                    {"Giới thiệu một tác phẩm văn học hoặc một tác phẩm nghệ thuật theo lựa chọn cá nhân", ""}
+                });
+
+        // Bài 2: HÀNH TRANG VÀO TƯƠNG LAI (VĂN BẢN NGHỊ LUẬN)
+        createTopicWithLessons(grade11, semester1, 2, "Hành trang vào tương lai (Văn bản nghị luận)", 15,
+                new String[][] {
+                    {"Một cây bút và một quyển sách có thể thay đổi thế giới (Ma-la-la Diu-sa-phdai)", ""},
+                    {"Người trẻ và những hành trang vào thế kỉ XXI (Đỗ Thị Ngọc Quyên, Nguyễn Đức Dũng)", ""},
+                    {"Công nghệ AI của hiện tại và tương lai", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Hình tượng con người chinh phục thế giới trong 'Ông già và biển cả' (Lê Lưu Oanh)", ""},
+                    {"Viết văn bản nghị luận về một vấn đề xã hội", ""},
+                    {"Trình bày ý kiến đánh giá, bình luận về một vấn đề xã hội", ""}
+                });
+
+        // Bài 3: KHÁT KHAO ĐOÀN TỤ (TRUYỆN THƠ)
+        createTopicWithLessons(grade11, semester1, 3, "Khát khao đoàn tụ (Truyện thơ)", 12,
+                new String[][] {
+                    {"Lời tiễn dặn (Trích Tiễn dặn người yêu – truyện thơ dân tộc Thái)", ""},
+                    {"Tú Uyên gặp Giáng Kiều (Trích Bích Câu kì ngộ – Vũ Quốc Trân)", ""},
+                    {"Người ngồi đợi trước hiên nhà (Huỳnh Như Phương)", ""},
+                    {"Thực hành tiếng Việt", ""}
+                });
+
+        // HỌC KỲ 2 - Lớp 11
+        // Bài 6: SỐNG VỚI BIỂN RỪNG BAO LA (TRUYỆN NGẮN)
+        createTopicWithLessons(grade11, semester2, 6, "Sống với biển rừng bao la (Truyện ngắn)", 15,
+                new String[][] {
+                    {"Chiếc sương (Bùi Hiển)", ""},
+                    {"Muối của rừng (Nguyễn Huy Thiệp)", ""},
+                    {"Tào phán Bẹch đơ thanh (Lỗ Bạch)", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Kiến và người (Trần Duy Phiên)", ""},
+                    {"Viết văn bản nghị luận về một vấn đề xã hội trong tác phẩm văn học", ""},
+                    {"Trình bày ý kiến về một vấn đề trong tác phẩm văn học và xã hội", ""}
+                });
+
+        // Bài 7: NHỮNG ĐIỀU TRÔNG THẤY (NGUYỄN DU VÀ TÁC PHẨM)
+        createTopicWithLessons(grade11, semester2, 7, "Những điều trông thấy (Nguyễn Du và tác phẩm)", 15,
+                new String[][] {
+                    {"Trao duyên (Trích Truyện Kiều – Nguyễn Du)", ""},
+                    {"Độc 'Tiểu Thanh kí' (Nguyễn Du)", ""},
+                    {"Kính gửi cụ Nguyễn Du (Tố Hữu)", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Thuý Kiều hầu rượu Hoạn Thư – Thúc Sinh (Trích Truyện Kiều – Nguyễn Du)", ""},
+                    {"Viết văn bản nghị luận về một vấn đề xã hội trong tác phẩm nghệ thuật hoặc tác phẩm văn học", ""},
+                    {"Trình bày ý kiến về một vấn đề xã hội trong tác phẩm nghệ thuật hoặc tác phẩm văn học", ""}
+                });
+
+        // Bài 8: CÁI TÔI – THẾ GIỚI ĐỘC ĐÁO (THƠ)
+        createTopicWithLessons(grade11, semester2, 8, "Cái tôi – Thế giới độc đáo (Thơ)", 10,
+                new String[][] {
+                    {"Nguyệt cầm (Xuân Diệu)", ""}
+                });
+
+        log.info("Topics and Lessons created for Grade 11");
+    }
+
+    private void createTopicsAndLessonsForGrade12() {
+        Grade grade12 = gradeRepository.findAll().stream()
+                .filter(g -> g.getGradeName().equals("Lớp 12"))
+                .findFirst()
+                .orElse(null);
+
+        if (grade12 == null) {
+            log.warn("Grade 12 not found");
+            return;
+        }
+
+        Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(grade12.getGradeId())
+                .stream()
+                .findFirst()
+                .orElse(null);
+
+        if (curriculum == null) {
+            log.warn("No curriculum found for grade 12");
+            return;
+        }
+
+        CurriculumSemester semester1 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 1)
+                .orElse(null);
+
+        CurriculumSemester semester2 = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 2)
+                .orElse(null);
+
+        if (semester1 == null || semester2 == null) {
+            log.warn("Semesters not found for grade 12");
+            return;
+        }
+
+        // HỌC KỲ 1 - Lớp 12
+        // Bài 1: NHỮNG SẮC ĐIỆU THI CA (THƠ CỔ ĐIỂN VÀ LÃNG MẠN)
+        createTopicWithLessons(grade12, semester1, 1, "Những sắc điệu thi ca (Thơ cổ điển và lãng mạn)", 15,
+                new String[][] {
+                    {"Hoàng Hạc lâu (Thôi Hiệu)", ""},
+                    {"Tràng giang (Huy Cận)", ""},
+                    {"Xuân Diệu (Hoài Thanh – Hoài Chân)", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Tiếng thơ (Lưu Trọng Lư)", ""},
+                    {"Viết bài văn nghị luận so sánh, đánh giá hai tác phẩm thơ", ""},
+                    {"So sánh, đánh giá hai tác phẩm thơ", ""}
+                });
+
+        // Bài 2: NHỮNG Ô CỬA NHÌN RA CUỘC SỐNG (TRUYỆN LÃNG MẠN VÀ HIỆN THỰC)
+        createTopicWithLessons(grade12, semester1, 2, "Những ô cửa nhìn ra cuộc sống (Truyện lãng mạn và hiện thực)", 15,
+                new String[][] {
+                    {"Lão Hạc (Nam Cao)", ""},
+                    {"Hai đứa trẻ (Thạch Lam)", ""},
+                    {"Lá Diêu Bông (Hoàng Cầm)", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Cuộc gặp gỡ tình cờ (Hi-gu-chi I-chi-y-ô)", ""},
+                    {"Viết bài văn nghị luận về một vấn đề có liên quan đến tuổi trẻ", ""},
+                    {"Trao đổi về một vấn đề liên quan đến cơ hội và thách thức đối với đất nước", ""}
+                });
+
+        // Bài 3: SÔNG NÚI LINH THIÊNG (TRUYỆN TRUYỀN KÌ, VĂN TẾ)
+        createTopicWithLessons(grade12, semester1, 3, "Sông núi linh thiêng (Truyện truyền kì, văn tế)", 12,
+                new String[][] {
+                    {"Chuyện chức phán sự đền Tản Viên (Nguyễn Dữ)", ""},
+                    {"Văn tế nghĩa sĩ Cần Giuộc (Nguyễn Đình Chiểu)", ""},
+                    {"Vịnh Tây Viên sơn (Cao Bá Quát)", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Trên đỉnh non Tản (Nguyễn Tuân)", ""},
+                    {"Viết bài văn nghị luận so sánh, đánh giá hai tác phẩm truyện, kí hoặc kịch", ""}
+                });
+
+        // HỌC KỲ 2 - Lớp 12
+        // Bài 6: TRONG THẾ GIỚI CỦA GIẤC MƠ (THƠ)
+        createTopicWithLessons(grade12, semester2, 6, "Trong thế giới của giấc mơ (Thơ)", 12,
+                new String[][] {
+                    {"Đây thôn Vĩ Dạ (Hàn Mặc Tử)", ""},
+                    {"Đàn ghi ta của Lor-ca (Thanh Thảo)", ""},
+                    {"San-vo-đo Đa-li và 'Sự dai dẳng của kí ức'", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Tự do (Pôn Ê-luy-a)", ""},
+                    {"Viết bài văn nghị luận về một vấn đề liên quan đến tuổi trẻ", ""},
+                    {"Trao đổi về một vấn đề liên quan đến cơ hội và thách thức đối với đất nước", ""}
+                });
+
+        // Bài 7: TRONG ÁNH ĐÈN THÀNH THỊ (TIỂU THUYẾT HIỆN ĐẠI)
+        createTopicWithLessons(grade12, semester2, 7, "Trong ánh đèn thành thị (Tiểu thuyết hiện đại)", 15,
+                new String[][] {
+                    {"Hai quan niệm về gia đình và xã hội (Trích Số đỏ – Vũ Trọng Phụng)", ""},
+                    {"Ở Va-xan (Uy-li-am Thác-cơ-rây)", ""},
+                    {"Ấn Đài đầu thế kỉ XX (Đoàn Thị Tĩnh)", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Ngày 30 Tết (Trích Mùa lá rụng trong vườn – Ma Văn Kháng)", ""},
+                    {"Viết báo cáo kết quả của bài tập dự án về một vấn đề xã hội", ""},
+                    {"Trình bày báo cáo kết quả bài tập dự án về một vấn đề xã hội", ""}
+                });
+
+        // Bài 8: TRĂNG XƯA, HẠC CŨ VỚI XUÂN NÀY... (TÁC GIẢ HỒ CHÍ MINH VÀ VĂN BẢN NGHỊ LUẬN)
+        createTopicWithLessons(grade12, semester2, 8, "Trăng xưa, hạc cũ với xuân nay... (Tác giả Hồ Chí Minh và văn bản nghị luận)", 18,
+                new String[][] {
+                    {"Tuyên ngôn Độc lập (Hồ Chí Minh)", ""},
+                    {"Nguyễn Trãi (Hồ Chí Minh)", ""},
+                    {"Giá trị của tập 'Truyện và kí' (Nguyễn Ái Quốc) (Phạm Huy Thông)", ""},
+                    {"Thực hành tiếng Việt", ""},
+                    {"Những trò lố hay là Va-ren và Phan Bội Châu (Nguyễn Ái Quốc)", ""},
+                    {"Cảnh rừng Việt Bắc (Hồ Chí Minh)", ""},
+                    {"Viết bài phát biểu trong lễ phát động một phong trào hoặc một hoạt động xã hội", ""}
+                });
+
+        log.info("Topics and Lessons created for Grade 12");
+    }
+
+    private void createTopicWithLessons(Grade grade, CurriculumSemester semester,
                                        int topicOrder, String topicName, int periodsAllocated,
                                        String[][] lessonsData) {
         Topic topic = Topic.builder()
@@ -483,76 +1068,6 @@ public class DataSample implements CommandLineRunner {
         log.info("Created Topic: {} with {} lessons", topicName, lessonsData.length);
     }
 
-    private void createSimpleLessonsForOtherGrades() {
-        // Lớp 6
-        createLessonsForGrade("Lớp 6", new String[] {
-                "Truyện cổ tích", "Thần thoại về người anh hùng", "Văn bản tự sự",
-                "Văn bản thông tin", "Truyện kể", "Văn bản miêu tả",
-                "Thơ về quê hương", "Truyện ngụ ngôn", "Văn bản biểu cảm",
-                "Tục ngữ - Ca dao", "Văn bản giới thiệu", "Thơ thiếu nhi",
-                "Truyện truyền thuyết", "Văn bản hướng dẫn", "Kể chuyện về gia đình",
-                "Thơ về thiên nhiên", "Truyện cổ dân gian", "Văn bản mô tả sự vật",
-                "Ca dao Việt Nam", "Văn bản kể về kỷ niệm"
-        });
-
-        // Lớp 7
-        createLessonsForGrade("Lớp 7", new String[] {
-                "Văn bản tự sự về người", "Thơ về thiên nhiên", "Văn bản thuyết minh",
-                "Truyện dân gian", "Kịch", "Văn bản nghị luận đơn giản",
-                "Thơ tứ tuyệt", "Truyện cười dân gian", "Văn bản biểu cảm",
-                "Thành ngữ - Tục ngữ", "Văn bản giới thiệu sách", "Thơ về tình cảm gia đình",
-                "Truyện ngắn thiếu nhi", "Văn bản thuyết minh về hiện tượng", "Viết thư",
-                "Thơ ca ngợi thiên nhiên", "Kịch ngắn", "Văn bản tự sự về sự kiện",
-                "Ca dao về lao động", "Nghị luận về đạo đức"
-        });
-
-        // Lớp 8
-        createLessonsForGrade("Lớp 8", new String[] {
-                "Văn bản tự sự về sự kiện", "Thơ Đường luật", "Văn bản nghị luận",
-                "Văn bản thuyết minh về sự vật", "Tiểu thuyết", "Kịch hiện đại",
-                "Thơ lục bát", "Truyện ngắn", "Văn bản biểu cảm",
-                "Phong cách ngôn ngữ", "Văn bản công vụ - Đơn từ", "Thơ về quê hương đất nước",
-                "Truyện ngắn về tuổi học trò", "Văn bản nghị luận xã hội", "Kịch lịch sử",
-                "Thơ hiện đại Việt Nam", "Văn xuôi tự sự", "Nghị luận văn học",
-                "Thơ ca ngợi anh hùng", "Văn bản báo chí"
-        });
-
-        // Lớp 9
-        createLessonsForGrade("Lớp 9", new String[] {
-                "Văn học dân gian Việt Nam", "Thơ hiện đại Việt Nam", "Văn bản nghị luận xã hội",
-                "Truyện ngắn Việt Nam hiện đại", "Kịch Việt Nam", "Thơ trung đại Việt Nam",
-                "Văn xuôi nghị luận", "Tiểu thuyết hiện đại", "Nghệ thuật nói chuyện",
-                "Nghệ thuật viết bài văn nghị luận", "Truyện Kiều - Nguyễn Du", "Thơ Hồ Chí Minh",
-                "Truyện ngắn Nam Cao", "Văn bản nghị luận văn học", "Kịch Lưu Quang Vũ",
-                "Thơ Xuân Diệu", "Tiểu thuyết Ngô Tất Tố", "Văn xuôi trữ tình",
-                "Thơ Tố Hữu", "Nghị luận về vấn đề xã hội"
-        });
-
-        // Lớp 10 - ĐÃ TẠO CHI TIẾT Ở TRÊN
-        // Skip lớp 10 vì đã tạo Topics và Lessons chi tiết
-
-        // Lớp 11
-        createLessonsForGrade("Lớp 11", new String[] {
-                "Văn học dân gian Việt Nam", "Thơ văn lãng mạn Việt Nam", "Văn học hiện thực Việt Nam",
-                "Truyện ngắn hiện đại", "Tiểu thuyết Việt Nam", "Kịch văn Việt Nam",
-                "Thơ hiện đại Việt Nam", "Nghị luận văn học", "Văn xuôi trữ tình",
-                "Báo chí - Tạp chí", "Truyện Kiều - Phân tích chuyên sâu", "Thơ Nguyễn Bính",
-                "Truyện ngắn Thạch Lam", "Văn bản nghị luận phê bình", "Kịch Nguyễn Huy Tưởng",
-                "Thơ Hoàng Cầm", "Tiểu thuyết Tô Hoài", "Văn xuôi Nam Cao",
-                "Thơ Quang Dũng", "Nghị luận về văn hóa"
-        });
-
-        // Lớp 12
-        createLessonsForGrade("Lớp 12", new String[] {
-                "Văn học Việt Nam từ 1945 đến 1975", "Thơ ca kháng chiến", "Văn học miền Nam trước 1975",
-                "Truyện ngắn đương đại", "Tiểu thuyết chiến tranh", "Hồi ký - Tự truyện",
-                "Thơ ca đương đại", "Kịch đương đại", "Văn học sau 1975",
-                "Nghị luận văn học - xã hội", "Số đỏ - Vũ Trọng Phụng", "Thơ Xuân Diệu thời kỳ mới",
-                "Truyện ngắn Nguyễn Minh Châu", "Văn bản nghị luận phê bình văn học", "Kịch Lưu Quang Vũ",
-                "Thơ Nguyễn Duy", "Tiểu thuyết Bảo Ninh", "Hồi ký Tô Hoài",
-                "Thơ Hữu Thỉnh", "Nghị luận về thời đại"
-        });
-    }
 
     private void createLessonsForGrade(String gradeName, String[] lessonNames) {
         Grade grade = gradeRepository.findAll().stream()

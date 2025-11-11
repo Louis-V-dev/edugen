@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Plus, X, Edit, Trash2, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, X, Edit, Trash2, ChevronLeft, ChevronRight, Filter } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useMatrixDetails } from '../../../hooks/useMatrixDetails';
@@ -52,6 +52,11 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
 
+  // Filter state for client-side filtering
+  const [filterQuestionTypeId, setFilterQuestionTypeId] = useState<number | undefined>(undefined);
+  const [filterSkillId, setFilterSkillId] = useState<number | undefined>(undefined);
+  const [filterLevelId, setFilterLevelId] = useState<number | undefined>(undefined);
+
   useEffect(() => {
     if (isOpen) {
       // Use searchMatrixDetails with pagination for this specific matrix
@@ -84,6 +89,25 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   const totalQuestions = useMemo(() => {
     return matrixDetails.reduce((sum, d) => sum + d.quantity, 0);
   }, [matrixDetails]);
+
+  // Client-side filtering for questionTypeId, skillId and levelId (backend doesn't support these filters)
+  const filteredDetails = useMemo(() => {
+    return matrixDetails.filter(detail => {
+      // Filter by questionTypeId if selected
+      if (filterQuestionTypeId && detail.questionTypeId !== filterQuestionTypeId) {
+        return false;
+      }
+      // Filter by skillId if selected
+      if (filterSkillId && detail.skillId !== filterSkillId) {
+        return false;
+      }
+      // Filter by levelId if selected
+      if (filterLevelId && detail.levelId !== filterLevelId) {
+        return false;
+      }
+      return true;
+    });
+  }, [matrixDetails, filterQuestionTypeId, filterSkillId, filterLevelId]);
 
   const handlePageChange = (newPage: number) => {
     setCurrentPage(newPage);
@@ -243,6 +267,18 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     return level ? level.name : `ID: ${levelId}`;
   };
 
+  const getQuestionTypeName = (questionTypeId: number | null | undefined) => {
+    if (!questionTypeId) return '-';
+    const qt = questionTypes.find(q => q.id === questionTypeId);
+    return qt ? (qt.displayName || qt.name) : `ID: ${questionTypeId}`;
+  };
+
+  const getSkillName = (skillId: number | null | undefined) => {
+    if (!skillId) return '-';
+    const skill = skills.find(s => s.id === skillId);
+    return skill ? skill.name : `ID: ${skillId}`;
+  };
+
   if (!isOpen) return null;
 
   return (
@@ -287,20 +323,87 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
             </div>
           </div>
 
-          {/* Actions Bar */}
-          <div className="px-6 py-3 bg-white border-b border-gray-200 flex items-center justify-between">
-            <h3 className="text-lg font-semibold text-gray-900">
-              Chi tiết phân bổ ({pageData?.totalElements || 0})
-            </h3>
-            <div className="flex gap-2">
+          {/* Actions Bar with Filters */}
+          <div className="px-6 py-4 bg-gradient-to-r from-gray-50 to-gray-100 border-b border-gray-200">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">
+                Chi tiết phân bổ ({filteredDetails.length}/{pageData?.totalElements || 0})
+              </h3>
               <Button
                 size="sm"
                 onClick={handleCreate}
-                className="flex items-center gap-2"
+                className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white shadow-md"
               >
                 <Plus className="h-4 w-4" />
                 Thêm chi tiết
               </Button>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+              <div className="flex items-center gap-2 mb-3">
+                <Filter className="h-4 w-4 text-blue-600" />
+                <span className="text-sm font-semibold text-gray-700">Bộ lọc</span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                    Loại câu hỏi
+                  </label>
+                  <select
+                    value={filterQuestionTypeId || ''}
+                    onChange={(e) => setFilterQuestionTypeId(e.target.value ? Number(e.target.value) : undefined)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-md shadow-sm hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                  >
+                    <option value="">Tất cả</option>
+                    {questionTypes
+                      .filter((qt: any) => qt.isActive && !qt.isDeleted)
+                      .map((qt: any) => (
+                        <option key={qt.id} value={qt.id}>
+                          {qt.displayName || qt.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                    Loại kỹ năng
+                  </label>
+                  <select
+                    value={filterSkillId || ''}
+                    onChange={(e) => setFilterSkillId(e.target.value ? Number(e.target.value) : undefined)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-md shadow-sm hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                  >
+                    <option value="">Tất cả</option>
+                    {skills
+                      .filter((s: any) => s.status === 'active')
+                      .map((s: any) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-medium text-gray-600 mb-1.5">
+                    Mức độ
+                  </label>
+                  <select
+                    value={filterLevelId || ''}
+                    onChange={(e) => setFilterLevelId(e.target.value ? Number(e.target.value) : undefined)}
+                    className="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-md shadow-sm hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
+                  >
+                    <option value="">Tất cả</option>
+                    {levels
+                      .filter((l: any) => !l.isDeleted && l.isActive)
+                      .map((l: any) => (
+                        <option key={l.id} value={l.id}>
+                          {l.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              </div>
             </div>
           </div>
 
@@ -324,10 +427,14 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
               <div className="p-8 text-center text-gray-500">
                 <div className="animate-pulse">Đang tải...</div>
               </div>
-            ) : matrixDetails.length === 0 ? (
+            ) : filteredDetails.length === 0 ? (
               <div className="p-12 text-center text-gray-500">
                 <p className="text-lg font-medium mb-2">Chưa có chi tiết nào</p>
-                <p className="text-sm">Hãy thêm chi tiết phân bổ câu hỏi cho ma trận này.</p>
+                <p className="text-sm">
+                  {matrixDetails.length > 0
+                    ? 'Không tìm thấy chi tiết phù hợp với bộ lọc. Hãy thử thay đổi bộ lọc.'
+                    : 'Hãy thêm chi tiết phân bổ câu hỏi cho ma trận này.'}
+                </p>
               </div>
             ) : (
               <>
@@ -342,6 +449,12 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                           Chủ đề
                         </th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Loại câu hỏi
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                          Kỹ năng
+                        </th>
+                        <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                           Mức độ
                         </th>
                         <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -353,13 +466,19 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                       </tr>
                     </thead>
                     <tbody className="bg-white divide-y divide-gray-200">
-                      {matrixDetails.map((detail, index) => (
+                      {filteredDetails.map((detail, index) => (
                         <tr key={detail.id} className="hover:bg-gray-50">
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                             {currentPage * pageSize + index + 1}
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                             {detail.topicName ?? getTopicName(detail.topicId)}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                            {detail.questionTypeName ?? getQuestionTypeName(detail.questionTypeId)}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
+                            {detail.skillName ?? getSkillName(detail.skillId)}
                           </td>
                           <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
                             {getLevelName(detail.levelId)}

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Plus, RefreshCcw, Edit, Trash2, X, Filter, BookOpen } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { Plus, RefreshCcw, Edit, Trash2, X, Filter, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useTopics } from '../../../hooks/useTopics';
@@ -49,6 +49,10 @@ export const TopicManagement = () => {
   // Lesson management modal
   const [selectedTopicForLessons, setSelectedTopicForLessons] = useState<TopicResponse | null>(null);
   const [isLessonModalOpen, setIsLessonModalOpen] = useState(false);
+
+  // Pagination states
+  const [currentPage, setCurrentPage] = useState(1);
+  const [itemsPerPage, setItemsPerPage] = useState(10);
 
   useEffect(() => {
     fetchTopics();
@@ -117,14 +121,52 @@ export const TopicManagement = () => {
     }
   };
 
+  // Filtered topics based on current filters
+  const filteredTopics = useMemo(() => {
+    return topics.filter(topic => {
+      if (filterGradeId > 0 && topic.gradeId !== filterGradeId) {
+        return false;
+      }
+      if (filterSemesterId > 0 && topic.curriculumSemesterId !== filterSemesterId) {
+        return false;
+      }
+      return true;
+    });
+  }, [topics, filterGradeId, filterSemesterId]);
+
+  // Pagination calculations
+  const totalPages = Math.ceil(filteredTopics.length / itemsPerPage);
+  const startIndex = (currentPage - 1) * itemsPerPage;
+  const endIndex = startIndex + itemsPerPage;
+  const paginatedTopics = filteredTopics.slice(startIndex, endIndex);
+
+  // Reset to page 1 when filters change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [filterGradeId, filterSemesterId]);
+
   const handleFilter = () => {
     fetchTopics(filterGradeId > 0 ? filterGradeId : undefined, filterSemesterId > 0 ? filterSemesterId : undefined);
+    setCurrentPage(1);
   };
 
   const handleClearFilter = () => {
     setFilterGradeId(0);
     setFilterSemesterId(0);
+    setCurrentPage(1);
     fetchTopics();
+  };
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      setCurrentPage(newPage);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  };
+
+  const handlePageSizeChange = (newSize: number) => {
+    setItemsPerPage(newSize);
+    setCurrentPage(1);
   };
 
   const handleManageLessons = (topic: TopicResponse) => {
@@ -326,17 +368,17 @@ export const TopicManagement = () => {
                     Đang tải...
                   </td>
                 </tr>
-              ) : topics.length === 0 ? (
+              ) : filteredTopics.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="px-6 py-8 text-center text-gray-500">
-                    Không có chủ đề nào
+                    {topics.length === 0 ? 'Không có chủ đề nào' : 'Không tìm thấy chủ đề phù hợp với bộ lọc'}
                   </td>
                 </tr>
               ) : (
-                topics.map((topic, index) => (
+                paginatedTopics.map((topic, index) => (
                   <tr key={topic.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                      {index + 1}
+                      {startIndex + index + 1}
                     </td>
                     <td className="px-6 py-4 text-sm text-gray-900">
                       <div className="font-medium">{topic.topicName}</div>
@@ -390,6 +432,78 @@ export const TopicManagement = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Pagination Controls */}
+        {totalPages > 1 && (
+          <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <span className="text-sm text-gray-700">
+                Hiển thị {startIndex + 1} - {Math.min(endIndex, filteredTopics.length)} trong tổng số {filteredTopics.length}
+              </span>
+              <select
+                value={itemsPerPage}
+                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                className="px-2 py-1 border border-gray-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value={5}>5 / trang</option>
+                <option value={10}>10 / trang</option>
+                <option value={20}>20 / trang</option>
+                <option value={50}>50 / trang</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(currentPage - 1)}
+                disabled={currentPage === 1}
+                className="flex items-center gap-1"
+              >
+                <ChevronLeft className="h-4 w-4" />
+                Trước
+              </Button>
+
+              <div className="flex gap-1">
+                {Array.from({ length: Math.min(5, totalPages) }, (_, i) => {
+                  let pageNum;
+                  if (totalPages <= 5) {
+                    pageNum = i + 1;
+                  } else if (currentPage < 3) {
+                    pageNum = i + 1;
+                  } else if (currentPage > totalPages - 3) {
+                    pageNum = totalPages - 4 + i;
+                  } else {
+                    pageNum = currentPage - 2 + i;
+                  }
+
+                  return (
+                    <Button
+                      key={pageNum}
+                      variant={currentPage === pageNum ? 'primary' : 'outline'}
+                      size="sm"
+                      onClick={() => handlePageChange(pageNum)}
+                      className="min-w-[2.5rem]"
+                    >
+                      {pageNum}
+                    </Button>
+                  );
+                })}
+              </div>
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => handlePageChange(currentPage + 1)}
+                disabled={currentPage >= totalPages}
+                className="flex items-center gap-1"
+              >
+                Sau
+                <ChevronRight className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Create/Edit Form Modal */}
