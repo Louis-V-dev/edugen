@@ -7,7 +7,7 @@ import fpt.edugen_be.dto.response.MatrixDetailResponse;
 import fpt.edugen_be.entity.*;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.*;
-import fpt.edugen_be.repository.specification.MatrixDetailSpecification;
+import fpt.edugen_be.specification.MatrixDetailSpecification;
 import fpt.edugen_be.service.MatrixDetailService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

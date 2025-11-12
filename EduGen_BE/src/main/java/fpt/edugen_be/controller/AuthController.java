@@ -1,21 +1,23 @@
 package fpt.edugen_be.controller;
-
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.AuthConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.GenerateRequest;
 import fpt.edugen_be.dto.request.LoginRequest;
 import fpt.edugen_be.dto.response.AuthResponseDTO;
 import fpt.edugen_be.service.AuthService;
+import fpt.edugen_be.service.GeminiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+@Slf4j
 @RestController
 @Tag(name = AuthConstant.SWAGGER_TAG_NAME, description = AuthConstant.SWAGGER_TAG_DESCRIPTION)
 @RequestMapping(AuthConstant.API_BASE_PATH)
@@ -23,6 +25,17 @@ import org.springframework.web.bind.annotation.RestController;
 public class AuthController {
 
     private final AuthService authService;
+
+
+    private final GeminiService geminiService;
+
+    @PostMapping("/generate")
+    public ResponseEntity<ApiResponse<String>> generateQuestions(
+            @RequestBody GenerateRequest generateRequest) {
+            geminiService.generateAndSaveQuestion(generateRequest);
+            String message = String.format("Đã gửi yêu cầu tạo %d câu hỏi thành công!", generateRequest.getCount());
+            return ResponseEntity.ok(ApiResponse.success(message));
+    }
 
     @Operation(summary = "Đăng nhập người dùng", description = "Xác thực người dùng và trả về JWT token nếu thành công.")
     @PostMapping("/login")

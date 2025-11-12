@@ -10,7 +10,7 @@ import fpt.edugen_be.entity.Matrix;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.MatrixRepository;
-import fpt.edugen_be.repository.specification.MatrixSpecification;
+import fpt.edugen_be.specification.MatrixSpecification;
 import fpt.edugen_be.service.MatrixService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

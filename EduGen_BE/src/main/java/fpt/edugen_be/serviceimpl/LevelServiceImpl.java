@@ -94,6 +94,11 @@ public class LevelServiceImpl implements LevelService {
         return toResponse(restoredLevel);
     }
 
+    @Override
+    public Level findLevelByName(String name) {
+        return levelRepository.findByName(name).orElse(null);
+    }
+
     private Level toEntity(LevelRequest request) {
         return Level.builder()
                 .name(request.getName())

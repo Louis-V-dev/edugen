@@ -6,8 +6,9 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
+import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
+
 
 @Data
 @Builder
@@ -22,6 +23,8 @@ public class CreationQuestionRequest {
     String questionText;
 
     String explanationText;
+
+    BigDecimal points;
 
     String imgUrl;
 

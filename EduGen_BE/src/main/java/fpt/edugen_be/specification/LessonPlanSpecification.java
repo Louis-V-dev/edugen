@@ -1,4 +1,4 @@
-package fpt.edugen_be.repository.specification;
+package fpt.edugen_be.specification;
 
 import fpt.edugen_be.entity.Grade;
 import fpt.edugen_be.entity.LessonPlan;

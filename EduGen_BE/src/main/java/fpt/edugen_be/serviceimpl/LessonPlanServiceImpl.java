@@ -15,7 +15,7 @@ import fpt.edugen_be.mapper.LessonPlanMapper;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LessonPlanRepository;
 import fpt.edugen_be.repository.LessonRepository;
-import fpt.edugen_be.repository.specification.LessonPlanSpecification;
+import fpt.edugen_be.specification.LessonPlanSpecification;
 import fpt.edugen_be.service.LessonPlanService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
