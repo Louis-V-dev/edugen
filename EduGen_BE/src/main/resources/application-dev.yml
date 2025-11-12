@@ -21,9 +21,11 @@ spring:
       minimum-idle: 2
       connection-timeout: 30000
 
+
+
   jpa:
     hibernate:
-      ddl-auto: update # Changed from create-drop to update to preserve data between restarts
+      ddl-auto: create-drop
     show-sql: false
     properties:
       hibernate:
@@ -34,6 +36,15 @@ spring:
           time_zone: Asia/Ho_Chi_Minh
     defer-datasource-initialization: true
 
+gemini:
+  api-key: ${GEMINI_API_KEY}
+  model: gemini-2.5-flash
+  temperature: 0.7
+  max-output-tokens: 1024
+  top-p: 0.95
+  retry-attempts: 10
+  retry-delay-ms: 5000
+  retry-multiplier: 2.0
 server:
   port: ${APP_PORT:8080}
 
