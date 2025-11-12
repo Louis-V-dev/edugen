@@ -7,11 +7,10 @@ export interface SkillResponse {
   status: string;
 }
 
-// Fallback static list mimicking backend SkillType enum with better display names
+// Fallback static list mimicking backend SkillEnums (READING, WRITING)
 const FALLBACK_SKILLS: SkillResponse[] = [
   { id: 1, name: 'Đọc', status: 'active' },
   { id: 2, name: 'Viết', status: 'active' },
-  { id: 3, name: 'Nói và Nghe', status: 'active' },
 ];
 
 export const useSkills = () => {
