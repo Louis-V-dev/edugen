@@ -51,14 +51,3 @@ server:
 app:
   data-sample:
     enabled: ${DATA_SAMPLE_ENABLED:true} # Set to false to disable automatic data sample creation
-
-# Gemini (Generative Language) settings - allow overriding via environment variables
-gemini:
-  api-key: ${GEMINI_API_KEY:}
-  model: ${GEMINI_MODEL:gemini-2.5-flash}
-  temperature: ${GEMINI_TEMPERATURE:0.7}
-  max-output-tokens: ${GEMINI_MAX_OUTPUT_TOKENS:1024}
-  top-p: ${GEMINI_TOP_P:0.95}
-  retry-attempts: ${GEMINI_RETRY_ATTEMPTS:3}
-  retry-delay-ms: ${GEMINI_RETRY_DELAY_MS:2000}
-  retry-multiplier: ${GEMINI_RETRY_MULTIPLIER:2.0}
