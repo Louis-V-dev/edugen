@@ -5,7 +5,7 @@ import { Input } from '../../../components/common/Input';
 import { useMatrices } from '../../../hooks/useMatrices';
 import { useGrades } from '../../../hooks/useGrades';
 import { MatrixDetailsModal } from '../../../components/feature/matrix/MatrixDetailsModal';
-import type { MatrixResponse, MatrixRequest } from '../../../types';
+import type { MatrixResponse, MatrixRequest, MatrixPercentageRequest } from '../../../types';
 
 interface MatrixForm extends MatrixRequest {
   id?: number;
@@ -35,7 +35,24 @@ export const MatrixManagement = () => {
     gradeId: 0,
     name: '',
     totalQuestions: 0,
+    percentage: null,
   });
+
+  // State for percentage form
+  const [percentageData, setPercentageData] = useState<MatrixPercentageRequest>({
+    percentageReading: null,
+    percentageWriting: null,
+    percentageRecognition: null,
+    percentageUnderstanding: null,
+    percentageApplication: null,
+    percentageHighApplication: null,
+    percentageMultipleChoice: null,
+    percentageEssay: null,
+    totalScore: null,
+  });
+
+  // State to toggle percentage form
+  const [showPercentageForm, setShowPercentageForm] = useState(false);
 
   // State for matrix details modal
   const [selectedMatrix, setSelectedMatrix] = useState<MatrixResponse | null>(null);
@@ -99,7 +116,20 @@ export const MatrixManagement = () => {
       gradeId: 0,
       name: '',
       totalQuestions: 0,
+      percentage: null,
     });
+    setPercentageData({
+      percentageReading: null,
+      percentageWriting: null,
+      percentageRecognition: null,
+      percentageUnderstanding: null,
+      percentageApplication: null,
+      percentageHighApplication: null,
+      percentageMultipleChoice: null,
+      percentageEssay: null,
+      totalScore: null,
+    });
+    setShowPercentageForm(false);
     setIsFormOpen(true);
   };
 
@@ -110,7 +140,35 @@ export const MatrixManagement = () => {
       gradeId: matrix.gradeId,
       name: matrix.name,
       totalQuestions: matrix.totalQuestions,
+      percentage: matrix.percentage || null,
     });
+    if (matrix.percentage) {
+      setPercentageData({
+        percentageReading: matrix.percentage.percentageReading || null,
+        percentageWriting: matrix.percentage.percentageWriting || null,
+        percentageRecognition: matrix.percentage.percentageRecognition || null,
+        percentageUnderstanding: matrix.percentage.percentageUnderstanding || null,
+        percentageApplication: matrix.percentage.percentageApplication || null,
+        percentageHighApplication: matrix.percentage.percentageHighApplication || null,
+        percentageMultipleChoice: matrix.percentage.percentageMultipleChoice || null,
+        percentageEssay: matrix.percentage.percentageEssay || null,
+        totalScore: matrix.percentage.totalScore || null,
+      });
+      setShowPercentageForm(true);
+    } else {
+      setPercentageData({
+        percentageReading: null,
+        percentageWriting: null,
+        percentageRecognition: null,
+        percentageUnderstanding: null,
+        percentageApplication: null,
+        percentageHighApplication: null,
+        percentageMultipleChoice: null,
+        percentageEssay: null,
+        totalScore: null,
+      });
+      setShowPercentageForm(false);
+    }
     setIsFormOpen(true);
   };
 
@@ -135,6 +193,38 @@ export const MatrixManagement = () => {
     setSelectedMatrix(null);
   };
 
+  // Validate percentage totals
+  const validatePercentage = (percentage: MatrixPercentageRequest): boolean => {
+    if (!percentage) return true; // Optional field
+
+    // Validate tổng % theo Kỹ năng
+    const totalSkill = (percentage.percentageReading || 0) + (percentage.percentageWriting || 0);
+    if (Math.abs(totalSkill - 100) > 0.01) {
+      alert(`Tổng tỉ lệ % theo Kỹ năng phải bằng 100%. Hiện tại: ${totalSkill.toFixed(2)}%`);
+      return false;
+    }
+
+    // Validate tổng % theo Mức độ nhận thức
+    const totalLevel =
+      (percentage.percentageRecognition || 0) +
+      (percentage.percentageUnderstanding || 0) +
+      (percentage.percentageApplication || 0) +
+      (percentage.percentageHighApplication || 0);
+    if (Math.abs(totalLevel - 100) > 0.01) {
+      alert(`Tổng tỉ lệ % theo Mức độ nhận thức phải bằng 100%. Hiện tại: ${totalLevel.toFixed(2)}%`);
+      return false;
+    }
+
+    // Validate tổng % theo Loại câu hỏi
+    const totalQuestionType = (percentage.percentageMultipleChoice || 0) + (percentage.percentageEssay || 0);
+    if (Math.abs(totalQuestionType - 100) > 0.01) {
+      alert(`Tổng tỉ lệ % theo Loại câu hỏi phải bằng 100%. Hiện tại: ${totalQuestionType.toFixed(2)}%`);
+      return false;
+    }
+
+    return true;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -153,12 +243,29 @@ export const MatrixManagement = () => {
       return;
     }
 
+    // Validate percentage nếu có
+    let percentageToSend: MatrixPercentageRequest | null = null;
+    if (showPercentageForm) {
+      // Check if at least one field is filled
+      const hasAnyValue = Object.values(percentageData).some(
+        (value) => value !== null && value !== undefined && value !== 0
+      );
+
+      if (hasAnyValue) {
+        if (!validatePercentage(percentageData)) {
+          return;
+        }
+        percentageToSend = { ...percentageData };
+      }
+    }
+
     setSubmitting(true);
     try {
       const requestData: MatrixRequest = {
         gradeId: formData.gradeId,
         name: formData.name.trim(),
         totalQuestions: formData.totalQuestions,
+        percentage: percentageToSend,
       };
 
       if (formMode === 'create') {
@@ -166,14 +273,38 @@ export const MatrixManagement = () => {
         if (created) {
           setIsFormOpen(false);
           setEditingMatrix(null);
-          setFormData({ gradeId: 0, name: '', totalQuestions: 0 });
+          setFormData({ gradeId: 0, name: '', totalQuestions: 0, percentage: null });
+          setPercentageData({
+            percentageReading: null,
+            percentageWriting: null,
+            percentageRecognition: null,
+            percentageUnderstanding: null,
+            percentageApplication: null,
+            percentageHighApplication: null,
+            percentageMultipleChoice: null,
+            percentageEssay: null,
+            totalScore: null,
+          });
+          setShowPercentageForm(false);
         }
       } else if (editingMatrix) {
         const updated = await updateMatrix(editingMatrix.id, requestData);
         if (updated) {
           setIsFormOpen(false);
           setEditingMatrix(null);
-          setFormData({ gradeId: 0, name: '', totalQuestions: 0 });
+          setFormData({ gradeId: 0, name: '', totalQuestions: 0, percentage: null });
+          setPercentageData({
+            percentageReading: null,
+            percentageWriting: null,
+            percentageRecognition: null,
+            percentageUnderstanding: null,
+            percentageApplication: null,
+            percentageHighApplication: null,
+            percentageMultipleChoice: null,
+            percentageEssay: null,
+            totalScore: null,
+          });
+          setShowPercentageForm(false);
         }
       }
     } catch (err) {
@@ -182,6 +313,24 @@ export const MatrixManagement = () => {
     } finally {
       setSubmitting(false);
     }
+  };
+
+  // Calculate totals for display
+  const calculateSkillTotal = () => {
+    return (percentageData.percentageReading || 0) + (percentageData.percentageWriting || 0);
+  };
+
+  const calculateLevelTotal = () => {
+    return (
+      (percentageData.percentageRecognition || 0) +
+      (percentageData.percentageUnderstanding || 0) +
+      (percentageData.percentageApplication || 0) +
+      (percentageData.percentageHighApplication || 0)
+    );
+  };
+
+  const calculateQuestionTypeTotal = () => {
+    return (percentageData.percentageMultipleChoice || 0) + (percentageData.percentageEssay || 0);
   };
 
   const getGradeName = (gradeId: number) => {
@@ -462,7 +611,7 @@ export const MatrixManagement = () => {
           <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
             <div className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" onClick={() => setIsFormOpen(false)} />
 
-            <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-lg sm:w-full">
+            <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full">
               <form onSubmit={handleSubmit}>
                 {/* Header */}
                 <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
@@ -525,6 +674,249 @@ export const MatrixManagement = () => {
                       required
                     />
                   </div>
+
+                  {/* Toggle để hiển thị form phần trăm */}
+                  <div className="pt-4 border-t border-gray-200">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={showPercentageForm}
+                        onChange={(e) => setShowPercentageForm(e.target.checked)}
+                        className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                      />
+                      <span className="text-sm font-medium text-gray-700">
+                        Thiết lập tỉ lệ phần trăm thủ công
+                      </span>
+                    </label>
+                    <p className="text-xs text-gray-500 mt-1 ml-6">
+                      Nếu không chọn, hệ thống sẽ tự động tính phần trăm dựa trên số lượng câu hỏi đã phân bổ
+                    </p>
+                  </div>
+
+                  {/* Form nhập phần trăm */}
+                  {showPercentageForm && (
+                    <div className="pt-4 border-t border-gray-200 space-y-4 bg-gray-50 p-4 rounded-lg">
+                      <h4 className="text-sm font-semibold text-gray-900 mb-3">
+                        Tỉ lệ phần trăm (Tổng phải bằng 100%)
+                      </h4>
+
+                      {/* Theo Kỹ năng */}
+                      <div className="space-y-2">
+                        <label className="text-xs font-semibold text-gray-700">Theo Kỹ năng:</label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">
+                              % Đọc
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              value={percentageData.percentageReading || ''}
+                              onChange={(e) =>
+                                setPercentageData({
+                                  ...percentageData,
+                                  percentageReading: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              className="text-sm"
+                              placeholder="0.0"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">
+                              % Viết
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              value={percentageData.percentageWriting || ''}
+                              onChange={(e) =>
+                                setPercentageData({
+                                  ...percentageData,
+                                  percentageWriting: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              className="text-sm"
+                              placeholder="0.0"
+                            />
+                          </div>
+                        </div>
+                        <div className="text-xs text-gray-600">
+                          Tổng: <span className={`font-semibold ${Math.abs(calculateSkillTotal() - 100) < 0.01 ? 'text-green-600' : 'text-red-600'}`}>
+                            {calculateSkillTotal().toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Theo Mức độ nhận thức */}
+                      <div className="space-y-2">
+                        <label className="text-xs font-semibold text-gray-700">Theo Mức độ nhận thức:</label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">
+                              % Nhận biết
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              value={percentageData.percentageRecognition || ''}
+                              onChange={(e) =>
+                                setPercentageData({
+                                  ...percentageData,
+                                  percentageRecognition: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              className="text-sm"
+                              placeholder="0.0"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">
+                              % Thông hiểu
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              value={percentageData.percentageUnderstanding || ''}
+                              onChange={(e) =>
+                                setPercentageData({
+                                  ...percentageData,
+                                  percentageUnderstanding: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              className="text-sm"
+                              placeholder="0.0"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">
+                              % Vận dụng
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              value={percentageData.percentageApplication || ''}
+                              onChange={(e) =>
+                                setPercentageData({
+                                  ...percentageData,
+                                  percentageApplication: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              className="text-sm"
+                              placeholder="0.0"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">
+                              % Vận dụng cao
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              value={percentageData.percentageHighApplication || ''}
+                              onChange={(e) =>
+                                setPercentageData({
+                                  ...percentageData,
+                                  percentageHighApplication: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              className="text-sm"
+                              placeholder="0.0"
+                            />
+                          </div>
+                        </div>
+                        <div className="text-xs text-gray-600">
+                          Tổng: <span className={`font-semibold ${Math.abs(calculateLevelTotal() - 100) < 0.01 ? 'text-green-600' : 'text-red-600'}`}>
+                            {calculateLevelTotal().toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Theo Loại câu hỏi */}
+                      <div className="space-y-2">
+                        <label className="text-xs font-semibold text-gray-700">Theo Loại câu hỏi:</label>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">
+                              % Trắc nghiệm
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              value={percentageData.percentageMultipleChoice || ''}
+                              onChange={(e) =>
+                                setPercentageData({
+                                  ...percentageData,
+                                  percentageMultipleChoice: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              className="text-sm"
+                              placeholder="0.0"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs text-gray-600 mb-1">
+                              % Tự luận
+                            </label>
+                            <Input
+                              type="number"
+                              min={0}
+                              max={100}
+                              step={0.1}
+                              value={percentageData.percentageEssay || ''}
+                              onChange={(e) =>
+                                setPercentageData({
+                                  ...percentageData,
+                                  percentageEssay: e.target.value ? Number(e.target.value) : null,
+                                })
+                              }
+                              className="text-sm"
+                              placeholder="0.0"
+                            />
+                          </div>
+                        </div>
+                        <div className="text-xs text-gray-600">
+                          Tổng: <span className={`font-semibold ${Math.abs(calculateQuestionTypeTotal() - 100) < 0.01 ? 'text-green-600' : 'text-red-600'}`}>
+                            {calculateQuestionTypeTotal().toFixed(2)}%
+                          </span>
+                        </div>
+                      </div>
+
+                      {/* Tổng điểm */}
+                      <div>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">
+                          Tổng điểm đề thi
+                        </label>
+                        <Input
+                          type="number"
+                          min={1}
+                          value={percentageData.totalScore || ''}
+                          onChange={(e) =>
+                            setPercentageData({
+                              ...percentageData,
+                              totalScore: e.target.value ? Number(e.target.value) : null,
+                            })
+                          }
+                          className="text-sm"
+                          placeholder="VD: 10"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Footer */}

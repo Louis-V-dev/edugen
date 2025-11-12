@@ -1,14 +1,53 @@
 // Matrix types matching backend
 
 /**
+ * MatrixPercentageResponse - matches BE MatrixPercentageResponse
+ * Embedded trong MatrixResponse
+ */
+export interface MatrixPercentageResponse {
+  percentageReading?: number | null; // % Đọc
+  percentageWriting?: number | null; // % Viết
+  percentageRecognition?: number | null; // % Nhận biết
+  percentageUnderstanding?: number | null; // % Thông hiểu
+  percentageApplication?: number | null; // % Vận dụng
+  percentageHighApplication?: number | null; // % Vận dụng cao
+  percentageMultipleChoice?: number | null; // % Trắc nghiệm
+  percentageEssay?: number | null; // % Tự luận
+  totalScore?: number | null; // Tổng điểm đề
+}
+
+/**
+ * MatrixPercentageRequest - matches BE MatrixPercentageRequest
+ * Embedded trong MatrixRequest
+ */
+export interface MatrixPercentageRequest {
+  percentageReading?: number | null; // % Đọc
+  percentageWriting?: number | null; // % Viết
+  percentageRecognition?: number | null; // % Nhận biết
+  percentageUnderstanding?: number | null; // % Thông hiểu
+  percentageApplication?: number | null; // % Vận dụng
+  percentageHighApplication?: number | null; // % Vận dụng cao
+  percentageMultipleChoice?: number | null; // % Trắc nghiệm
+  percentageEssay?: number | null; // % Tự luận
+  totalScore?: number | null; // Tổng điểm đề
+}
+
+/**
  * MatrixResponse - matches BE MatrixResponse
  * GET /api/matrices, GET /api/matrices/{id}, POST /api/matrices, PUT /api/matrices/{id}
  */
 export interface MatrixResponse {
   id: number;
   gradeId: number;
+  gradeName?: string;
   name: string;
   totalQuestions: number;
+  percentage?: MatrixPercentageResponse | null;
+  details?: MatrixDetailResponse[];
+  isDeleted?: boolean;
+  isActive?: boolean;
+  createdAt?: string;
+  updatedAt?: string;
 }
 
 /**
@@ -19,6 +58,7 @@ export interface MatrixRequest {
   gradeId: number;
   name: string;
   totalQuestions: number;
+  percentage?: MatrixPercentageRequest | null;
 }
 
 /**
