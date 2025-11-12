@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, RefreshCcw, Edit, Trash2, X, User } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { useStudents } from '../../../hooks/useAccounts';
-import type { AccountResponse, AccountRequest } from '../../../types/account';
+import type { AccountResponse, AccountRequest, StudentRequest } from '../../../types/account';
 import { notify } from '../../../components/common/Toast';
 import { useAccounts } from '../../../hooks/useAccounts';
 
@@ -99,11 +99,10 @@ export const StudentAccountManagement = () => {
     setSubmitting(true);
     try {
       if (formMode === 'create') {
-        const request: AccountRequest = {
+        const request: StudentRequest = {
           username: formData.username.trim(),
           password: formData.password,
           email: formData.email.trim(),
-          roleName: 'STUDENT',
         };
         const success = await createStudent(request);
         if (success) {

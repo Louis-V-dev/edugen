@@ -16,6 +16,7 @@ import {
   UserCheck,
   UserCog, 
   Grid2x2Icon,
+  Wallet,
   User as UserIcon,
   FolderTree,
   Users
@@ -208,6 +209,12 @@ export const AdminLayout: React.FC = () => {
       href: '/admin/matrices',
       icon: Grid2x2Icon,
       current: location.pathname.startsWith('/admin/matrices')
+    },
+    {
+      name: 'Quản lý ví',
+      href: '/admin/wallet',
+      icon: Wallet,
+      current: location.pathname.startsWith('/admin/wallet')
     },
     {
       name: 'Báo cáo thống kê',

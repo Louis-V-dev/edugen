@@ -28,6 +28,8 @@ import MenuBookIcon from '@mui/icons-material/MenuBook';
 import GroupIcon from '@mui/icons-material/Group';
 import AccountBalanceWalletIcon from '@mui/icons-material/AccountBalanceWallet';
 import TopicIcon from '@mui/icons-material/Topic';
+import PersonIcon from '@mui/icons-material/Person';
+import PeopleIcon from '@mui/icons-material/People';
 import { Link } from 'react-router-dom';
 
 const drawerWidth = 240;
@@ -108,7 +110,13 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
     { text: 'Quản lý Giáo án', icon: <DescriptionIcon />, path: '/admin/lesson-plans' },
     { text: 'Ngân hàng Câu hỏi', icon: <QuestionAnswerIcon />, path: '/admin/questions' },
     { text: 'Quản lý Wallet', icon: <AccountBalanceWalletIcon />, path: '/admin/wallet' },
+    { text: 'Quản lý tài khoản giáo viên', icon: <PersonIcon />, path: '/admin/accounts/teachers' },
+    { text: 'Quản lý tài khoản học sinh', icon: <PeopleIcon />, path: '/admin/accounts/students' },
   ];
+
+  // Tách menu items thành các nhóm để thêm divider
+  const contentMenuItems = menuItems.slice(0, 10); // Dashboard đến Ngân hàng Câu hỏi
+  const accountMenuItems = menuItems.slice(10); // Quản lý Wallet và Quản lý tài khoản
 
   return (
     <Drawer variant="permanent" open={open}>
@@ -119,7 +127,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
       </DrawerHeader>
       <Divider />
       <List>
-        {menuItems.map((item) => (
+        {contentMenuItems.map((item) => (
           <ListItem key={item.text} disablePadding sx={{ display: 'block' }}>
             <ListItemButton
               component={Link}
@@ -149,6 +157,36 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
         ))}
       </List>
       <Divider />
+      <List>
+        {accountMenuItems.map((item) => (
+          <ListItem key={item.text} disablePadding sx={{ display: 'block' }}>
+            <ListItemButton
+              component={Link}
+              to={item.path}
+              sx={{
+                minHeight: 48,
+                justifyContent: open ? 'initial' : 'center',
+                px: 2.5,
+              }}
+            >
+              <ListItemIcon
+                sx={{
+                  minWidth: 0,
+                  mr: open ? 3 : 'auto',
+                  justifyContent: 'center',
+                  color: 'primary.main',
+                }}
+              >
+                {item.icon}
+              </ListItemIcon>
+              <ListItemText
+                primary={item.text}
+                sx={{ opacity: open ? 1 : 0, color: 'text.primary' }}
+              />
+            </ListItemButton>
+          </ListItem>
+        ))}
+      </List>
     </Drawer>
   );
 };

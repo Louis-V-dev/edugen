@@ -9,6 +9,7 @@ import fpt.edugen_be.entity.UserWallet;
 import fpt.edugen_be.entity.WalletTransaction;
 import fpt.edugen_be.exception.IllegalArgumentException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
+import fpt.edugen_be.base.PageResponse;
 import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.repository.UserWalletRepository;
 import fpt.edugen_be.repository.WalletTransactionRepository;
@@ -16,6 +17,7 @@ import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,15 +39,29 @@ public class WalletServiceImpl implements WalletService {
     private final AccountRepository accountRepository;
 
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public UserWalletResponse getWallet(UUID userId) {
-        UserWallet wallet = userWalletRepository.findByUser_IdAndIsDeletedFalse(userId)
-            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_WALLET_NOT_FOUND));
+        // Tự động tạo wallet nếu chưa có
+        UserWallet wallet = getOrCreateWallet(userId);
         return toResponse(wallet);
     }
 
     @Override
     public UserWalletResponse earnPoints(UUID userId, BigDecimal points, String description) {
+        // Chỉ cho phép học sinh earn points
+        Account account = accountRepository.findByIdWithRole(userId)
+            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+        
+        // Fetch role để tránh LazyInitializationException
+        if (account.getRole() == null) {
+            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_STUDENT_CAN_EARN_POINTS);
+        }
+        
+        String roleName = account.getRole().getRoleName();
+        if (!"STUDENT".equals(roleName)) {
+            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_STUDENT_CAN_EARN_POINTS);
+        }
+        
         UserWallet wallet = getOrCreateWallet(userId);
         
         wallet.setPoints(wallet.getPoints().add(points));
@@ -91,6 +107,20 @@ public class WalletServiceImpl implements WalletService {
 
     @Override
     public UserWalletResponse exchangePointsForTokens(UUID userId, ExchangePointsRequest request) {
+        // Chỉ cho phép học sinh exchange points
+        Account account = accountRepository.findByIdWithRole(userId)
+            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+        
+        // Fetch role để tránh LazyInitializationException
+        if (account.getRole() == null) {
+            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_STUDENT_CAN_EXCHANGE);
+        }
+        
+        String roleName = account.getRole().getRoleName();
+        if (!"STUDENT".equals(roleName)) {
+            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_STUDENT_CAN_EXCHANGE);
+        }
+        
         BigDecimal pointsToExchange = request.getPoints();
         
         // Validate minimum points required
@@ -177,6 +207,21 @@ public class WalletServiceImpl implements WalletService {
 
     @Override
     @Transactional(readOnly = true)
+    public PageResponse<WalletTransactionResponse> getTransactionHistory(UUID userId, int page, int size) {
+        Pageable pageable = PageRequest.of(page, size);
+        Page<WalletTransactionResponse> paged = getTransactionHistory(userId, pageable);
+        return PageResponse.<WalletTransactionResponse>builder()
+            .data(paged.getContent())
+            .page(paged.getNumber())
+            .size(paged.getSize())
+            .totalElements(paged.getTotalElements())
+            .totalPages(paged.getTotalPages())
+            .last(paged.isLast())
+            .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<WalletTransactionResponse> getTransactionHistory(UUID userId) {
         List<WalletTransaction> transactions = walletTransactionRepository
             .findByUserIdAndIsDeletedFalseOrderByCreatedAtDesc(userId);
@@ -202,6 +247,57 @@ public class WalletServiceImpl implements WalletService {
         
         userWalletRepository.save(wallet);
         log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, userId);
+    }
+
+    @Override
+    public UserWalletResponse grantTokens(UUID userId, Integer tokens, String description) {
+        if (tokens == null || tokens <= 0) {
+            throw new IllegalArgumentException("Số token phải lớn hơn 0");
+        }
+        UserWallet wallet = getOrCreateWallet(userId);
+        wallet.setAiTokens(wallet.getAiTokens() + tokens);
+        UserWallet saved = userWalletRepository.save(wallet);
+
+        createTransaction(userId, WalletConstant.TRANSACTION_TYPE_GRANT_TOKENS,
+            BigDecimal.ZERO, tokens,
+            description != null ? description : WalletConstant.DEFAULT_DESCRIPTION_GRANT_TOKENS);
+
+        return toResponse(saved);
+    }
+
+    @Override
+    public UserWalletResponse purchaseTokens(UUID userId, Integer tokens, String description) {
+        // Chỉ cho phép giáo viên mua token
+        Account account = accountRepository.findByIdWithRole(userId)
+            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+        
+        // Fetch role để tránh LazyInitializationException
+        if (account.getRole() == null) {
+            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_TEACHER_CAN_PURCHASE);
+        }
+        
+        String roleName = account.getRole().getRoleName();
+        if (!"TEACHER".equals(roleName)) {
+            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_TEACHER_CAN_PURCHASE);
+        }
+        
+        if (tokens == null || tokens <= 0) {
+            throw new IllegalArgumentException("Số token phải lớn hơn 0");
+        }
+        
+        UserWallet wallet = getOrCreateWallet(userId);
+        wallet.setAiTokens(wallet.getAiTokens() + tokens);
+        UserWallet saved = userWalletRepository.save(wallet);
+
+        String transactionDescription = description != null 
+            ? description 
+            : String.format(WalletConstant.DESCRIPTION_PURCHASE_TOKENS_FORMAT, tokens);
+        
+        createTransaction(userId, WalletConstant.TRANSACTION_TYPE_PURCHASE_TOKENS,
+            BigDecimal.ZERO, tokens, transactionDescription);
+
+        log.info("Teacher {} đã mua {} token AI", userId, tokens);
+        return toResponse(saved);
     }
 
     // Helper methods

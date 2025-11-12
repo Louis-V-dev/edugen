@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../constants/apiConstants';
-import type { AccountResponse, AccountRequest } from '../types/account';
+import type { AccountResponse, AccountRequest, StudentRequest } from '../types/account';
 import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
@@ -81,7 +81,7 @@ export const accountService = {
     return [];
   },
 
-  createStudent: async (data: AccountRequest): Promise<void> => {
+  createStudent: async (data: StudentRequest): Promise<void> => {
     const response = await apiClient.post<ApiResponse<void>>(`${API_BASE}/students`, data);
     if (response.status >= 400) {
       throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);

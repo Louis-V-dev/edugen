@@ -3,6 +3,7 @@ package fpt.edugen_be.service;
 import fpt.edugen_be.dto.request.ExchangePointsRequest;
 import fpt.edugen_be.dto.response.UserWalletResponse;
 import fpt.edugen_be.dto.response.WalletTransactionResponse;
+import fpt.edugen_be.base.PageResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -25,7 +26,12 @@ public interface WalletService {
 
     Page<WalletTransactionResponse> getTransactionHistory(UUID userId, Pageable pageable);
     List<WalletTransactionResponse> getTransactionHistory(UUID userId);
+    PageResponse<WalletTransactionResponse> getTransactionHistory(UUID userId, int page, int size);
 
     void initializeWallet(UUID userId);
+
+    UserWalletResponse grantTokens(UUID userId, Integer tokens, String description);
+
+    UserWalletResponse purchaseTokens(UUID userId, Integer tokens, String description);
 }
 

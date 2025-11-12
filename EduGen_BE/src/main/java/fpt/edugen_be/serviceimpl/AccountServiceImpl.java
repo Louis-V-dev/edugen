@@ -21,6 +21,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
 import java.util.UUID;
 
@@ -103,6 +104,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    @Transactional
     public void createStudent(StudentRequest request) {
         log.info(AccountConstant.LOG_INFO_ATTEMPTING_CREATE_ACCOUNT, request.getUsername());
         
@@ -124,12 +126,8 @@ public class AccountServiceImpl implements AccountService {
         log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
         
         // Initialize wallet for student
-        try {
-            walletService.initializeWallet(savedAccount.getId());
-            log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
-        } catch (Exception e) {
-            log.error(WalletConstant.LOG_ERROR_INITIALIZE_WALLET, e.getMessage());
-        }
+        walletService.initializeWallet(savedAccount.getId());
+        log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
     }
 
     @Override

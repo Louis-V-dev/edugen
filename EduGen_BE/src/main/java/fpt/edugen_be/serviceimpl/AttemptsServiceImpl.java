@@ -135,19 +135,29 @@ public class AttemptsServiceImpl implements AttemptsService {
         Attempts updatedAttempt = attemptsRepository.save(attempt);
         
         try {
+            // Chỉ học sinh mới được tích điểm khi làm bài thi
             if (score != null && attempt.getExam() != null && attempt.getExam().getTotalPoints() != null) {
-                BigDecimal pointsToEarn = walletService.calculatePointsByScoreLevel(
-                    score, 
-                    attempt.getExam().getTotalPoints()
-                );
+                UUID userId = attempt.getUser().getId();
+                // Fetch user với role để tránh LazyInitializationException
+                Account user = accountRepository.findByIdWithRole(userId)
+                    .orElse(null);
                 
-                if (pointsToEarn.compareTo(BigDecimal.ZERO) > 0) {
-                    String description = String.format(WalletConstant.DESCRIPTION_EARN_POINTS_FORMAT, 
-                        attempt.getExam().getName(), score);
-                    walletService.earnPoints(attempt.getUser().getId(), pointsToEarn, description);
-                    log.info(WalletConstant.LOG_INFO_WALLET_CREATED, pointsToEarn, attempt.getUser().getId());
+                if (user != null && user.getRole() != null && "STUDENT".equals(user.getRole().getRoleName())) {
+                    BigDecimal pointsToEarn = walletService.calculatePointsByScoreLevel(
+                        score, 
+                        attempt.getExam().getTotalPoints()
+                    );
+                    
+                    if (pointsToEarn.compareTo(BigDecimal.ZERO) > 0) {
+                        String description = String.format(WalletConstant.DESCRIPTION_EARN_POINTS_FORMAT, 
+                            attempt.getExam().getName(), score);
+                        walletService.earnPoints(userId, pointsToEarn, description);
+                        log.info(WalletConstant.LOG_INFO_WALLET_CREATED, pointsToEarn, userId);
+                    } else {
+                        log.info(WalletConstant.LOG_INFO_NO_POINTS_EARNED, score, WalletConstant.THRESHOLD_NO_POINTS);
+                    }
                 } else {
-                    log.info(WalletConstant.LOG_INFO_NO_POINTS_EARNED, score, WalletConstant.THRESHOLD_NO_POINTS);
+                    log.info("User {} không phải học sinh, không tích điểm", userId);
                 }
             }
         } catch (Exception e) {

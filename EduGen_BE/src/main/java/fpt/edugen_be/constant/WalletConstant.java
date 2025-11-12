@@ -47,17 +47,27 @@ public class WalletConstant {
     public static final String MESSAGE_SUCCESS_GET_TRANSACTIONS = "Lấy lịch sử giao dịch thành công";
     public static final String MESSAGE_SUCCESS_CHECK_TOKENS = "Kiểm tra token thành công";
     public static final String MESSAGE_SUCCESS_INITIALIZE_WALLET = "Khởi tạo wallet thành công";
+    public static final String MESSAGE_SUCCESS_GRANT_TOKENS = "Cấp token thành công";
+    public static final String MESSAGE_SUCCESS_PURCHASE_TOKENS = "Mua token thành công";
+    public static final String MESSAGE_FAILED_ONLY_STUDENT_CAN_EARN_POINTS = "Chỉ học sinh mới có thể tích điểm";
+    public static final String MESSAGE_FAILED_ONLY_STUDENT_CAN_EXCHANGE = "Chỉ học sinh mới có thể đổi điểm lấy token";
+    public static final String MESSAGE_FAILED_ONLY_TEACHER_CAN_PURCHASE = "Chỉ giáo viên mới có thể mua token";
 
     // Transaction Types
     public static final String TRANSACTION_TYPE_EARN_POINTS = "EARN_POINTS";
     public static final String TRANSACTION_TYPE_EXCHANGE_POINTS = "EXCHANGE_POINTS";
     public static final String TRANSACTION_TYPE_USE_TOKEN = "USE_TOKEN";
+    public static final String TRANSACTION_TYPE_GRANT_TOKENS = "GRANT_TOKENS";
+    public static final String TRANSACTION_TYPE_PURCHASE_TOKENS = "PURCHASE_TOKENS";
 
     // Default Descriptions
     public static final String DEFAULT_DESCRIPTION_EARN_POINTS = "Tích điểm từ làm bài thi";
     public static final String DEFAULT_DESCRIPTION_USE_TOKEN = "Sử dụng token AI";
     public static final String DESCRIPTION_EXCHANGE_FORMAT = "Đổi %s điểm lấy %d token AI";
     public static final String DESCRIPTION_EARN_POINTS_FORMAT = "Làm bài thi '%s' đạt %.2f điểm";
+    public static final String DEFAULT_DESCRIPTION_GRANT_TOKENS = "Admin cấp token AI";
+    public static final String DEFAULT_DESCRIPTION_PURCHASE_TOKENS = "Mua token AI";
+    public static final String DESCRIPTION_PURCHASE_TOKENS_FORMAT = "Mua %d token AI";
 
     // Log Messages
     public static final String LOG_INFO_EARNED_POINTS = "User {} đã tích được {} điểm";

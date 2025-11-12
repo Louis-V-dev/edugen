@@ -1,7 +1,9 @@
 package fpt.edugen_be.serviceimpl;
 
+import fpt.edugen_be.constant.RoleConstant;
 import fpt.edugen_be.dto.response.RoleResponse;
 import fpt.edugen_be.entity.Role;
+import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.RoleRepository;
 import fpt.edugen_be.service.RoleService;
 import lombok.RequiredArgsConstructor;
@@ -39,7 +41,9 @@ public class RoleServiceImpl implements RoleService {
     public Role findByRoleName(String roleName) {
         Role role = roleRepository.findByRoleName(roleName);
         if (role == null) {
-            throw new RuntimeException("Role not found: " + roleName);
+            throw new ResourceNotFoundException(
+                String.format(RoleConstant.MESSAGE_FAILED_ROLE_NOT_FOUND, roleName)
+            );
         }
         return role;
     }

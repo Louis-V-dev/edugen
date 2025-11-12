@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 import { accountService } from '../services/accountService';
-import type { AccountResponse } from '../types/account';
-import type { AccountRequest } from '../types/account';
+import type { AccountResponse, AccountRequest, StudentRequest } from '../types/account';
 
 export const useAccounts = () => {
   const [accounts, setAccounts] = useState<AccountResponse[]>([]);
@@ -158,7 +157,7 @@ export const useStudents = () => {
     }
   }, []);
 
-  const createStudent = useCallback(async (data: AccountRequest): Promise<boolean> => {
+  const createStudent = useCallback(async (data: StudentRequest): Promise<boolean> => {
     setIsLoading(true);
     setError(null);
     try {
