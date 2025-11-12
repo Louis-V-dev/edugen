@@ -16,6 +16,7 @@ public class MatrixResponse {
     private String gradeName;
     private String name;
     private Integer totalQuestions;
+    private MatrixPercentageResponse percentage;
     private List<MatrixDetailResponse> details;
     private Boolean isDeleted;
     private Boolean isActive;

@@ -1,5 +1,6 @@
 package fpt.edugen_be.dto.request;
 
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -24,6 +25,9 @@ public class MatrixRequest {
     
     @Min(value = 1, message = "Tổng số câu hỏi phải lớn hơn 0")
     private Integer totalQuestions;
+    
+    @Valid
+    private MatrixPercentageRequest percentage;
 }
 
 

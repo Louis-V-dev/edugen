@@ -301,27 +301,9 @@ public class DataSample implements CommandLineRunner {
             writing.setDeleted(false);
             writing.setActive(true);
             
-            Skill listening = Skill.builder()
-                    .name(SkillEnums.LISTENING.name())
-                    .displayName("Nghe")
-                    .displayOrder(3)
-                    .build();
-            listening.setDeleted(false);
-            listening.setActive(true);
-            
-            Skill speaking = Skill.builder()
-                    .name(SkillEnums.SPEAKING.name())
-                    .displayName("Nói")
-                    .displayOrder(4)
-                    .build();
-            speaking.setDeleted(false);
-            speaking.setActive(true);
-            
             skillRepository.save(reading);
             skillRepository.save(writing);
-            skillRepository.save(listening);
-            skillRepository.save(speaking);
-            
+
             log.info("Skills data initialized successfully!");
         }
     }

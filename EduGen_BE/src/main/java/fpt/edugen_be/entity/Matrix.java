@@ -5,7 +5,6 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,6 +31,9 @@ public class Matrix extends BaseEntity {
 
     @Column(name = "total_questions")
     private Integer totalQuestions;
+
+    @Embedded
+    private MatrixPercentage percentage;
 
     @OneToMany(mappedBy = "matrix", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default

@@ -3,10 +3,14 @@ package fpt.edugen_be.serviceimpl;
 import fpt.edugen_be.base.PageResponse;
 import fpt.edugen_be.constant.GradeConstant;
 import fpt.edugen_be.constant.MatrixConstant;
+import fpt.edugen_be.dto.request.MatrixPercentageRequest;
 import fpt.edugen_be.dto.request.MatrixRequest;
+import fpt.edugen_be.dto.response.MatrixPercentageResponse;
 import fpt.edugen_be.dto.response.MatrixResponse;
 import fpt.edugen_be.entity.Grade;
 import fpt.edugen_be.entity.Matrix;
+import fpt.edugen_be.entity.MatrixPercentage;
+import fpt.edugen_be.exception.EntityValidationException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.MatrixRepository;
@@ -69,10 +73,16 @@ public class MatrixServiceImpl implements MatrixService {
                     return new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_INVALID_GRADE_NOT_FOUND);
                 });
 
+        // Validate percentage nếu có
+        if (request.getPercentage() != null) {
+            validatePercentage(request.getPercentage());
+        }
+
         Matrix matrix = Matrix.builder()
                 .grade(grade)
                 .name(request.getName())
                 .totalQuestions(request.getTotalQuestions())
+                .percentage(request.getPercentage() != null ? toEntityPercentage(request.getPercentage()) : null)
                 .build();
 
         Matrix savedMatrix = matrixRepository.save(matrix);
@@ -101,6 +111,12 @@ public class MatrixServiceImpl implements MatrixService {
 
         if(request.getTotalQuestions() != null) {
             matrix.setTotalQuestions(request.getTotalQuestions());
+        }
+
+        // Validate và cập nhật percentage nếu có
+        if (request.getPercentage() != null) {
+            validatePercentage(request.getPercentage());
+            matrix.setPercentage(toEntityPercentage(request.getPercentage()));
         }
 
         Matrix updatedMatrix = matrixRepository.save(matrix);
@@ -171,11 +187,95 @@ public class MatrixServiceImpl implements MatrixService {
                 .gradeName(matrix.getGrade() != null ? matrix.getGrade().getGradeName() : null)
                 .name(matrix.getName())
                 .totalQuestions(matrix.getTotalQuestions())
+                .percentage(matrix.getPercentage() != null ? toResponsePercentage(matrix.getPercentage()) : null)
                 .details(null)
                 .isDeleted(matrix.isDeleted())
                 .isActive(matrix.isActive())
                 .createdAt(matrix.getCreatedAt())
                 .updatedAt(matrix.getUpdatedAt())
+                .build();
+    }
+
+    /**
+     * Validate tỉ lệ % đảm bảo tổng = 100%
+     */
+    private void validatePercentage(MatrixPercentageRequest percentage) {
+        if (percentage == null) {
+            return;
+        }
+
+        // Validate tổng % theo Skill
+        double totalSkillPercentage = (percentage.getPercentageReading() != null ? percentage.getPercentageReading() : 0.0) +
+                (percentage.getPercentageWriting() != null ? percentage.getPercentageWriting() : 0.0);
+
+        if (Math.abs(totalSkillPercentage - 100.0) > 0.01) {
+            throw new EntityValidationException(
+                    String.format("Tổng tỉ lệ % theo Kỹ năng phải bằng 100%%. Hiện tại: %.2f%%", totalSkillPercentage)
+            );
+        }
+
+        // Validate tổng % theo Level
+        double totalLevelPercentage = (percentage.getPercentageRecognition() != null ? percentage.getPercentageRecognition() : 0.0) +
+                (percentage.getPercentageUnderstanding() != null ? percentage.getPercentageUnderstanding() : 0.0) +
+                (percentage.getPercentageApplication() != null ? percentage.getPercentageApplication() : 0.0) +
+                (percentage.getPercentageHighApplication() != null ? percentage.getPercentageHighApplication() : 0.0);
+
+        if (Math.abs(totalLevelPercentage - 100.0) > 0.01) {
+            throw new EntityValidationException(
+                    String.format("Tổng tỉ lệ % theo Mức độ nhận thức phải bằng 100%%. Hiện tại: %.2f%%", totalLevelPercentage)
+            );
+        }
+
+        // Validate tổng % theo QuestionType
+        double totalQuestionTypePercentage = (percentage.getPercentageMultipleChoice() != null ? percentage.getPercentageMultipleChoice() : 0.0) +
+                (percentage.getPercentageEssay() != null ? percentage.getPercentageEssay() : 0.0);
+
+        if (Math.abs(totalQuestionTypePercentage - 100.0) > 0.01) {
+            throw new EntityValidationException(
+                    String.format("Tổng tỉ lệ % theo Loại câu hỏi phải bằng 100%%. Hiện tại: %.2f%%", totalQuestionTypePercentage)
+            );
+        }
+    }
+
+    /**
+     * Convert từ MatrixPercentageRequest (DTO) sang MatrixPercentage (Entity)
+     */
+    private MatrixPercentage toEntityPercentage(MatrixPercentageRequest request) {
+        if (request == null) {
+            return null;
+        }
+
+        return MatrixPercentage.builder()
+                .percentageReading(request.getPercentageReading())
+                .percentageWriting(request.getPercentageWriting())
+                .percentageRecognition(request.getPercentageRecognition())
+                .percentageUnderstanding(request.getPercentageUnderstanding())
+                .percentageApplication(request.getPercentageApplication())
+                .percentageHighApplication(request.getPercentageHighApplication())
+                .percentageMultipleChoice(request.getPercentageMultipleChoice())
+                .percentageEssay(request.getPercentageEssay())
+                .totalScore(request.getTotalScore())
+                .build();
+    }
+
+    /**
+     * Convert từ MatrixPercentage (Entity) sang MatrixPercentageResponse (DTO)
+     */
+    private MatrixPercentageResponse toResponsePercentage(MatrixPercentage entity) {
+        if (entity == null) {
+            return null;
+        }
+
+        return MatrixPercentageResponse.builder()
+                .percentageReading(entity.getPercentageReading())
+                .percentageWriting(entity.getPercentageWriting())
+                .percentageRecognition(entity.getPercentageRecognition())
+                .percentageUnderstanding(entity.getPercentageUnderstanding())
+                .percentageApplication(entity.getPercentageApplication())
+                .percentageHighApplication(entity.getPercentageHighApplication())
+                .percentageMultipleChoice(entity.getPercentageMultipleChoice())
+                .percentageEssay(entity.getPercentageEssay())
+                .totalScore(entity.getTotalScore())
                 .build();
     }
 }
