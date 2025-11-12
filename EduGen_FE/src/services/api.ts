@@ -19,15 +19,32 @@ apiClient.interceptors.request.use(
 
     // Log URL để debug (chỉ trong development mode)
     if (import.meta.env.DEV) {
-      const finalUrl = config.baseURL 
-        ? (config.url?.startsWith('/') ? `${config.baseURL}${config.url}` : `${config.baseURL}/${config.url}`)
-        : config.url;
+      let finalUrl: string | undefined = config.url;
+      if (config.baseURL) {
+        if (config.url?.startsWith('http')) {
+          finalUrl = config.url;
+        } else if (config.url?.startsWith('/')) {
+          finalUrl = `${config.baseURL}${config.url}`;
+        } else {
+          finalUrl = `${config.baseURL}/${config.url}`;
+        }
+      }
       console.log(`🟢 Request: ${config.method?.toUpperCase()} ${finalUrl}`);
+      if (token) {
+        console.log(`🔑 Token present: ${token.substring(0, 20)}...`);
+      } else {
+        console.warn(`⚠️ No token found in store`);
+      }
     }
 
     if (token) {
       config.headers = config.headers ?? {};
       config.headers.Authorization = `Bearer ${token}`;
+    } else {
+      // Nếu không có token, có thể user chưa đăng nhập
+      if (import.meta.env.DEV) {
+        console.warn('⚠️ Request sent without token - user may need to login');
+      }
     }
 
     return config;
@@ -69,9 +86,33 @@ apiClient.interceptors.response.use(
     // Log other errors in dev mode
     if (import.meta.env.DEV && error.response) {
       console.error(`❌ API Error: ${error.response.status} ${error.config?.method?.toUpperCase()} ${error.config?.url}`);
+      if (error.response.status === 403) {
+        const errorMessage = error.response?.data?.message || error.response?.data?.error || 'Unknown error';
+        console.error(`🚫 Forbidden (403) - ${errorMessage}`);
+        console.error(`Full response:`, error.response.data);
+        console.error(`Request headers:`, error.config?.headers);
+      }
     }
     
     const originalRequest = error.config;
+
+    // Handle 403 Forbidden - redirect to login if token is invalid
+    if (error.response?.status === 403) {
+      const errorMessage = error.response?.data?.message || '';
+      // Nếu là lỗi do token không hợp lệ hoặc hết hạn, redirect về login
+      if (errorMessage.includes('token') || errorMessage.includes('expired') || errorMessage.includes('invalid')) {
+        useAuthStore.getState().clearAuth();
+        // Redirect to admin login if in admin area
+        if (window.location.pathname.startsWith('/admin')) {
+          window.location.href = '/admin/login';
+        } else {
+          window.location.href = '/client/login';
+        }
+        return Promise.reject(error);
+      }
+      // Nếu là lỗi do thiếu quyền, chỉ reject (không redirect)
+      return Promise.reject(error);
+    }
 
     // If error is 401 and we haven't tried to refresh yet
     if (error.response?.status === 401 && !originalRequest._retry) {

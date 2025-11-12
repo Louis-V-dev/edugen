@@ -53,8 +53,8 @@ export const WalletManagement = () => {
       return;
     }
 
-    if (points < 100) {
-      alert('Số điểm tối thiểu để đổi là 100 điểm');
+    if (points < 10) {
+      alert('Số điểm tối thiểu để đổi là 10 điểm');
       return;
     }
 
@@ -80,6 +80,8 @@ export const WalletManagement = () => {
         return 'Đổi điểm';
       case 'USE_TOKEN':
         return 'Sử dụng token';
+      case 'GRANT_TOKENS':
+        return 'Admin cấp token';
       default:
         return type;
     }
@@ -93,6 +95,8 @@ export const WalletManagement = () => {
         return 'text-blue-600 bg-blue-50';
       case 'USE_TOKEN':
         return 'text-purple-600 bg-purple-50';
+      case 'GRANT_TOKENS':
+        return 'text-orange-600 bg-orange-50';
       default:
         return 'text-gray-600 bg-gray-50';
     }
@@ -175,13 +179,13 @@ export const WalletManagement = () => {
       )}
 
       {/* Exchange Points Button */}
-      {wallet && wallet.points >= 100 && (
+      {wallet && wallet.points >= 10 && (
         <Card>
           <div className="flex items-center justify-between">
             <div>
               <h3 className="text-lg font-semibold text-gray-900">Đổi điểm lấy token AI</h3>
               <p className="text-sm text-gray-600 mt-1">
-                Tỷ lệ: 100 điểm = 10 token AI
+                Tỷ lệ: 10 điểm = 1 token AI
               </p>
             </div>
             <Button
@@ -205,23 +209,23 @@ export const WalletManagement = () => {
                   Điểm hiện có: <span className="font-semibold">{wallet?.points.toLocaleString('vi-VN')} điểm</span>
                 </p>
                 <p className="text-sm text-gray-600 mb-4">
-                  Tỷ lệ: 100 điểm = 10 token AI
+                  Tỷ lệ: 10 điểm = 1 token AI
                 </p>
               </div>
               <Input
                 type="number"
                 label="Số điểm muốn đổi"
-                placeholder="Nhập số điểm (tối thiểu 100)"
+                placeholder="Nhập số điểm (tối thiểu 10)"
                 value={exchangeAmount}
                 onChange={(e) => setExchangeAmount(e.target.value)}
-                min={100}
-                step={100}
+                min={10}
+                step={10}
               />
               {exchangeAmount && !isNaN(parseFloat(exchangeAmount)) && (
                 <div className="bg-blue-50 p-3 rounded-lg">
                   <p className="text-sm text-gray-700">
                     Bạn sẽ nhận được: <span className="font-semibold text-blue-600">
-                      {Math.floor(parseFloat(exchangeAmount) / 100) * 10} token AI
+                      {Math.floor(parseFloat(exchangeAmount) / 10)} token AI
                     </span>
                   </p>
                 </div>
@@ -241,7 +245,7 @@ export const WalletManagement = () => {
                   variant="primary"
                   onClick={handleExchange}
                   loading={isExchanging}
-                  disabled={!exchangeAmount || parseFloat(exchangeAmount) < 100}
+                  disabled={!exchangeAmount || parseFloat(exchangeAmount) < 10}
                 >
                   Xác nhận
                 </Button>

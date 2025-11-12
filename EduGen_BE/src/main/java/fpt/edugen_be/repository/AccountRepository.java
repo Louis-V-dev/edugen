@@ -23,4 +23,7 @@ public interface AccountRepository extends JpaRepository<Account, UUID> {
 
     @Query("SELECT a FROM Account a JOIN FETCH a.role WHERE a.role.roleName = :roleName AND a.deleted = false")
     List<Account> findAllByRoleName(@Param("roleName") String roleName);
+    
+    @Query("SELECT a FROM Account a JOIN FETCH a.role WHERE a.id = :userId")
+    Optional<Account> findByIdWithRole(@Param("userId") UUID userId);
 }

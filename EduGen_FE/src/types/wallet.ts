@@ -9,7 +9,7 @@ export interface UserWallet {
 export interface WalletTransaction {
   transactionId: number;
   userId: string;
-  transactionType: 'EARN_POINTS' | 'EXCHANGE_POINTS' | 'USE_TOKEN';
+  transactionType: 'EARN_POINTS' | 'EXCHANGE_POINTS' | 'USE_TOKEN' | 'GRANT_TOKENS' | 'PURCHASE_TOKENS';
   pointsChange: number;
   tokensChange: number;
   description?: string;
@@ -28,6 +28,9 @@ export interface PageResponse<T> {
   totalPages: number;
   last: boolean;
 }
+
+
+
 
 
 

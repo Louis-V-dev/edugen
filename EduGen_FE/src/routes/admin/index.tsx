@@ -14,7 +14,7 @@ import { SettingsManagement } from '../../pages/admin/settings/SettingsManagemen
 import { TeacherAccountManagement } from '../../pages/admin/accounts/TeacherAccountManagement';
 import { StudentAccountManagement } from '../../pages/admin/accounts/StudentAccountManagement';
 import { Profile } from '../../pages/admin/profile/Profile';
-import { WalletManagement } from '../../pages/admin/wallet/WalletManagement';
+import { AdminWalletManagement } from '../../pages/admin/wallet/AdminWalletManagement';
 
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
@@ -31,6 +31,6 @@ export const AdminRoutes: RouteObject[] = [
   { path: 'settings', element: <SettingsManagement /> },
   { path: 'accounts/teachers', element: <TeacherAccountManagement /> },
   { path: 'accounts/students', element: <StudentAccountManagement /> },
-  { path: 'wallet', element: <WalletManagement /> },
+  { path: 'wallet', element: <AdminWalletManagement /> },
   { path: 'profile', element: <Profile /> },
 ];

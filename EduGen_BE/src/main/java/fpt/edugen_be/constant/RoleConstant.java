@@ -11,6 +11,7 @@ public class RoleConstant {
 
     // Failed Message
     public static final String MESSAGE_FAILED_STUDENT_ROLE_NOT_FOUND = "Vai trò học sinh không tồn tại trong hệ thống";
+    public static final String MESSAGE_FAILED_ROLE_NOT_FOUND = "Vai trò '%s' không tồn tại trong hệ thống";
 
     // Failed Log
     public static final String LOG_FAILED_STUDENT_ROLE_NOT_FOUND = "STUDENT role not found in database";

@@ -13,3 +13,9 @@ export interface AccountRequest {
   roleName: string;
 }
 
+export interface StudentRequest {
+  username: string;
+  password: string;
+  email: string;
+}
+

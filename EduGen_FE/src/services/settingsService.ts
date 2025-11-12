@@ -1,9 +1,9 @@
-import { API_BASE_URL } from '../constants/apiConstants';
 import { SETTINGS } from '../constants/settingsConstant';
 import type { SettingsResponse, SettingsRequest } from '../types';
 import { apiClient } from './api';
 
-const API_BASE = `${API_BASE_URL}/${SETTINGS}`;
+// Use relative base; apiClient has baseURL configured
+const API_BASE = `/${SETTINGS}`;
 
 export const settingsService = {
   getAll: async (): Promise<SettingsResponse[]> => {
@@ -30,17 +30,18 @@ export const settingsService = {
   },
 
   getBySectionKey: async (sectionKey: string): Promise<SettingsResponse | null> => {
-    const response = await apiClient.get<any>(`${API_BASE}/section/${sectionKey}`);
-    
-    if (response.status >= 400 || response.status === 404) {
-      if (response.status === 404) {
+    try {
+      const response = await apiClient.get<any>(`${API_BASE}/section/${sectionKey}`);
+      if (response.status >= 400) {
+        // Treat any non-success as missing section; let UI fallback
         return null;
       }
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      const data = response.data?.data || response.data;
+      return data;
+    } catch {
+      // Network or unexpected error → fallback null
+      return null;
     }
-    
-    const data = response.data?.data || response.data;
-    return data;
   },
 
   create: async (data: SettingsRequest): Promise<SettingsResponse> => {

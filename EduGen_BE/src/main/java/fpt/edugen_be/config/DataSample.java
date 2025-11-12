@@ -5,6 +5,7 @@ import fpt.edugen_be.enums.CurriculumStatus;
 import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.enums.SkillEnums;
 import fpt.edugen_be.repository.*;
+import fpt.edugen_be.repository.SettingsRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
@@ -57,6 +58,9 @@ public class DataSample implements CommandLineRunner {
     @Autowired
     private TopicRepository topicRepository;
 
+    @Autowired
+    private SettingsRepository settingsRepository;
+
     @Value("${spring.security.user.password}")
     private String adminPassword;
 
@@ -83,6 +87,7 @@ public class DataSample implements CommandLineRunner {
         addTopicsAndLessons();
         addMatrices();
         addMatrixDetails();
+        addSettings();
     }
 
     private void addAccount() {
@@ -99,6 +104,166 @@ public class DataSample implements CommandLineRunner {
                 accountRepository.save(account);
             }
         }
+    }
+
+    private void addSettings() {
+        // Header
+        settingsRepository.findBySectionKey("header").ifPresentOrElse(existing -> {
+            if (existing.isDeleted()) {
+                existing.setDeleted(false);
+                settingsRepository.save(existing);
+                log.info("Restored deleted settings: header");
+            }
+        }, () -> {
+            Settings header = Settings.builder()
+                    .sectionKey("header")
+                    .sectionName("Header")
+                    .contentJson("""
+                        {
+                          "logoText": "EduGen",
+                          "logoUrl": null,
+                          "navLinks": [
+                            { "text": "Trang chủ", "url": "/" },
+                            { "text": "Giáo án", "url": "/lesson-plans" },
+                            { "text": "Câu hỏi", "url": "/questions" },
+                            { "text": "Tài liệu", "url": "/resources" }
+                          ]
+                        }
+                        """.trim())
+                    .build();
+            settingsRepository.save(header);
+            log.info("Seeded settings: header");
+        });
+
+        // Footer
+        settingsRepository.findBySectionKey("footer").ifPresentOrElse(existing -> {
+            if (existing.isDeleted()) {
+                existing.setDeleted(false);
+                settingsRepository.save(existing);
+                log.info("Restored deleted settings: footer");
+            }
+        }, () -> {
+            Settings footer = Settings.builder()
+                    .sectionKey("footer")
+                    .sectionName("Footer")
+                    .contentJson("""
+                        {
+                          "description": "Nền tảng hỗ trợ giáo viên tạo giáo án và câu hỏi luyện tập.",
+                          "contact": {
+                            "email": "support@edugen.vn",
+                            "phone": "+84 123 456 789",
+                            "address": "Hà Nội, Việt Nam"
+                          },
+                          "quickLinks": [
+                            { "text": "Giáo án", "url": "/lesson-plans" },
+                            { "text": "Câu hỏi", "url": "/questions" },
+                            { "text": "Tài liệu", "url": "/resources" },
+                            { "text": "Trợ giúp", "url": "/help" }
+                          ],
+                          "socials": []
+                        }
+                        """.trim())
+                    .build();
+            settingsRepository.save(footer);
+            log.info("Seeded settings: footer");
+        });
+
+        // Hero
+        settingsRepository.findBySectionKey("hero").ifPresentOrElse(existing -> {}, () -> {
+            Settings hero = Settings.builder()
+                    .sectionKey("hero")
+                    .sectionName("Hero Section")
+                    .contentJson("""
+                        {
+                          "title": "Tạo giáo án và câu hỏi nhanh chóng với AI",
+                          "subtitle": "Tiết kiệm thời gian, nâng cao chất lượng giảng dạy.",
+                          "description": "Tạo giáo án thông minh, quản lý câu hỏi luyện tập và nâng cao chất lượng giảng dạy với công nghệ AI tiên tiến.",
+                          "primaryButtonText": "Bắt đầu miễn phí",
+                          "primaryButtonUrl": "/register",
+                          "secondaryButtonText": "Xem demo",
+                          "secondaryButtonUrl": "/demo"
+                        }
+                        """.trim())
+                    .build();
+            settingsRepository.save(hero);
+            log.info("Seeded settings: hero");
+        });
+
+        // Features
+        settingsRepository.findBySectionKey("features").ifPresentOrElse(existing -> {}, () -> {
+            Settings features = Settings.builder()
+                    .sectionKey("features")
+                    .sectionName("Features Section")
+                    .contentJson("""
+                        {
+                          "sectionTitle": "Tính năng nổi bật",
+                          "sectionDescription": "Các công cụ mạnh mẽ giúp giáo viên tạo giáo án và quản lý lớp học hiệu quả",
+                          "features": [
+                            { "icon": "FileText", "title": "Sinh đề bằng AI", "description": "Tạo nhanh bộ câu hỏi theo ma trận." },
+                            { "icon": "HelpCircle", "title": "Quản lý giáo án", "description": "Tổ chức, sắp xếp nội dung giảng dạy." },
+                            { "icon": "Users", "title": "Ngân hàng câu hỏi", "description": "Lưu trữ và tái sử dụng hiệu quả." },
+                            { "icon": "Clock", "title": "Tiết kiệm thời gian", "description": "Tự động hóa tác vụ lặp lại." }
+                          ]
+                        }
+                        """.trim())
+                    .build();
+            settingsRepository.save(features);
+            log.info("Seeded settings: features");
+        });
+
+        // Stats
+        settingsRepository.findBySectionKey("stats").ifPresentOrElse(existing -> {}, () -> {
+            Settings stats = Settings.builder()
+                    .sectionKey("stats")
+                    .sectionName("Stats Section")
+                    .contentJson("""
+                        [
+                          { "number": "1,200+", "label": "Giáo viên sử dụng" },
+                          { "number": "50,000+", "label": "Câu hỏi đã tạo" },
+                          { "number": "80+", "label": "Trường học" },
+                          { "number": "95%", "label": "Độ hài lòng" }
+                        ]
+                        """.trim())
+                    .build();
+            settingsRepository.save(stats);
+            log.info("Seeded settings: stats");
+        });
+
+        // Testimonials
+        settingsRepository.findBySectionKey("testimonials").ifPresentOrElse(existing -> {}, () -> {
+            Settings testimonials = Settings.builder()
+                    .sectionKey("testimonials")
+                    .sectionName("Testimonials Section")
+                    .contentJson("""
+                        [
+                          { "name": "Cô Nguyễn Thị Lan", "role": "Giáo viên Văn - THPT Lê Quý Đôn", "content": "EduGen giúp tôi tiết kiệm rất nhiều thời gian trong việc soạn giáo án. Giao diện thân thiện và dễ sử dụng.", "rating": 5 },
+                          { "name": "Thầy Trần Văn Minh", "role": "Giáo viên Văn - THCS Nguyễn Du", "content": "Ngân hàng câu hỏi rất phong phú, giúp tôi có nhiều lựa chọn để tạo bài kiểm tra cho học sinh.", "rating": 5 }
+                        ]
+                        """.trim())
+                    .build();
+            settingsRepository.save(testimonials);
+            log.info("Seeded settings: testimonials");
+        });
+
+        // CTA
+        settingsRepository.findBySectionKey("cta").ifPresentOrElse(existing -> {}, () -> {
+            Settings cta = Settings.builder()
+                    .sectionKey("cta")
+                    .sectionName("CTA Section")
+                    .contentJson("""
+                        {
+                          "title": "Sẵn sàng bắt đầu?",
+                          "description": "Tham gia cùng hàng trăm giáo viên đang sử dụng EduGen để nâng cao chất lượng giảng dạy",
+                          "primaryButtonText": "Đăng ký ngay",
+                          "primaryButtonUrl": "/register",
+                          "secondaryButtonText": "Liên hệ tư vấn",
+                          "secondaryButtonUrl": "/contact"
+                        }
+                        """.trim())
+                    .build();
+            settingsRepository.save(cta);
+            log.info("Seeded settings: cta");
+        });
     }
 
     private void addRole() {

@@ -125,6 +125,42 @@ export const useWallet = () => {
     }
   }, []);
 
+  const checkTokensForUser = useCallback(async (userId: string, requiredTokens: number) => {
+    try {
+      const response = await walletService.checkTokensForUser(userId, requiredTokens);
+      if (response.data?.success && response.data.data !== undefined) {
+        return { success: true, hasEnough: response.data.data };
+      }
+      return { success: false, hasEnough: false };
+    } catch {
+      return { success: false, hasEnough: false };
+    }
+  }, []);
+
+  const grantTokensForUser = useCallback(async (userId: string, tokens: number, description?: string) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await walletService.grantTokensForUser(userId, tokens, description);
+      if (response.data?.success && response.data.data) {
+        notify.success(response.data.message || 'Cấp token thành công');
+        setIsLoading(false);
+        return { success: true, data: response.data.data as UserWallet };
+      }
+      const errorMessage = response.data?.message || 'Cấp token thất bại';
+      setError(errorMessage);
+      setIsLoading(false);
+      notify.error(errorMessage);
+      return { success: false, error: errorMessage };
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.message || error.message || 'Cấp token thất bại';
+      setError(errorMessage);
+      setIsLoading(false);
+      notify.error(errorMessage);
+      return { success: false, error: errorMessage };
+    }
+  }, []);
+
   const changePage = useCallback((newPage: number) => {
     setPage(newPage);
   }, []);
@@ -152,6 +188,8 @@ export const useWallet = () => {
     exchangePoints,
     fetchTransactionHistory,
     checkTokens,
+    checkTokensForUser,
+    grantTokensForUser,
     changePage,
     changeSize,
     clearError,

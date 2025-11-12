@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Plus, RefreshCcw, User, X } from 'lucide-react';
+import { Plus, RefreshCcw, Edit, Trash2, User, X } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { useTeachers, useAccounts } from '../../../hooks/useAccounts';
-import type { AccountRequest } from '../../../types/account';
+import type { AccountRequest, AccountResponse } from '../../../types/account';
 import { notify } from '../../../components/common/Toast';
 
 interface TeacherForm {
@@ -20,9 +20,11 @@ export const TeacherAccountManagement = () => {
     clearError,
   } = useTeachers();
 
-  const { createAccount } = useAccounts();
+  const { createAccount, updateAccount, deleteAccount } = useAccounts();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
+  const [editingTeacher, setEditingTeacher] = useState<AccountResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState<TeacherForm>({
     username: '',
@@ -35,8 +37,38 @@ export const TeacherAccountManagement = () => {
   }, [fetchTeachers]);
 
   const handleCreate = () => {
+    setFormMode('create');
+    setEditingTeacher(null);
     setFormData({ username: '', password: '', email: '' });
     setIsFormOpen(true);
+  };
+
+  const handleEdit = (teacher: AccountResponse) => {
+    setFormMode('edit');
+    setEditingTeacher(teacher);
+    setFormData({
+      username: teacher.username,
+      password: '',
+      email: teacher.email,
+    });
+    setIsFormOpen(true);
+  };
+
+  const handleDelete = async (id: string) => {
+    const teacherToDelete = teachers.find(t => t.id === id);
+    const teacherName = teacherToDelete?.username || 'tài khoản này';
+    
+    if (window.confirm(`Bạn có chắc chắn muốn xóa tài khoản "${teacherName}"?`)) {
+      try {
+        await deleteAccount(id);
+        notify.success('Xóa tài khoản thành công!', { autoClose: 2000 });
+        await fetchTeachers();
+      } catch (err) {
+        console.error('Error deleting teacher:', err);
+        const errorMessage = err instanceof Error ? err.message : 'Không thể xóa tài khoản';
+        notify.error(errorMessage);
+      }
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -64,21 +96,37 @@ export const TeacherAccountManagement = () => {
 
     setSubmitting(true);
     try {
-      const request: AccountRequest = {
-        username: formData.username.trim(),
-        password: formData.password,
-        email: formData.email.trim(),
-        roleName: 'TEACHER',
-      };
-      const success = await createAccount(request);
-      if (success) {
-        notify.success('Tạo tài khoản giáo viên thành công!', { autoClose: 2000 });
+      if (formMode === 'create') {
+        const request: AccountRequest = {
+          username: formData.username.trim(),
+          password: formData.password,
+          email: formData.email.trim(),
+          roleName: 'TEACHER',
+        };
+        const success = await createAccount(request);
+        if (success) {
+          notify.success('Tạo tài khoản giáo viên thành công!', { autoClose: 2000 });
+          setIsFormOpen(false);
+          setEditingTeacher(null);
+          setFormData({ username: '', password: '', email: '' });
+          await fetchTeachers();
+        }
+      } else if (editingTeacher) {
+        const request: AccountRequest = {
+          username: formData.username.trim(),
+          password: formData.password || '',
+          email: formData.email.trim(),
+          roleName: 'TEACHER',
+        };
+        await updateAccount(editingTeacher.id, request);
+        notify.success('Cập nhật tài khoản thành công!', { autoClose: 2000 });
         setIsFormOpen(false);
+        setEditingTeacher(null);
         setFormData({ username: '', password: '', email: '' });
         await fetchTeachers();
       }
     } catch (err) {
-      console.error('Error creating teacher:', err);
+      console.error('Error submitting teacher:', err);
       const errorMessage = err instanceof Error ? err.message : 'Có lỗi xảy ra';
       notify.error(errorMessage);
     } finally {
@@ -175,6 +223,9 @@ export const TeacherAccountManagement = () => {
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Trạng thái
                   </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Thao tác
+                  </th>
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
@@ -196,6 +247,28 @@ export const TeacherAccountManagement = () => {
                           Hoạt động
                         </span>
                       </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
+                        <div className="flex items-center justify-end gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleEdit(teacher)}
+                            className="text-blue-600 hover:text-blue-700"
+                            title="Chỉnh sửa"
+                          >
+                            <Edit className="h-4 w-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDelete(teacher.id)}
+                            className="text-red-600 hover:text-red-700"
+                            title="Xóa"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        </div>
+                      </td>
                     </tr>
                   ))}
               </tbody>
@@ -213,7 +286,7 @@ export const TeacherAccountManagement = () => {
               <form onSubmit={handleSubmit}>
                 <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                   <h3 className="text-lg font-semibold text-gray-900">
-                    Thêm giáo viên mới
+                    {formMode === 'create' ? 'Thêm giáo viên mới' : 'Chỉnh sửa giáo viên'}
                   </h3>
                   <button
                     type="button"
@@ -236,6 +309,7 @@ export const TeacherAccountManagement = () => {
                       className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
                       required
                       autoFocus
+                      disabled={formMode === 'edit'}
                     />
                   </div>
                   <div>
@@ -252,15 +326,15 @@ export const TeacherAccountManagement = () => {
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Mật khẩu <span className="text-red-500">*</span>
+                      Mật khẩu {formMode === 'create' ? <span className="text-red-500">*</span> : '(để trống nếu không đổi)'}
                     </label>
                     <input
                       type="password"
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                      required
-                      minLength={6}
+                      required={formMode === 'create'}
+                      minLength={formData.password ? 6 : undefined}
                     />
                   </div>
                 </div>
@@ -279,7 +353,7 @@ export const TeacherAccountManagement = () => {
                     disabled={submitting}
                     className="flex items-center gap-2"
                   >
-                    {submitting ? 'Đang lưu...' : 'Tạo giáo viên'}
+                    {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Tạo giáo viên' : 'Cập nhật'}
                   </Button>
                 </div>
               </form>
