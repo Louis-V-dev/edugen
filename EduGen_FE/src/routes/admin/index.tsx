@@ -11,6 +11,7 @@ import { MatrixManagement } from '../../pages/admin/matrices/MatrixManagement';
 import { MatrixDetailManagement } from '../../pages/admin/matrix-details/MatrixDetailManagement';
 import { TopicManagement } from '../../pages/admin/topics/TopicManagement';
 import { SettingsManagement } from '../../pages/admin/settings/SettingsManagement';
+import { ClassroomManagement } from '../../pages/admin/classrooms/ClassroomManagement';
 import { TeacherAccountManagement } from '../../pages/admin/accounts/TeacherAccountManagement';
 import { StudentAccountManagement } from '../../pages/admin/accounts/StudentAccountManagement';
 import { Profile } from '../../pages/admin/profile/Profile';
@@ -28,6 +29,7 @@ export const AdminRoutes: RouteObject[] = [
   { path: 'question-types', element: <QuestionTypeManagement /> },
   { path: 'matrices', element: <MatrixManagement /> },
   { path: 'matrix-details', element: <MatrixDetailManagement /> },
+  { path: 'classrooms', element: <ClassroomManagement /> },
   { path: 'settings', element: <SettingsManagement /> },
   { path: 'accounts/teachers', element: <TeacherAccountManagement /> },
   { path: 'accounts/students', element: <StudentAccountManagement /> },

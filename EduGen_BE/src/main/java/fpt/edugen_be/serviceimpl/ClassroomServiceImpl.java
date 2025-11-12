@@ -1,0 +1,422 @@
+package fpt.edugen_be.serviceimpl;
+
+import fpt.edugen_be.constant.ClassroomConstant;
+import fpt.edugen_be.constant.GradeConstant;
+import fpt.edugen_be.dto.request.ClassroomAddStudentRequest;
+import fpt.edugen_be.dto.request.ClassroomCreateRequest;
+import fpt.edugen_be.dto.request.ClassroomJoinRequest;
+import fpt.edugen_be.dto.request.ClassroomUpdateRequest;
+import fpt.edugen_be.dto.response.ClassEnrollmentResponse;
+import fpt.edugen_be.dto.response.ClassroomDetailResponse;
+import fpt.edugen_be.dto.response.ClassroomResponse;
+import fpt.edugen_be.dto.response.ClassroomSummaryResponse;
+import fpt.edugen_be.entity.Account;
+import fpt.edugen_be.entity.ClassEnrollment;
+import fpt.edugen_be.entity.Classroom;
+import fpt.edugen_be.entity.Grade;
+import fpt.edugen_be.enums.ClassEnrollmentStatus;
+import fpt.edugen_be.enums.RoleEnum;
+import fpt.edugen_be.exception.ForbiddenException;
+import fpt.edugen_be.exception.IllegalArgumentException;
+import fpt.edugen_be.exception.ResourceNotFoundException;
+import fpt.edugen_be.repository.AccountRepository;
+import fpt.edugen_be.repository.ClassEnrollmentRepository;
+import fpt.edugen_be.repository.ClassroomRepository;
+import fpt.edugen_be.repository.GradeRepository;
+import fpt.edugen_be.security.CustomUserDetails;
+import fpt.edugen_be.service.ClassroomService;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+
+import java.time.LocalDateTime;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+@Service
+@Slf4j
+@RequiredArgsConstructor
+public class ClassroomServiceImpl implements ClassroomService {
+
+    private final ClassroomRepository classroomRepository;
+    private final ClassEnrollmentRepository classEnrollmentRepository;
+    private final AccountRepository accountRepository;
+    private final GradeRepository gradeRepository;
+    private final PasswordEncoder passwordEncoder;
+
+    @Override
+    public ClassroomResponse createClassroom(ClassroomCreateRequest request) {
+        Account currentUser = getCurrentAccount();
+        validateTeacher(currentUser);
+
+        Grade grade = getActiveGrade(request.getGradeId());
+
+        Classroom classroom = Classroom.builder()
+                .name(request.getName().trim())
+                .passwordHash(passwordEncoder.encode(request.getPassword()))
+                .teacher(currentUser)
+                .grade(grade)
+                .maxStudents(request.getMaxStudents())
+                .build();
+        classroom.setDeleted(false);
+        classroom.setActive(true);
+        classroom.setStudentsCount(0);
+
+        Classroom saved = classroomRepository.save(classroom);
+        log.info("Classroom created with id {}", saved.getId());
+        return toResponse(saved);
+    }
+
+    @Override
+    public ClassroomResponse updateClassroom(UUID id, ClassroomUpdateRequest request) {
+        Account currentUser = getCurrentAccount();
+        Classroom classroom = getClassroomForTeacher(id, currentUser);
+
+        if (StringUtils.hasText(request.getName())) {
+            classroom.setName(request.getName().trim());
+        }
+
+        if (StringUtils.hasText(request.getPassword())) {
+            classroom.setPasswordHash(passwordEncoder.encode(request.getPassword()));
+        }
+
+        if (request.getMaxStudents() != null) {
+            int currentStudents = Optional.ofNullable(classroom.getStudentsCount()).orElse(0);
+            if (request.getMaxStudents() < currentStudents) {
+                throw new IllegalArgumentException("Số lượng học sinh tối đa không được nhỏ hơn số học sinh hiện tại");
+            }
+            classroom.setMaxStudents(request.getMaxStudents());
+        }
+
+        if (request.getGradeId() != null) {
+            Grade grade = getActiveGrade(request.getGradeId());
+            classroom.setGrade(grade);
+        }
+
+        Classroom saved = classroomRepository.save(classroom);
+        log.info("Classroom updated with id {}", saved.getId());
+        return toResponse(saved);
+    }
+
+    @Override
+    public void deleteClassroom(UUID id) {
+        Account currentUser = getCurrentAccount();
+        Classroom classroom = getClassroomForTeacher(id, currentUser);
+
+        classroom.setDeleted(true);
+        classroom.setActive(false);
+        classroomRepository.save(classroom);
+        log.info("Classroom soft-deleted with id {}", id);
+    }
+
+    @Override
+    public List<ClassroomResponse> getTeacherClassrooms() {
+        Account currentUser = getCurrentAccount();
+        validateTeacher(currentUser);
+
+        return classroomRepository.findByTeacher_IdAndIsDeletedFalse(currentUser.getId()).stream()
+                .sorted(Comparator.comparing(Classroom::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    public ClassroomDetailResponse getClassroomDetail(UUID id) {
+        Account currentUser = getCurrentAccount();
+        Classroom classroom = getClassroomForTeacher(id, currentUser);
+
+        List<ClassEnrollmentResponse> enrollments = classEnrollmentRepository
+                .findByClassroom_IdAndIsDeletedFalse(classroom.getId()).stream()
+                .map(this::toEnrollmentResponse)
+                .toList();
+
+        return ClassroomDetailResponse.builder()
+                .id(classroom.getId())
+                .name(classroom.getName())
+                .teacherId(classroom.getTeacher().getId())
+                .teacherUsername(classroom.getTeacher().getUsername())
+                .gradeId(classroom.getGrade() != null ? classroom.getGrade().getGradeId() : null)
+                .gradeName(classroom.getGrade() != null ? classroom.getGrade().getGradeName() : null)
+                .maxStudents(classroom.getMaxStudents())
+                .studentsCount(classroom.getStudentsCount())
+                .enrollments(enrollments)
+                .build();
+    }
+
+    @Override
+    public List<ClassroomSummaryResponse> searchClassrooms(String keyword) {
+        List<Classroom> classrooms;
+        if (StringUtils.hasText(keyword)) {
+            classrooms = classroomRepository.findByIsDeletedFalseAndIsActiveTrueAndNameContainingIgnoreCase(keyword.trim());
+        } else {
+            classrooms = classroomRepository.findByIsDeletedFalseAndIsActiveTrueAndNameContainingIgnoreCase("");
+        }
+
+        return classrooms.stream()
+                .sorted(Comparator.comparing(Classroom::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(this::toSummaryResponse)
+                .toList();
+    }
+
+    @Override
+    public void joinClassroom(UUID classroomId, ClassroomJoinRequest request) {
+        Account currentUser = getCurrentAccount();
+        validateStudent(currentUser);
+
+        Classroom classroom = classroomRepository.findByIdAndIsDeletedFalse(classroomId)
+                .orElseThrow(() -> new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_NOT_FOUND));
+
+        if (!classroom.isActive()) {
+            throw new IllegalArgumentException("Lớp học hiện không hoạt động");
+        }
+
+        if (!passwordEncoder.matches(request.getPassword(), classroom.getPasswordHash())) {
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_WRONG_PASSWORD);
+        }
+
+        Optional<ClassEnrollment> existingEnrollmentOpt =
+                classEnrollmentRepository.findByClassroom_IdAndStudent_Id(classroom.getId(), currentUser.getId());
+
+        if (existingEnrollmentOpt.isPresent() && !existingEnrollmentOpt.get().isDeleted()) {
+            throw new IllegalArgumentException("Bạn đã tham gia lớp học này");
+        }
+
+        ensureClassroomHasCapacity(classroom);
+
+        ClassEnrollment enrollment = existingEnrollmentOpt.orElseGet(() -> ClassEnrollment.builder()
+                .classroom(classroom)
+                .student(currentUser)
+                .build());
+
+        enrollment.setClassroom(classroom);
+        enrollment.setStudent(currentUser);
+
+        if (!existingEnrollmentOpt.isPresent() || enrollment.isDeleted()) {
+            enrollment.setJoinedAt(LocalDateTime.now());
+        }
+
+        enrollment.setStatus(ClassEnrollmentStatus.ACTIVE);
+        enrollment.setDeleted(false);
+        enrollment.setActive(true);
+
+        classEnrollmentRepository.save(enrollment);
+
+        long updatedCount = classEnrollmentRepository.countByClassroom_IdAndIsDeletedFalse(classroom.getId());
+        classroom.setStudentsCount((int) updatedCount);
+        classroomRepository.save(classroom);
+
+        log.info("Student {} joined classroom {}", currentUser.getId(), classroomId);
+    }
+
+    @Override
+    public List<ClassroomResponse> getStudentClassrooms() {
+        Account currentUser = getCurrentAccount();
+        validateStudent(currentUser);
+
+        return classEnrollmentRepository.findByStudent_IdAndIsDeletedFalse(currentUser.getId()).stream()
+                .map(ClassEnrollment::getClassroom)
+                .filter(classroom -> !classroom.isDeleted() && classroom.isActive())
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    public List<ClassEnrollmentResponse> getClassroomEnrollments(UUID classroomId) {
+        Account currentUser = getCurrentAccount();
+        Classroom classroom = getClassroomForTeacher(classroomId, currentUser);
+
+        return classEnrollmentRepository.findByClassroom_IdAndIsDeletedFalse(classroom.getId()).stream()
+                .map(this::toEnrollmentResponse)
+                .toList();
+    }
+
+    @Override
+    public ClassEnrollmentResponse addStudentByEmail(UUID classroomId, ClassroomAddStudentRequest request) {
+        Account currentUser = getCurrentAccount();
+        Classroom classroom = getClassroomForTeacher(classroomId, currentUser);
+
+        String email = request.getEmail().trim();
+        Account student = accountRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_STUDENT_EMAIL_NOT_FOUND));
+
+        if (student.getRole() == null ||
+                !RoleEnum.STUDENT.name().equalsIgnoreCase(student.getRole().getRoleName())) {
+            throw new IllegalArgumentException("Tài khoản này không phải học sinh");
+        }
+
+        if (student.getId().equals(classroom.getTeacher().getId())) {
+            throw new IllegalArgumentException("Giáo viên không thể là học sinh của lớp này");
+        }
+
+        Optional<ClassEnrollment> existingEnrollmentOpt =
+                classEnrollmentRepository.findByClassroom_IdAndStudent_Id(classroom.getId(), student.getId());
+
+        if (existingEnrollmentOpt.isPresent() && !existingEnrollmentOpt.get().isDeleted()) {
+            throw new IllegalArgumentException("Học sinh đã ở trong lớp học này");
+        }
+
+        ensureClassroomHasCapacity(classroom);
+
+        ClassEnrollment enrollment = existingEnrollmentOpt.orElseGet(() -> ClassEnrollment.builder()
+                .classroom(classroom)
+                .student(student)
+                .build());
+
+        enrollment.setClassroom(classroom);
+        enrollment.setStudent(student);
+        enrollment.setJoinedAt(LocalDateTime.now());
+        enrollment.setStatus(ClassEnrollmentStatus.ACTIVE);
+        enrollment.setDeleted(false);
+        enrollment.setActive(true);
+
+        ClassEnrollment saved = classEnrollmentRepository.save(enrollment);
+
+        long updatedCount = classEnrollmentRepository.countByClassroom_IdAndIsDeletedFalse(classroom.getId());
+        classroom.setStudentsCount((int) updatedCount);
+        classroomRepository.save(classroom);
+
+        log.info("Teacher {} added student {} to classroom {}", currentUser.getId(), student.getId(), classroomId);
+        return toEnrollmentResponse(saved);
+    }
+
+    @Override
+    public void removeStudent(UUID classroomId, UUID studentId) {
+        Account currentUser = getCurrentAccount();
+        Classroom classroom = getClassroomForTeacher(classroomId, currentUser);
+
+        ClassEnrollment enrollment = classEnrollmentRepository.findByClassroom_IdAndStudent_Id(classroom.getId(), studentId)
+                .orElseThrow(() -> new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_STUDENT_NOT_FOUND));
+
+        if (enrollment.isDeleted()) {
+            throw new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_STUDENT_NOT_FOUND);
+        }
+
+        enrollment.setStatus(ClassEnrollmentStatus.REMOVED);
+        enrollment.setDeleted(true);
+        enrollment.setActive(false);
+        classEnrollmentRepository.save(enrollment);
+
+        long updatedCount = classEnrollmentRepository.countByClassroom_IdAndIsDeletedFalse(classroom.getId());
+        classroom.setStudentsCount((int) updatedCount);
+        classroomRepository.save(classroom);
+
+        log.info("Teacher {} removed student {} from classroom {}", currentUser.getId(), studentId, classroomId);
+    }
+
+    private Classroom getClassroomForTeacher(UUID id, Account teacher) {
+        Classroom classroom = classroomRepository.findByIdAndIsDeletedFalse(id)
+                .orElseThrow(() -> new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_NOT_FOUND));
+
+        if (teacher.getRole() == null) {
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_UNAUTHORIZED);
+        }
+
+        String roleName = teacher.getRole().getRoleName();
+        boolean isAdmin = RoleEnum.ADMIN.name().equalsIgnoreCase(roleName);
+
+        if (!isAdmin && !classroom.getTeacher().getId().equals(teacher.getId())) {
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_UNAUTHORIZED);
+        }
+
+        return classroom;
+    }
+
+    private Account getCurrentAccount() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_UNAUTHORIZED);
+        }
+
+        Object principal = authentication.getPrincipal();
+        if (!(principal instanceof CustomUserDetails customUserDetails)) {
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_UNAUTHORIZED);
+        }
+
+        Account account = customUserDetails.getAccount();
+        if (account == null) {
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_UNAUTHORIZED);
+        }
+
+        return accountRepository.findById(account.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản hiện tại"));
+    }
+
+    private void validateTeacher(Account account) {
+        if (account.getRole() == null) {
+            throw new ForbiddenException("Tài khoản không có quyền phù hợp");
+        }
+
+        String roleName = account.getRole().getRoleName();
+        if (!RoleEnum.TEACHER.name().equalsIgnoreCase(roleName) &&
+                !RoleEnum.ADMIN.name().equalsIgnoreCase(roleName)) {
+            throw new ForbiddenException("Chỉ giáo viên mới có thể thực hiện thao tác này");
+        }
+    }
+
+    private void validateStudent(Account account) {
+        if (account.getRole() == null) {
+            throw new ForbiddenException("Tài khoản không có quyền phù hợp");
+        }
+
+        String roleName = account.getRole().getRoleName();
+        if (!RoleEnum.STUDENT.name().equalsIgnoreCase(roleName)) {
+            throw new ForbiddenException("Chỉ học sinh mới có thể tham gia lớp học");
+        }
+    }
+
+    private ClassroomResponse toResponse(Classroom classroom) {
+        return ClassroomResponse.builder()
+                .id(classroom.getId())
+                .name(classroom.getName())
+                .gradeId(classroom.getGrade() != null ? classroom.getGrade().getGradeId() : null)
+                .gradeName(classroom.getGrade() != null ? classroom.getGrade().getGradeName() : null)
+                .maxStudents(classroom.getMaxStudents())
+                .studentsCount(classroom.getStudentsCount())
+                .build();
+    }
+
+    private ClassroomSummaryResponse toSummaryResponse(Classroom classroom) {
+        return ClassroomSummaryResponse.builder()
+                .id(classroom.getId())
+                .name(classroom.getName())
+                .teacherName(classroom.getTeacher() != null ? classroom.getTeacher().getUsername() : null)
+                .gradeId(classroom.getGrade() != null ? classroom.getGrade().getGradeId() : null)
+                .gradeName(classroom.getGrade() != null ? classroom.getGrade().getGradeName() : null)
+                .maxStudents(classroom.getMaxStudents())
+                .studentsCount(classroom.getStudentsCount())
+                .build();
+    }
+
+    private ClassEnrollmentResponse toEnrollmentResponse(ClassEnrollment enrollment) {
+        Account student = enrollment.getStudent();
+        return ClassEnrollmentResponse.builder()
+                .id(enrollment.getId())
+                .studentId(student != null ? student.getId() : null)
+                .studentUsername(student != null ? student.getUsername() : null)
+                .studentEmail(student != null ? student.getEmail() : null)
+                .joinedAt(enrollment.getJoinedAt())
+                .status(enrollment.getStatus())
+                .build();
+    }
+
+    private Grade getActiveGrade(Long gradeId) {
+        return gradeRepository.findById(gradeId)
+                .filter(grade -> !grade.isDeleted())
+                .orElseThrow(() -> new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_GRADE_NOT_FOUND));
+    }
+
+    private void ensureClassroomHasCapacity(Classroom classroom) {
+        Integer maxStudents = classroom.getMaxStudents();
+        long currentCount = classEnrollmentRepository.countByClassroom_IdAndIsDeletedFalse(classroom.getId());
+        if (maxStudents != null && currentCount >= maxStudents) {
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_MAX_STUDENTS);
+        }
+    }
+}
+

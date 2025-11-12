@@ -1,0 +1,135 @@
+import { API_BASE_URL } from '../constants/apiConstants';
+import { CLASSROOMS, JOIN, SEARCH, STUDENT, STUDENTS, TEACHER } from '../constants/classroomConstant';
+import type {
+  ApiResponse,
+  ClassroomAddStudentRequest,
+  ClassroomCreateRequest,
+  ClassroomDetailResponse,
+  ClassroomJoinRequest,
+  ClassroomResponse,
+  ClassroomSummaryResponse,
+  ClassroomUpdateRequest,
+  ClassEnrollmentResponse,
+} from '../types';
+import { apiClient } from './api';
+
+const API_BASE = `${API_BASE_URL}/${CLASSROOMS}`;
+
+const ensureSuccess = <T>(response: ApiResponse<T>): T => {
+  if (!response?.success) {
+    throw new Error(response?.message || 'Yêu cầu không thành công');
+  }
+  return response.data as T;
+};
+
+export const classroomService = {
+  create: async (payload: ClassroomCreateRequest): Promise<ClassroomResponse> => {
+    const { data, status, statusText } = await apiClient.post<ApiResponse<ClassroomResponse>>(API_BASE, payload);
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassroomResponse>(data);
+  },
+
+  update: async (id: string, payload: ClassroomUpdateRequest): Promise<ClassroomResponse> => {
+    const { data, status, statusText } = await apiClient.put<ApiResponse<ClassroomResponse>>(`${API_BASE}/${id}`, payload);
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassroomResponse>(data);
+  },
+
+  remove: async (id: string): Promise<void> => {
+    const { data, status, statusText } = await apiClient.delete<ApiResponse<void>>(`${API_BASE}/${id}`);
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    ensureSuccess<void>(data);
+  },
+
+  getTeacherClassrooms: async (): Promise<ClassroomResponse[]> => {
+    const { data, status, statusText } = await apiClient.get<ApiResponse<ClassroomResponse[]>>(
+      `${API_BASE}/${TEACHER}`,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassroomResponse[]>(data) ?? [];
+  },
+
+  getClassroomDetail: async (id: string): Promise<ClassroomDetailResponse> => {
+    const { data, status, statusText } = await apiClient.get<ApiResponse<ClassroomDetailResponse>>(
+      `${API_BASE}/${id}`,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassroomDetailResponse>(data);
+  },
+
+  getEnrollments: async (id: string): Promise<ClassEnrollmentResponse[]> => {
+    const { data, status, statusText } = await apiClient.get<ApiResponse<ClassEnrollmentResponse[]>>(
+      `${API_BASE}/${id}/enrollments`,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassEnrollmentResponse[]>(data) ?? [];
+  },
+
+  search: async (keyword: string): Promise<ClassroomSummaryResponse[]> => {
+    const params = new URLSearchParams();
+    if (keyword.trim().length > 0) {
+      params.append('name', keyword.trim());
+    }
+    const url = params.toString() ? `${API_BASE}/${SEARCH}?${params.toString()}` : `${API_BASE}/${SEARCH}`;
+    const { data, status, statusText } = await apiClient.get<ApiResponse<ClassroomSummaryResponse[]>>(url);
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassroomSummaryResponse[]>(data) ?? [];
+  },
+
+  join: async (id: string, payload: ClassroomJoinRequest): Promise<void> => {
+    const { data, status, statusText } = await apiClient.post<ApiResponse<void>>(
+      `${API_BASE}/${id}/${JOIN}`,
+      payload,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    ensureSuccess<void>(data);
+  },
+
+  getStudentClassrooms: async (): Promise<ClassroomResponse[]> => {
+    const { data, status, statusText } = await apiClient.get<ApiResponse<ClassroomResponse[]>>(
+      `${API_BASE}/${STUDENT}`,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassroomResponse[]>(data) ?? [];
+  },
+
+  addStudent: async (classroomId: string, payload: ClassroomAddStudentRequest): Promise<ClassEnrollmentResponse> => {
+    const { data, status, statusText } = await apiClient.post<ApiResponse<ClassEnrollmentResponse>>(
+      `${API_BASE}/${classroomId}/${STUDENTS}`,
+      payload,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassEnrollmentResponse>(data);
+  },
+
+  removeStudent: async (classroomId: string, studentId: string): Promise<void> => {
+    const { data, status, statusText } = await apiClient.delete<ApiResponse<void>>(
+      `${API_BASE}/${classroomId}/${STUDENTS}/${studentId}`,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    ensureSuccess<void>(data);
+  },
+};
+

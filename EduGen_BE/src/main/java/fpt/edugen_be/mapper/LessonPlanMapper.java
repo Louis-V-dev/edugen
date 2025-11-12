@@ -27,7 +27,7 @@ public interface LessonPlanMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "grade", ignore = true)
     @Mapping(target = "lesson", ignore = true)
-    @Mapping(target = "subject", constant = "Ngữ văn")
+    @Mapping(target = "subject", constant = "Literature")
     @Mapping(target = "status", source = "status", qualifiedByName = "parseStatus")
     @Mapping(target = "objectives", source = "objectives")
     @Mapping(target = "materials", source = "materials")
