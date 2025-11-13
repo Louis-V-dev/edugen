@@ -48,8 +48,8 @@ public class WalletController {
     }
 
     @PostMapping("/exchange")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
-    @Operation(summary = "Đổi điểm lấy token AI")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Đổi điểm lấy token AI", description = "Chỉ học sinh mới có thể đổi điểm lấy token AI")
     public ResponseEntity<ApiResponse<UserWalletResponse>> exchangePoints(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody ExchangePointsRequest request) {
