@@ -28,8 +28,6 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
-import java.util.UUID;
-
 @RestController
 @Tag(name = ClassroomConstant.SWAGGER_TAG_NAME, description = ClassroomConstant.SWAGGER_TAG_DESCRIPTION)
 @RequestMapping(ClassroomConstant.API_BASE_PATH)
@@ -51,7 +49,7 @@ public class ClassroomController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Cập nhật lớp học")
     public ResponseEntity<ApiResponse<ClassroomResponse>> updateClassroom(
-            @PathVariable UUID id,
+            @PathVariable Long id,
             @Valid @RequestBody ClassroomUpdateRequest request) {
         ClassroomResponse response = classroomService.updateClassroom(id, request);
         return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_UPDATE, response));
@@ -60,7 +58,7 @@ public class ClassroomController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Xóa mềm lớp học")
-    public ResponseEntity<ApiResponse<Void>> deleteClassroom(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<Void>> deleteClassroom(@PathVariable Long id) {
         classroomService.deleteClassroom(id);
         return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_DELETE));
     }
@@ -76,7 +74,7 @@ public class ClassroomController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Chi tiết lớp học")
-    public ResponseEntity<ApiResponse<ClassroomDetailResponse>> getClassroomDetail(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<ClassroomDetailResponse>> getClassroomDetail(@PathVariable Long id) {
         ClassroomDetailResponse response = classroomService.getClassroomDetail(id);
         return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_GET, response));
     }
@@ -84,7 +82,7 @@ public class ClassroomController {
     @GetMapping("/{id}/enrollments")
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Danh sách học sinh trong lớp học")
-    public ResponseEntity<ApiResponse<List<ClassEnrollmentResponse>>> getClassroomEnrollments(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<List<ClassEnrollmentResponse>>> getClassroomEnrollments(@PathVariable Long id) {
         List<ClassEnrollmentResponse> data = classroomService.getClassroomEnrollments(id);
         return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_GET, data));
     }
@@ -93,7 +91,7 @@ public class ClassroomController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Thêm học sinh vào lớp bằng email")
     public ResponseEntity<ApiResponse<ClassEnrollmentResponse>> addStudentToClass(
-            @PathVariable UUID id,
+            @PathVariable Long id,
             @Valid @RequestBody ClassroomAddStudentRequest request) {
         ClassEnrollmentResponse response = classroomService.addStudentByEmail(id, request);
         return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_ADD_STUDENT, response));
@@ -103,8 +101,8 @@ public class ClassroomController {
     @PreAuthorize("hasAnyRole('TEACHER', 'ADMIN')")
     @Operation(summary = "Xóa học sinh khỏi lớp học")
     public ResponseEntity<ApiResponse<Void>> removeStudentFromClass(
-            @PathVariable UUID id,
-            @PathVariable UUID studentId) {
+            @PathVariable Long id,
+            @PathVariable Long studentId) {
         classroomService.removeStudent(id, studentId);
         return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_REMOVE_STUDENT));
     }
@@ -122,7 +120,7 @@ public class ClassroomController {
     @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "Học sinh tham gia lớp học bằng mật khẩu")
     public ResponseEntity<ApiResponse<Void>> joinClassroom(
-            @PathVariable UUID id,
+            @PathVariable Long id,
             @Valid @RequestBody ClassroomJoinRequest request) {
         classroomService.joinClassroom(id, request);
         return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_JOIN));

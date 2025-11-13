@@ -26,7 +26,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -51,13 +50,13 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public AccountResponse getById(UUID id) {
+    public AccountResponse getById(Long id) {
         log.info(AccountConstant.LOG_INFO_FINDING_ACCOUNT_BY_ID, id);
         Account account = getAccountEntityById(id);
         return toResponse(account);
     }
 
-    private Account getAccountEntityById(UUID id) {
+    private Account getAccountEntityById(Long id) {
         Account account = accountRepository.findById(id)
                 .orElseThrow(() -> {
                     log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, id);
@@ -81,7 +80,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public AccountResponse updateAccount(UUID id, AccountRequest request) {
+    public AccountResponse updateAccount(Long id, AccountRequest request) {
         Account account = getAccountEntityById(id);
 
         Role role = roleService.findByRoleName(request.getRoleName());
@@ -92,7 +91,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public void deleteAccount(UUID id) {
+    public void deleteAccount(Long id) {
         Account account = getAccountEntityById(id);
         account.setDeleted(true);
         accountRepository.save(account);

@@ -1,6 +1,8 @@
 package fpt.edugen_be.entity;
 
 import fpt.edugen_be.base.BaseEntity;
+import fpt.edugen_be.enums.AssessmentType;
+import fpt.edugen_be.enums.QuestionTypeEnums;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -39,9 +41,9 @@ public class MatrixDetail extends BaseEntity {
     @JoinColumn(name = "level_id", nullable = false)
     private Level level;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "question_type_id")
-    private QuestionType questionType;
+    @Enumerated(EnumType.STRING)
+    @Column(name = "question_type")
+    private QuestionTypeEnums questionType;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "skill_id")
@@ -49,4 +51,10 @@ public class MatrixDetail extends BaseEntity {
     @Column(name = "quantity", nullable = false)
     private Integer quantity;
 
+    @Column(name = "note", length = 255)
+    private String note;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "assessment_type", length = 20)
+    private AssessmentType assessmentType; // optional override, if a detail is specific to a type
 }

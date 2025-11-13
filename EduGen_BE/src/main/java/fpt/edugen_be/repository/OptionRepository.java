@@ -5,11 +5,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-import java.util.UUID;
-
-public interface OptionRepository extends JpaRepository<OptionEntity, UUID> {
-    OptionEntity findByOptionIdAndIsDeletedFalse(UUID optionId);
-    OptionEntity findByOptionIdAndIsDeletedTrue(UUID optionId);
+public interface OptionRepository extends JpaRepository<OptionEntity, Long> {
+    OptionEntity findByOptionIdAndIsDeletedFalse(Long optionId);
+    OptionEntity findByOptionIdAndIsDeletedTrue(Long optionId);
     Page<OptionEntity> findByOptionTextContainingIgnoreCaseAndIsDeletedFalse(String keyword, Pageable pageable);
     Page<OptionEntity> findByIsDeletedFalse(Pageable pageable);
 }

@@ -19,7 +19,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -97,8 +96,6 @@ public class GeminiServiceImpl implements GeminiService {
 
         String questionText = getText(root, "questionText", GeminiConstant.MESSAGE_EMPTY_QUESTION);
         String explanationText = getText(root, "explanationText", GeminiConstant.MESSAGE_EMPTY_EXPLANATION);
-        BigDecimal points = getPoints(root);
-
         List<CreationOptionRequest> options = new ArrayList<>();
         if (questionType == QuestionTypeEnums.MULTIPLE_CHOICE) {
             options = parseOptions(root.path("options"), explanationText);
@@ -110,24 +107,8 @@ public class GeminiServiceImpl implements GeminiService {
                 .explanationText(explanationText)
                 .imgUrl(null)
                 .levelId(levelId)
-                .points(points)
                 .creationOptionRequests(options)
                 .build();
-    }
-
-    private BigDecimal getPoints(JsonNode root) {
-        JsonNode node = root.path("points");
-        if (node.isMissingNode()) {
-            log.warn(GeminiConstant.LOG_WARN_POINTS_MISSING);
-            return BigDecimal.ONE;
-        }
-        try {
-            if (node.isNumber()) return node.decimalValue();
-            if (node.isTextual()) return new BigDecimal(node.asText().trim());
-        } catch (Exception e) {
-            log.warn(GeminiConstant.LOG_WARN_POINTS_INVALID, node.asText());
-        }
-        return BigDecimal.ONE;
     }
 
     private JsonNode parseJson(String json, QuestionTypeEnums questionType) {

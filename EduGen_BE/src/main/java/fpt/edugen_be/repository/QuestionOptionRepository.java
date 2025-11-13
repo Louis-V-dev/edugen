@@ -5,15 +5,13 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.UUID;
-
 @Repository
-public interface QuestionOptionRepository extends JpaRepository<QuestionOption, UUID> {
-    List<QuestionOption> findByQuestionQuestionId(UUID questionId);
-    List<QuestionOption> findByOptionOptionId(UUID optionId);
-    void deleteByQuestionQuestionId(UUID questionId);
-    void deleteByOptionOptionId(UUID optionId);
-    void deleteByQuestionQuestionIdAndOptionOptionId(UUID questionId, UUID optionId);
-    boolean existsByQuestionQuestionIdAndOptionOptionId(UUID questionId, UUID optionId);
+public interface QuestionOptionRepository extends JpaRepository<QuestionOption, Long> {
+    List<QuestionOption> findByQuestionQuestionId(Long questionId);
+    List<QuestionOption> findByOptionOptionId(Long optionId);
+    void deleteByQuestionQuestionId(Long questionId);
+    void deleteByOptionOptionId(Long optionId);
+    void deleteByQuestionQuestionIdAndOptionOptionId(Long questionId, Long optionId);
+    boolean existsByQuestionQuestionIdAndOptionOptionId(Long questionId, Long optionId);
 }
 

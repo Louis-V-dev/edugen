@@ -15,15 +15,15 @@ import fpt.edugen_be.entity.Level;
 import fpt.edugen_be.entity.Matrix;
 import fpt.edugen_be.entity.MatrixDetail;
 import fpt.edugen_be.entity.MatrixPercentage;
-import fpt.edugen_be.entity.QuestionType;
 import fpt.edugen_be.entity.Skill;
 import fpt.edugen_be.entity.Topic;
 import fpt.edugen_be.exception.EntityValidationException;
+import fpt.edugen_be.enums.AssessmentType;
+import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LevelRepository;
 import fpt.edugen_be.repository.MatrixRepository;
-import fpt.edugen_be.repository.QuestionTypeRepository;
 import fpt.edugen_be.repository.SkillRepository;
 import fpt.edugen_be.repository.TopicRepository;
 import fpt.edugen_be.specification.MatrixSpecification;
@@ -49,8 +49,17 @@ public class MatrixServiceImpl implements MatrixService {
     private final GradeRepository gradeRepository;
     private final TopicRepository topicRepository;
     private final LevelRepository levelRepository;
-    private final QuestionTypeRepository questionTypeRepository;
     private final SkillRepository skillRepository;
+
+    private void ensureUniqueActivePerScope(Long gradeId, fpt.edugen_be.enums.AssessmentType assessmentType, Long excludeId) {
+        if (assessmentType == null || gradeId == null) return;
+        long count = (excludeId == null)
+                ? matrixRepository.countByGrade_GradeIdAndAssessmentTypeAndIsDeletedFalseAndIsActiveTrue(gradeId, assessmentType)
+                : matrixRepository.countActiveByScopeExcludingId(gradeId, assessmentType, excludeId);
+        if (count > 0) {
+            throw new IllegalStateException("Đã tồn tại ma trận ACTIVE cho khối và assessmentType này. Vui lòng chuyển ma trận cũ sang trạng thái khác hoặc dùng assessmentType khác.");
+        }
+    }
 
     @Override
     public List<MatrixResponse> getAll() {
@@ -103,6 +112,9 @@ public class MatrixServiceImpl implements MatrixService {
                 .totalQuestions(request.getTotalQuestions())
                 .percentage(request.getPercentage() != null ? toEntityPercentage(request.getPercentage()) : null)
                 .build();
+        AssessmentType assessmentType = resolveAssessmentType(request.getAssessmentType());
+        matrix.setAssessmentType(assessmentType);
+        ensureUniqueActivePerScope(grade.getGradeId(), assessmentType, null);
 
         Matrix savedMatrix = matrixRepository.save(matrix);
         log.info(MatrixConstant.LOG_SUCCESS_CREATE_MATRIX, savedMatrix.getId());
@@ -136,6 +148,13 @@ public class MatrixServiceImpl implements MatrixService {
         if (request.getPercentage() != null) {
             validatePercentage(request.getPercentage());
             matrix.setPercentage(toEntityPercentage(request.getPercentage()));
+        }
+
+        if (request.getAssessmentType() != null) {
+            AssessmentType assessmentType = resolveAssessmentType(request.getAssessmentType());
+            matrix.setAssessmentType(assessmentType);
+            Long gradeId = matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null;
+            ensureUniqueActivePerScope(gradeId, assessmentType, matrix.getId());
         }
 
         Matrix updatedMatrix = matrixRepository.save(matrix);
@@ -230,13 +249,8 @@ public class MatrixServiceImpl implements MatrixService {
                             .orElseThrow(() -> new ResourceNotFoundException(
                                     String.format("Không tìm thấy mức độ với ID: %d", detailRequest.getLevelId())));
 
-                    // Lấy questionType nếu có
-                    QuestionType questionType = null;
-                    if (detailRequest.getQuestionTypeId() != null) {
-                        questionType = questionTypeRepository.findById(detailRequest.getQuestionTypeId())
-                                .orElseThrow(() -> new ResourceNotFoundException(
-                                        String.format("Không tìm thấy loại câu hỏi với ID: %d", detailRequest.getQuestionTypeId())));
-                    }
+                    // Xác định questionType từ enum (nếu có)
+                    QuestionTypeEnums questionType = resolveQuestionType(detailRequest.getQuestionTypeId());
 
                     // Lấy skill nếu có
                     Skill skill = null;
@@ -282,6 +296,8 @@ public class MatrixServiceImpl implements MatrixService {
                 .gradeId(matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null)
                 .gradeName(matrix.getGrade() != null ? matrix.getGrade().getGradeName() : null)
                 .name(matrix.getName())
+                .assessmentType(matrix.getAssessmentType() != null ? matrix.getAssessmentType().name() : null)
+                .assessmentTypeLabel(matrix.getAssessmentType() != null ? matrix.getAssessmentType().getDisplayName() : null)
                 .totalQuestions(matrix.getTotalQuestions())
                 .percentage(matrix.getPercentage() != null ? toResponsePercentage(matrix.getPercentage()) : null)
                 .details(null)
@@ -335,11 +351,37 @@ public class MatrixServiceImpl implements MatrixService {
                 .levelId(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getId() : null)
                 .levelName(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getName() : null)
                 .questionTypeId(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getId() : null)
-                .questionTypeName(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getDisplayName() : null)
+                .questionType(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().name() : null)
+                .questionTypeName(getQuestionTypeDisplayName(matrixDetail.getQuestionType()))
                 .skillId(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getId() : null)
                 .skillName(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getDisplayName() : null)
                 .quantity(matrixDetail.getQuantity())
                 .build();
+    }
+
+    private QuestionTypeEnums resolveQuestionType(Long questionTypeId) {
+        if (questionTypeId == null || questionTypeId <= 0) {
+            return null;
+        }
+        try {
+            return QuestionTypeEnums.fromId(questionTypeId);
+        } catch (IllegalArgumentException ex) {
+            throw new EntityValidationException(ex.getMessage());
+        }
+    }
+
+    private Long toQuestionTypeId(QuestionTypeEnums questionType) {
+        if (questionType == null) {
+            return null;
+        }
+        return questionType.getId();
+    }
+
+    private String getQuestionTypeDisplayName(QuestionTypeEnums questionType) {
+        if (questionType == null) {
+            return null;
+        }
+        return questionType.getDisplayName();
     }
 
     /**
@@ -481,16 +523,15 @@ public class MatrixServiceImpl implements MatrixService {
                 // Tìm detail cho level này với questionType = TN (Trắc nghiệm)
                 MatrixDetail tnDetail = skillDetails.stream()
                         .filter(d -> d.getLevel().getId().equals(level.getLevelId())
-                                && d.getQuestionType() != null
-                                && "MULTIPLE_CHOICE".equals(d.getQuestionType().getName()))
+                                && d.getQuestionType() == QuestionTypeEnums.MULTIPLE_CHOICE)
                         .findFirst()
                         .orElse(null);
 
                 cells.add(MatrixTableResponse.MatrixCell.builder()
                         .levelId(level.getLevelId())
                         .levelName(level.getLevelName())
-                        .questionTypeId(tnDetail != null && tnDetail.getQuestionType() != null ? tnDetail.getQuestionType().getId() : null)
-                        .questionTypeName("Trắc nghiệm")
+                        .questionTypeId(toQuestionTypeId(tnDetail != null ? tnDetail.getQuestionType() : null))
+                        .questionTypeName(getQuestionTypeDisplayName(QuestionTypeEnums.MULTIPLE_CHOICE))
                         .questionTypeCode("TN")
                         .quantity(tnDetail != null ? tnDetail.getQuantity() : 0)
                         .matrixDetailId(tnDetail != null ? tnDetail.getId() : null)
@@ -499,16 +540,15 @@ public class MatrixServiceImpl implements MatrixService {
                 // Tìm detail cho level này với questionType = TL (Tự luận)
                 MatrixDetail tlDetail = skillDetails.stream()
                         .filter(d -> d.getLevel().getId().equals(level.getLevelId())
-                                && d.getQuestionType() != null
-                                && "ESSAY".equals(d.getQuestionType().getName()))
+                                && d.getQuestionType() == QuestionTypeEnums.ESSAY)
                         .findFirst()
                         .orElse(null);
 
                 cells.add(MatrixTableResponse.MatrixCell.builder()
                         .levelId(level.getLevelId())
                         .levelName(level.getLevelName())
-                        .questionTypeId(tlDetail != null && tlDetail.getQuestionType() != null ? tlDetail.getQuestionType().getId() : null)
-                        .questionTypeName("Tự luận")
+                        .questionTypeId(toQuestionTypeId(tlDetail != null ? tlDetail.getQuestionType() : null))
+                        .questionTypeName(getQuestionTypeDisplayName(QuestionTypeEnums.ESSAY))
                         .questionTypeCode("TL")
                         .quantity(tlDetail != null ? tlDetail.getQuantity() : 0)
                         .matrixDetailId(tlDetail != null ? tlDetail.getId() : null)
@@ -538,15 +578,13 @@ public class MatrixServiceImpl implements MatrixService {
         for (MatrixTableResponse.LevelColumn level : levels) {
             int tnCount = details.stream()
                     .filter(d -> d.getLevel().getId().equals(level.getLevelId())
-                            && d.getQuestionType() != null
-                            && "MULTIPLE_CHOICE".equals(d.getQuestionType().getName()))
+                            && d.getQuestionType() == QuestionTypeEnums.MULTIPLE_CHOICE)
                     .mapToInt(MatrixDetail::getQuantity)
                     .sum();
 
             int tlCount = details.stream()
                     .filter(d -> d.getLevel().getId().equals(level.getLevelId())
-                            && d.getQuestionType() != null
-                            && "ESSAY".equals(d.getQuestionType().getName()))
+                            && d.getQuestionType() == QuestionTypeEnums.ESSAY)
                     .mapToInt(MatrixDetail::getQuantity)
                     .sum();
 
@@ -583,5 +621,12 @@ public class MatrixServiceImpl implements MatrixService {
                 .rows(rows)
                 .summary(summary)
                 .build();
+    }
+
+    private AssessmentType resolveAssessmentType(String rawAssessmentType) {
+        if (rawAssessmentType == null || rawAssessmentType.isBlank()) {
+            throw new IllegalArgumentException("assessmentType không được để trống. Vui lòng chọn loại bài kiểm tra phù hợp.");
+        }
+        return AssessmentType.fromString(rawAssessmentType);
     }
 }

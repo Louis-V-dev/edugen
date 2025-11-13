@@ -1,14 +1,11 @@
 package fpt.edugen_be.entity;
 
 import fpt.edugen_be.base.BaseEntity;
-import fpt.edugen_be.enums.QuestionTypeEnums;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @Entity
@@ -21,9 +18,9 @@ import java.util.UUID;
 public class OptionEntity extends BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "option_id")
-    UUID optionId;
+    Long optionId;
 
     @Column(name = "option_text")
     String optionText;

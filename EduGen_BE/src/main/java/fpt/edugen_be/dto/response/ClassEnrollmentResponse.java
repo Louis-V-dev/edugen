@@ -5,14 +5,13 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Getter
 @Builder
 public class ClassEnrollmentResponse {
 
-    private UUID id;
-    private UUID studentId;
+    private Long id;
+    private Long studentId;
     private String studentUsername;
     private String studentEmail;
     private LocalDateTime joinedAt;

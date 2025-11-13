@@ -9,5 +9,10 @@ import java.util.List;
 @Repository
 public interface ExamQuestionRepository extends JpaRepository<ExamQuestion, Long> {
     List<ExamQuestion> findByExamId(Long examId);
+    long countByExamId(Long examId);
+    long countByExamIdAndIsDeletedFalse(Long examId);
+    boolean existsByExamIdAndQuestion_QuestionIdAndIsDeletedFalse(Long examId, Long questionId);
+    long countByRequirementIdAndIsDeletedFalse(Long requirementId);
+    List<ExamQuestion> findByRequirementIdAndIsDeletedFalse(Long requirementId);
 }
 

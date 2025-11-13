@@ -4,10 +4,8 @@ import fpt.edugen_be.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Table(name = "question_category")
@@ -20,9 +18,9 @@ import java.util.UUID;
 public class QuestionCategory extends BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "category_id")
-    UUID categoryId;
+    Long categoryId;
 
     @Column(name = "category_code")
     String categoryCode;

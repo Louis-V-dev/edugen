@@ -6,7 +6,6 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 
 import java.math.BigDecimal;
-import java.util.UUID;
 
 @Data
 @Builder
@@ -14,7 +13,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class UserWalletResponse {
     private Long walletId;
-    private UUID userId;
+    private Long userId;
     private String username;
     private BigDecimal points;
     private Integer aiTokens;

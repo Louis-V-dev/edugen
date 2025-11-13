@@ -9,7 +9,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @NoArgsConstructor
@@ -33,7 +32,7 @@ public class CurriculumRequest {
 
     private String status; // "DRAFT", "ACTIVE", "ARCHIVED"
 
-    private UUID createdById;
+    private Long createdById;
 
     @Valid
     private List<CurriculumSemesterRequest> semesters;

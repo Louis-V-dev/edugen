@@ -22,6 +22,9 @@ public class MatrixRequest {
     @NotBlank(message = "Tên ma trận không được để trống")
     @Size(max = 255, message = "Tên ma trận không được vượt quá 255 ký tự")
     private String name;
+
+    @NotBlank(message = "Loại bài kiểm tra không được để trống")
+    private String assessmentType;
     
     @Min(value = 1, message = "Tổng số câu hỏi phải lớn hơn 0")
     private Integer totalQuestions;

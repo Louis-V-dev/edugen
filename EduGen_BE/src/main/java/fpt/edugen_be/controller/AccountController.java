@@ -15,8 +15,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
-import java.util.UUID;
-
 @RestController
 @Tag(name = AccountConstant.SWAGGER_TAG_NAME, description = AccountConstant.SWAGGER_TAG_DESCRIPTION)
 @RequestMapping(AccountConstant.API_BASE_PATH)
@@ -36,7 +34,7 @@ public class AccountController {
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy thông tin tài khoản theo ID")
-    public ResponseEntity<ApiResponse<AccountResponse>> getAccountById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<AccountResponse>> getAccountById(@PathVariable Long id) {
         AccountResponse account = accountService.getById(id);
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_GET_ACCOUNT, account));
     }
@@ -56,7 +54,7 @@ public class AccountController {
     @Operation(summary = "Cập nhật tài khoản", 
                description = "Cập nhật thông tin tài khoản. Quyền truy cập: Admin, Teacher")
     public ResponseEntity<ApiResponse<AccountResponse>> updateAccount(
-            @PathVariable UUID id,
+            @PathVariable Long id,
             @Valid @RequestBody AccountRequest request) {
         AccountResponse account = accountService.updateAccount(id, request);
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_UPDATE_ACCOUNT, account));
@@ -66,7 +64,7 @@ public class AccountController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xóa mềm tài khoản", 
                description = "Xóa mềm tài khoản (soft delete). Quyền truy cập: Admin, Teacher")
-    public ResponseEntity<ApiResponse<Void>> deleteAccount(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<Void>> deleteAccount(@PathVariable Long id) {
         accountService.deleteAccount(id);
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_DELETE_ACCOUNT));
     }

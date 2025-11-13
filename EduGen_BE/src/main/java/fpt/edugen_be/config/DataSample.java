@@ -2,6 +2,8 @@ package fpt.edugen_be.config;
 
 import fpt.edugen_be.entity.*;
 import fpt.edugen_be.enums.CurriculumStatus;
+import fpt.edugen_be.enums.AssessmentType;
+import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.enums.SkillEnums;
 import fpt.edugen_be.repository.*;
@@ -15,6 +17,10 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Component
@@ -29,7 +35,9 @@ public class DataSample implements CommandLineRunner {
     private final LessonRepository lessonRepository;
     private final MatrixRepository matrixRepository;
     private final MatrixDetailRepository matrixDetailRepository;
-    private final QuestionTypeRepository questionTypeRepository;
+    private final QuestionRepository questionRepository;
+    private final OptionRepository optionRepository;
+    private final QuestionOptionRepository questionOptionRepository;
     private final CurriculumRepository curriculumRepository;
     private final CurriculumSemesterRepository curriculumSemesterRepository;
     private final SkillRepository skillRepository;
@@ -59,10 +67,10 @@ public class DataSample implements CommandLineRunner {
         addGrades();
         addCurriculums();
         addLevels();
-        addQuestionTypes();
         addTopicsAndLessons();
         addMatrices();
         addMatrixDetails();
+        addSampleQuestions();
         addSettings();
     }
 
@@ -347,7 +355,7 @@ public class DataSample implements CommandLineRunner {
     private void addSkills() {
         if (skillRepository.count() == 0) {
             log.info("Initializing Skills data...");
-            
+
             Skill reading = Skill.builder()
                     .name(SkillEnums.READING.name())
                     .displayName("Đọc")
@@ -355,7 +363,7 @@ public class DataSample implements CommandLineRunner {
                     .build();
             reading.setDeleted(false);
             reading.setActive(true);
-            
+
             Skill writing = Skill.builder()
                     .name(SkillEnums.WRITING.name())
                     .displayName("Viết")
@@ -363,7 +371,7 @@ public class DataSample implements CommandLineRunner {
                     .build();
             writing.setDeleted(false);
             writing.setActive(true);
-            
+
             skillRepository.save(reading);
             skillRepository.save(writing);
 
@@ -438,7 +446,7 @@ public class DataSample implements CommandLineRunner {
             gradeRepository.save(grade12);
         }
     }
-    
+
     private void addCurriculums() {
         if (curriculumRepository.count() == 0) {
             // Tạo curriculum mặc định cho mỗi grade
@@ -487,70 +495,45 @@ public class DataSample implements CommandLineRunner {
 
     private void addLevels() {
         if (levelRepository.count() == 0) {
-            Level easy = Level.builder()
+            Level nhanBiet = Level.builder()
                     .name("Nhận biết")
                     .displayOrder(1)
                     .build();
-            easy.setDeleted(false);
-            easy.setActive(true);
+            nhanBiet.setDeleted(false);
+            nhanBiet.setActive(true);
             
-            Level medium = Level.builder()
+            Level thongHieu = Level.builder()
                     .name("Thông hiểu")
                     .displayOrder(2)
                     .build();
-            medium.setDeleted(false);
-            medium.setActive(true);
+            thongHieu.setDeleted(false);
+            thongHieu.setActive(true);
             
-            Level hard = Level.builder()
+            Level vanDung = Level.builder()
                     .name("Vận dụng")
                     .displayOrder(3)
                     .build();
-            hard.setDeleted(false);
-            hard.setActive(true);
+            vanDung.setDeleted(false);
+            vanDung.setActive(true);
             
-            Level expert = Level.builder()
+            Level vanDungCao = Level.builder()
                     .name("Vận dụng cao")
                     .displayOrder(4)
                     .build();
-            expert.setDeleted(false);
-            expert.setActive(true);
+            vanDungCao.setDeleted(false);
+            vanDungCao.setActive(true);
 
-            levelRepository.save(easy);
-            levelRepository.save(medium);
-            levelRepository.save(hard);
-            levelRepository.save(expert);
-        }
-    }
-
-    private void addQuestionTypes() {
-        if (questionTypeRepository.count() == 0) {
-            QuestionType multipleChoice = QuestionType.builder()
-                    .name("MULTIPLE_CHOICE")
-                    .displayName("Trắc nghiệm")
-                    .description("Câu hỏi trắc nghiệm với nhiều lựa chọn, chỉ có một hoặc nhiều đáp án đúng")
-                    .displayOrder(1)
-                    .build();
-            multipleChoice.setDeleted(false);
-            multipleChoice.setActive(true);
-            
-            QuestionType essay = QuestionType.builder()
-                    .name("ESSAY")
-                    .displayName("Tự luận")
-                    .description("Câu hỏi tự luận, học sinh cần viết câu trả lời chi tiết")
-                    .displayOrder(2)
-                    .build();
-            essay.setDeleted(false);
-            essay.setActive(true);
-
-            questionTypeRepository.save(multipleChoice);
-            questionTypeRepository.save(essay);
+            levelRepository.save(nhanBiet);
+            levelRepository.save(thongHieu);
+            levelRepository.save(vanDung);
+            levelRepository.save(vanDungCao);
         }
     }
 
     private void addTopicsAndLessons() {
         if (topicRepository.count() == 0) {
             log.info("Initializing Topics and Lessons...");
-            
+
             // Tạo Topics và Lessons chi tiết cho tất cả các lớp theo sách giáo khoa
             createTopicsAndLessonsForGrade6();
             createTopicsAndLessonsForGrade7();
@@ -1279,6 +1262,7 @@ public class DataSample implements CommandLineRunner {
     }
 
 
+    @SuppressWarnings("unused")
     private void createLessonsForGrade(String gradeName, String[] lessonNames) {
         Grade grade = gradeRepository.findAll().stream()
                 .filter(g -> g.getGradeName().equals(gradeName))
@@ -1360,6 +1344,7 @@ public class DataSample implements CommandLineRunner {
                         .name("Ma trận đề kiểm tra định kỳ môn Ngữ văn lớp 10 - Học kỳ 1")
                         .totalQuestions(10)
                         .build();
+                matrix.setAssessmentType(AssessmentType.MIDTERM);
                 matrix.setDeleted(false);
                 matrix.setActive(true);
                 matrixRepository.save(matrix);
@@ -1371,7 +1356,7 @@ public class DataSample implements CommandLineRunner {
     private void addMatrixDetails() {
         if (matrixDetailRepository.count() == 0) {
             Matrix matrix = matrixRepository.findAll().stream().findFirst().orElse(null);
-            
+
             if (matrix == null) {
                 log.warn("No matrix found to create matrix details");
                 return;
@@ -1436,15 +1421,6 @@ public class DataSample implements CommandLineRunner {
                     .findFirst()
                     .orElse(null);
 
-            QuestionType tracNghiem = questionTypeRepository.findAll().stream()
-                    .filter(qt -> "MULTIPLE_CHOICE".equals(qt.getName()))
-                    .findFirst()
-                    .orElse(null);
-            QuestionType tuLuan = questionTypeRepository.findAll().stream()
-                    .filter(qt -> "ESSAY".equals(qt.getName()))
-                    .findFirst()
-                    .orElse(null);
-
             Skill docSkill = skillRepository.findAll().stream()
                     .filter(s -> "READING".equals(s.getName()))
                     .findFirst()
@@ -1455,7 +1431,7 @@ public class DataSample implements CommandLineRunner {
                     .orElse(null);
 
             if (nhanBiet == null || thongHieu == null || vanDung == null || vanDungCao == null ||
-                tracNghiem == null || tuLuan == null || docSkill == null || vietSkill == null) {
+                    docSkill == null || vietSkill == null) {
                 log.warn("Missing required data for matrix details");
                 return;
             }
@@ -1476,6 +1452,9 @@ public class DataSample implements CommandLineRunner {
 
             java.util.List<Topic> docTopics = java.util.Arrays.asList(topic1, topic2, topic3, topic4);
             java.util.List<Topic> vietTopics = java.util.Arrays.asList(topic5, topic6);
+
+            QuestionTypeEnums tracNghiem = QuestionTypeEnums.MULTIPLE_CHOICE;
+            QuestionTypeEnums tuLuan = QuestionTypeEnums.ESSAY;
 
             // ========================================
             // KĨ NĂNG ĐỌC - Tổng 70% (10 câu)
@@ -1507,9 +1486,141 @@ public class DataSample implements CommandLineRunner {
         }
     }
 
+    private void addSampleQuestions() {
+        if (questionRepository.count() > 0) {
+            log.info("Questions already exist, skipping sample question seeding");
+            return;
+        }
+
+        List<Lesson> lessons = lessonRepository.findAll();
+        if (lessons.isEmpty()) {
+            log.warn("No lessons found; skipping question seeding");
+            return;
+        }
+
+        Map<String, Level> levelsByName = levelRepository.findAll().stream()
+                .collect(Collectors.toMap(Level::getName, level -> level, (existing, replacement) -> existing));
+
+        Level nhanBiet = levelsByName.get("Nhận biết");
+        Level thongHieu = levelsByName.get("Thông hiểu");
+        Level vanDung = levelsByName.get("Vận dụng");
+        Level vanDungCao = levelsByName.get("Vận dụng cao");
+
+        if (nhanBiet == null || thongHieu == null || vanDung == null || vanDungCao == null) {
+            log.warn("Missing required levels to seed sample questions");
+            return;
+        }
+
+        Optional<Account> adminAccount = accountRepository.findByUsername(adminUsername);
+        Account creator = adminAccount.orElseGet(() ->
+                accountRepository.findAll().stream().findFirst().orElse(null));
+
+        if (creator == null) {
+            log.warn("No available account to assign as question creator; skipping question seeding");
+            return;
+        }
+
+        List<Level> levelPattern = List.of(
+                nhanBiet,
+                nhanBiet,
+                thongHieu,
+                thongHieu,
+                vanDung,
+                vanDung,
+                vanDungCao,
+                nhanBiet,
+                thongHieu,
+                vanDungCao
+        );
+
+        int totalQuestions = 0;
+
+        for (Lesson lesson : lessons) {
+            String lessonName = Optional.ofNullable(lesson.getLessonName()).orElse("Bài học không tên");
+            Grade gradeRef = null;
+            Long gradeId = null;
+            if (lesson.getGrade() != null) {
+                gradeRef = lesson.getGrade();
+                gradeId = gradeRef.getGradeId();
+            } else if (lesson.getTopic() != null && lesson.getTopic().getGrade() != null) {
+                gradeRef = lesson.getTopic().getGrade();
+                gradeId = gradeRef.getGradeId();
+            }
+            String gradeLabel = gradeId != null ? "Khối " + gradeId : "Chung";
+
+            for (int i = 0; i < levelPattern.size(); i++) {
+                Level level = levelPattern.get(i);
+                QuestionTypeEnums questionType = i < 8 ? QuestionTypeEnums.MULTIPLE_CHOICE : QuestionTypeEnums.ESSAY;
+
+                String questionText = String.format(
+                        "(%s) %s - Câu hỏi %d (Mức %s)",
+                        gradeLabel,
+                        lessonName,
+                        i + 1,
+                        level.getName()
+                );
+
+                String searchText = (lessonName + " " + level.getName()).toLowerCase();
+
+                QuestionEntity question = QuestionEntity.builder()
+                        .questionType(questionType)
+                        .questionText(questionText)
+                        .explanationText(questionType == QuestionTypeEnums.ESSAY
+                                ? "Trình bày quan điểm và dẫn chứng từ nội dung bài học."
+                                : "Chọn đáp án phù hợp nhất dựa trên kiến thức của bài học.")
+                        .search(searchText)
+                        .level(level)
+                        .grade(gradeRef)
+                        .lesson(lesson)
+                        .creator(creator)
+                        .build();
+                question.setDeleted(false);
+                question.setActive(true);
+                QuestionEntity savedQuestion = questionRepository.save(question);
+
+                if (questionType == QuestionTypeEnums.MULTIPLE_CHOICE) {
+                    List<String> optionTemplates = List.of(
+                            "Khẳng định nội dung chính của bài \"%s\".",
+                            "Nêu một chi tiết mở rộng liên quan tới bài \"%s\".",
+                            "Liên hệ kiến thức thực tế so với bài \"%s\".",
+                            "Trình bày cảm nhận cá nhân khi học bài \"%s\"."
+                    );
+
+                    for (int optionIndex = 0; optionIndex < optionTemplates.size(); optionIndex++) {
+                        String optionText = String.format(optionTemplates.get(optionIndex), lessonName);
+                        OptionEntity option = OptionEntity.builder()
+                                .optionText(optionText)
+                                .explanationOption(optionIndex == 0
+                                        ? "Đây là nội dung trọng tâm của bài học."
+                                        : "Lựa chọn mang tính tham khảo, chưa phản ánh đúng trọng tâm.")
+                                .isCorrect(optionIndex == 0)
+                                .orderIndex(optionIndex + 1)
+                                .build();
+                        option.setDeleted(false);
+                        option.setActive(true);
+                        OptionEntity savedOption = optionRepository.save(option);
+
+                        QuestionOption mapping = QuestionOption.builder()
+                                .question(savedQuestion)
+                                .option(savedOption)
+                                .orderIndex(optionIndex + 1)
+                                .build();
+                        mapping.setDeleted(false);
+                        mapping.setActive(true);
+                        questionOptionRepository.save(mapping);
+                    }
+                }
+
+                totalQuestions++;
+            }
+        }
+
+        log.info("Seeded {} sample questions across {} lessons", totalQuestions, lessons.size());
+    }
+
     private void createMatrixDetailMultipleTopics(Matrix matrix, java.util.List<Topic> topics,
                                                   Skill skill, Level level,
-                                                  QuestionType questionType, int quantity) {
+                                                  QuestionTypeEnums questionType, int quantity) {
         MatrixDetail detail = MatrixDetail.builder()
                 .matrix(matrix)
                 .topics(new java.util.ArrayList<>(topics)) // Sử dụng ArrayList để có thể modify

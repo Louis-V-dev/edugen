@@ -6,7 +6,6 @@ import jakarta.validation.constraints.NotNull;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-import java.math.BigDecimal;
 import java.util.List;
 
 
@@ -24,12 +23,14 @@ public class CreationQuestionRequest {
 
     String explanationText;
 
-    BigDecimal points;
-
     String imgUrl;
 
     @NotNull(message = "Mức độ không được để trống")
     Long levelId; // ID của Level entity thay vì enum string
+
+    Long gradeId; // ID của Grade entity (optional)
+
+    Long lessonId; // ID của Lesson entity (optional)
 
     List<CreationOptionRequest> creationOptionRequests;
 }

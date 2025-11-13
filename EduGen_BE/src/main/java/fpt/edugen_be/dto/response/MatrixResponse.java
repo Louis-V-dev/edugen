@@ -15,6 +15,8 @@ public class MatrixResponse {
     private Long gradeId;
     private String gradeName;
     private String name;
+    private String assessmentType;
+    private String assessmentTypeLabel;
     private Integer totalQuestions;
     private MatrixPercentageResponse percentage;
     private List<MatrixDetailResponse> details;

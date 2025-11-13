@@ -22,7 +22,7 @@ import java.util.UUID;
     unmappedTargetPolicy = ReportingPolicy.IGNORE,
     uses = {LessonPlanActivityMapper.class, LessonPlanAssessmentMapper.class}
 )
-public interface LessonPlanMapper {
+public interface    LessonPlanMapper {
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "grade", ignore = true)
@@ -116,11 +116,7 @@ public interface LessonPlanMapper {
         if (assessmentType == null || assessmentType.isBlank()) {
             return null;
         }
-        try {
-            return AssessmentType.valueOf(assessmentType.trim().toUpperCase());
-        } catch (IllegalArgumentException ex) {
-            throw new IllegalArgumentException(LessonPlanConstant.MESSAGE_FAILED_INVALID_ASSESSMENT_TYPE);
-        }
+        return AssessmentType.fromString(assessmentType);
     }
 
     @Named("mapActivities")
@@ -163,7 +159,7 @@ public interface LessonPlanMapper {
         }
         return LessonPlanAssessmentResponse.builder()
                 .type(lessonPlan.getAssessmentType() != null
-                        ? lessonPlan.getAssessmentType().name().toLowerCase()
+                        ? lessonPlan.getAssessmentType().name()
                         : null)
                 .questions(lessonPlan.getAssessmentQuestions() != null
                         ? new ArrayList<>(lessonPlan.getAssessmentQuestions())

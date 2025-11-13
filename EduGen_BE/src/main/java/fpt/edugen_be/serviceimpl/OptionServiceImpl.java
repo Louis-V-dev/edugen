@@ -21,7 +21,6 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
-import java.util.UUID;
 
 @Service
 @AllArgsConstructor
@@ -34,7 +33,7 @@ public class OptionServiceImpl implements OptionService {
     QuestionOptionRepository questionOptionRepository;
 
     @Override
-    public OptionResponse getOptionById(UUID id) {
+    public OptionResponse getOptionById(Long id) {
         OptionEntity option = getOption(id);
         return toOptionResponse(option);
     }
@@ -91,7 +90,7 @@ public class OptionServiceImpl implements OptionService {
     }
 
     @Override
-    public OptionResponse updateOption(UUID id, UpdationOptionRequest request) {
+    public OptionResponse updateOption(Long id, UpdationOptionRequest request) {
         OptionEntity option = getOption(id);
         // Set các field trực tiếp từ request
         option.setOptionText(request.getOptionText());
@@ -112,7 +111,7 @@ public class OptionServiceImpl implements OptionService {
     }
 
     @Override
-    public void deleteOption(UUID id) {
+    public void deleteOption(Long id) {
         OptionEntity option = getOption(id);
         option.setDeleted(true);
         optionRepository.save(option);
@@ -120,7 +119,7 @@ public class OptionServiceImpl implements OptionService {
     }
 
     @Override
-    public void restoreOption(UUID id) {
+    public void restoreOption(Long id) {
         OptionEntity option = optionRepository.findByOptionIdAndIsDeletedTrue(id);
         if (option == null) {
             throw new ResourceNotFoundException("Option not found or not deleted: " + id);
@@ -132,7 +131,7 @@ public class OptionServiceImpl implements OptionService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<OptionResponse> getOptionsByQuestionId(UUID questionId) {
+    public List<OptionResponse> getOptionsByQuestionId(Long questionId) {
         QuestionEntity question = questionRepository.findByQuestionIdAndIsDeletedFalse(questionId);
         if (question == null) {
             throw new ResourceNotFoundException("Question not found: " + questionId);
@@ -152,7 +151,7 @@ public class OptionServiceImpl implements OptionService {
     }
 
     @Override
-    public OptionResponse addOptionToQuestion(UUID questionId, UUID optionId, Integer orderIndex) {
+    public OptionResponse addOptionToQuestion(Long questionId, Long optionId, Integer orderIndex) {
         QuestionEntity question = questionRepository.findByQuestionIdAndIsDeletedFalse(questionId);
         if (question == null) {
             throw new ResourceNotFoundException("Question not found: " + questionId);
@@ -195,7 +194,7 @@ public class OptionServiceImpl implements OptionService {
     }
 
     @Override
-    public void removeOptionFromQuestion(UUID questionId, UUID optionId) {
+    public void removeOptionFromQuestion(Long questionId, Long optionId) {
         if (!questionOptionRepository.existsByQuestionQuestionIdAndOptionOptionId(questionId, optionId)) {
             throw new ResourceNotFoundException("Option not found in this question");
         }
@@ -203,7 +202,7 @@ public class OptionServiceImpl implements OptionService {
         log.info("Removed option {} from question {}", optionId, questionId);
     }
 
-    private OptionEntity getOption(UUID id) {
+    private OptionEntity getOption(Long id) {
         OptionEntity option = optionRepository.findByOptionIdAndIsDeletedFalse(id);
         if (option == null) {
             throw new ResourceNotFoundException("Option not found: " + id);

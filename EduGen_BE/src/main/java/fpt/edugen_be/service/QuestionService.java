@@ -7,16 +7,20 @@ import fpt.edugen_be.dto.response.LevelResponse;
 import fpt.edugen_be.dto.response.QuestionResponse;
 import org.springframework.data.domain.Pageable;
 import java.util.List;
-import java.util.UUID;
 
 public interface QuestionService {
-    QuestionResponse getQuestionById(UUID id);
+    QuestionResponse getQuestionById(Long id);
     List<LevelResponse> getLevelList(); // Trả về LevelResponse từ database thay vì enum
-    PageResponse<QuestionResponse> searchQuestions(String keyword, Pageable pageable);
+    PageResponse<QuestionResponse> searchQuestions(String keyword,
+                                                   Long gradeId,
+                                                   Long topicId,
+                                                   Long lessonId,
+                                                   Long levelId,
+                                                   String questionType,
+                                                   Pageable pageable);
     boolean addQuestion(CreationQuestionRequest request);
-    boolean updateQuestion(UUID id, UpdationQuestionRequest request);
-    boolean deleteQuestion(UUID id);
-    boolean restoreQuestion(UUID id);
-    
+    boolean updateQuestion(Long id, UpdationQuestionRequest request);
+    boolean deleteQuestion(Long id);
+    boolean restoreQuestion(Long id);
     long getTotalQuestions();
 }

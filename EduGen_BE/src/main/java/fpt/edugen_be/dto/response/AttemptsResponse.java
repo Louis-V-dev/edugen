@@ -3,7 +3,6 @@ package fpt.edugen_be.dto.response;
 import lombok.*;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -12,7 +11,7 @@ import java.util.UUID;
 @AllArgsConstructor
 public class AttemptsResponse {
     private Long id;
-    private UUID userId;
+    private Long userId;
     private Long examId;
     private LocalDateTime startedAt;
     private LocalDateTime completedAt;

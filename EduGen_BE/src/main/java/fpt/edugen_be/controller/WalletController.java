@@ -19,8 +19,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.UUID;
-
 @RestController
 @Tag(name = WalletConstant.SWAGGER_TAG_NAME, description = WalletConstant.SWAGGER_TAG_DESCRIPTION)
 @RequestMapping(WalletConstant.API_BASE_PATH)
@@ -33,7 +31,7 @@ public class WalletController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy thông tin wallet của user hiện tại (chỉ dành cho giáo viên và admin)")
     public ResponseEntity<ApiResponse<UserWalletResponse>> getMyWallet(@AuthenticationPrincipal CustomUserDetails userDetails) {
-        UUID userId = userDetails.getAccount().getId();
+        Long userId = userDetails.getAccount().getId();
         UserWalletResponse response = walletService.getWallet(userId);
         return ResponseEntity.ok(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_GET_WALLET, response));
     }
@@ -41,7 +39,7 @@ public class WalletController {
     @GetMapping("/{userId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy thông tin wallet của user (Admin/Teacher)")
-    public ResponseEntity<ApiResponse<UserWalletResponse>> getUserWallet(@PathVariable UUID userId) {
+    public ResponseEntity<ApiResponse<UserWalletResponse>> getUserWallet(@PathVariable Long userId) {
         UserWalletResponse response = walletService.getWallet(userId);
         return ResponseEntity.ok(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_GET_WALLET, response));
     }
@@ -54,7 +52,7 @@ public class WalletController {
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        UUID userId = userDetails.getAccount().getId();
+        Long userId = userDetails.getAccount().getId();
         PageResponse<WalletTransactionResponse> pageResponse = walletService.getTransactionHistory(userId, page, size);
         return ResponseEntity.ok(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_GET_TRANSACTIONS, pageResponse));
     }
@@ -63,7 +61,7 @@ public class WalletController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy lịch sử giao dịch của user (Admin/Teacher)")
     public ResponseEntity<ApiResponse<PageResponse<WalletTransactionResponse>>> getUserTransactionHistory(
-            @PathVariable UUID userId,
+            @PathVariable Long userId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         PageResponse<WalletTransactionResponse> pageResponse = walletService.getTransactionHistory(userId, page, size);
@@ -75,7 +73,7 @@ public class WalletController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Admin/Teacher: Kiểm tra token của user theo userId")
     public ResponseEntity<ApiResponse<Boolean>> checkTokensForUser(
-            @PathVariable UUID userId,
+            @PathVariable Long userId,
             @RequestParam Integer requiredTokens) {
         boolean hasEnough = walletService.hasEnoughTokens(userId, requiredTokens);
         return ResponseEntity.ok(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_CHECK_TOKENS, hasEnough));
@@ -85,7 +83,7 @@ public class WalletController {
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Admin: Cấp token AI cho user")
     public ResponseEntity<ApiResponse<UserWalletResponse>> grantTokensForUser(
-            @PathVariable UUID userId,
+            @PathVariable Long userId,
             @Valid @RequestBody GrantTokensRequest request) {
         UserWalletResponse response = walletService.grantTokens(userId, request.getTokens(), request.getDescription());
         return ResponseEntity.status(HttpStatus.CREATED)
@@ -98,7 +96,7 @@ public class WalletController {
     public ResponseEntity<ApiResponse<UserWalletResponse>> purchaseTokens(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody PurchaseTokensRequest request) {
-        UUID userId = userDetails.getAccount().getId();
+        Long userId = userDetails.getAccount().getId();
         UserWalletResponse response = walletService.purchaseTokens(userId, request.getTokens(), request.getDescription());
         return ResponseEntity.status(HttpStatus.CREATED)
             .body(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_PURCHASE_TOKENS, response));

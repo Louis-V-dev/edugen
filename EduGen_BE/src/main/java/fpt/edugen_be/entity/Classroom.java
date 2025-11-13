@@ -17,8 +17,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.experimental.SuperBuilder;
 
-import java.util.UUID;
-
 @Entity
 @Table(name = "classroom")
 @Getter
@@ -29,9 +27,9 @@ import java.util.UUID;
 public class Classroom extends BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "classroom_id")
-    private UUID id;
+    private Long id;
 
     @Column(name = "name", nullable = false, length = 150)
     private String name;

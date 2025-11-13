@@ -4,7 +4,6 @@ import fpt.edugen_be.dto.request.AttemptsRequest;
 import fpt.edugen_be.dto.response.AttemptsResponse;
 
 import java.util.List;
-import java.util.UUID;
 
 public interface AttemptsService {
     List<AttemptsResponse> findAll();
@@ -13,9 +12,9 @@ public interface AttemptsService {
     AttemptsResponse update(Long id, AttemptsRequest request);
     void delete(Long id);
     AttemptsResponse restore(Long id);
-    List<AttemptsResponse> findByUserId(UUID userId);
+    List<AttemptsResponse> findByUserId(Long userId);
     List<AttemptsResponse> findByExamId(Long examId);
-    AttemptsResponse startAttempt(UUID userId, Long examId);
+    AttemptsResponse startAttempt(Long userId, Long examId);
     AttemptsResponse completeAttempt(Long id, Double score);
 }
 

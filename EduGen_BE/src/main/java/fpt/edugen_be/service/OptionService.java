@@ -7,18 +7,17 @@ import fpt.edugen_be.dto.response.OptionResponse;
 import org.springframework.data.domain.Pageable;
 
 import java.util.List;
-import java.util.UUID;
 
 public interface OptionService {
-    OptionResponse getOptionById(UUID id);
+    OptionResponse getOptionById(Long id);
     PageResponse<OptionResponse> getAllOptions(Pageable pageable);
     PageResponse<OptionResponse> searchOptions(String keyword, Pageable pageable);
     OptionResponse createOption(CreationOptionRequest request);
-    OptionResponse updateOption(UUID id, UpdationOptionRequest request);
-    void deleteOption(UUID id);
-    void restoreOption(UUID id);
-    List<OptionResponse> getOptionsByQuestionId(UUID questionId);
-    OptionResponse addOptionToQuestion(UUID questionId, UUID optionId, Integer orderIndex);
-    void removeOptionFromQuestion(UUID questionId, UUID optionId);
+    OptionResponse updateOption(Long id, UpdationOptionRequest request);
+    void deleteOption(Long id);
+    void restoreOption(Long id);
+    List<OptionResponse> getOptionsByQuestionId(Long questionId);
+    OptionResponse addOptionToQuestion(Long questionId, Long optionId, Integer orderIndex);
+    void removeOptionFromQuestion(Long questionId, Long optionId);
 }
 

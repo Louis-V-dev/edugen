@@ -9,7 +9,6 @@ import fpt.edugen_be.enums.AttemptStatus;
 import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.repository.AttemptsRepository;
 import fpt.edugen_be.repository.ExamRepository;
-import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.service.AttemptsService;
 import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
@@ -17,10 +16,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Slf4j
 @Service
@@ -88,7 +85,7 @@ public class AttemptsServiceImpl implements AttemptsService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<AttemptsResponse> findByUserId(UUID userId) {
+    public List<AttemptsResponse> findByUserId(Long userId) {
         return attemptsRepository.findByUserId(userId).stream()
                 .filter(attempt -> !attempt.isDeleted())
                 .map(this::toResponse)
@@ -105,7 +102,7 @@ public class AttemptsServiceImpl implements AttemptsService {
     }
 
     @Override
-    public AttemptsResponse startAttempt(UUID userId, Long examId) {
+    public AttemptsResponse startAttempt(Long userId, Long examId) {
         Account user = accountRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
         

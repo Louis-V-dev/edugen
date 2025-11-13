@@ -26,7 +26,6 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Table(name = "lesson_plan")
@@ -105,6 +104,6 @@ public class LessonPlan extends BaseEntity {
     private Integer assessmentPoints;
 
     @Column(name = "created_by_id")
-    private UUID createdById;
+    private Long createdById;
 }
 

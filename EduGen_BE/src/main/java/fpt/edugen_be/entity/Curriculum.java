@@ -8,7 +8,6 @@ import lombok.experimental.SuperBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Entity
 @Table(name = "curriculum")
@@ -46,7 +45,7 @@ public class Curriculum extends BaseEntity {
     private CurriculumStatus status = CurriculumStatus.DRAFT;
 
     @Column(name = "created_by_id")
-    private UUID createdById;
+    private Long createdById;
 
     @OneToMany(mappedBy = "curriculum", fetch = FetchType.LAZY, cascade = CascadeType.ALL, orphanRemoval = true)
     @Builder.Default

@@ -31,5 +31,13 @@ public class ExamQuestion extends BaseEntity {
 
     @Column(name = "points")
     private Integer points; // Số điểm của câu hỏi này
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "question_id")
+    private QuestionEntity question; // Câu hỏi nguồn từ ngân hàng (nếu có)
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "exam_requirement_id")
+    private ExamRequirement requirement;
 }
 

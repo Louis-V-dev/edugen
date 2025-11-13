@@ -21,7 +21,7 @@ import java.util.Map;
 @Configuration
 public class GeminiConfig {
 
-    @Value("${gemini.api-key}")
+    @Value("${gemini.api-key:${GEMINI_API_KEY:}}")
     private String apiKey;
 
     @Value("${gemini.model:gemini-2.5-flash}")
@@ -68,6 +68,10 @@ public class GeminiConfig {
             )
     )
     public String generateContent(String prompt) {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("Gemini API key is not configured. Please set 'gemini.api-key'.");
+        }
+
         String url = String.format(URL_TEMPLATE, model, apiKey);
 
         Map<String, Object> body = Map.of(
@@ -92,6 +96,9 @@ public class GeminiConfig {
     }
 
     public void listAvailableModels() {
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("Gemini API key is not configured. Please set 'gemini.api-key' before listing models.");
+        }
         String url = "https://generativelanguage.googleapis.com/v1beta/models?key=" + apiKey;
         ResponseEntity<String> res = geminiRestTemplate().getForEntity(url, String.class);
         log.info("Available Gemini models: {}", res.getBody());

@@ -20,7 +20,6 @@ import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @RequestMapping(QuestionConstant.API_BASE_PATH)
@@ -33,7 +32,7 @@ public class QuestionController {
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public ResponseEntity<ApiResponse<QuestionResponse>> getQuestionById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<QuestionResponse>> getQuestionById(@PathVariable Long id) {
         QuestionResponse question = questionService.getQuestionById(id);
         return ResponseEntity.ok(ApiResponse.<QuestionResponse>builder()
                 .success(true)
@@ -57,11 +56,17 @@ public class QuestionController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<PageResponse<QuestionResponse>>> searchQuestions(
             @RequestParam(required = false, defaultValue = "") String keyword,
+            @RequestParam(required = false) Long gradeId,
+            @RequestParam(required = false) Long topicId,
+            @RequestParam(required = false) Long lessonId,
+            @RequestParam(required = false) Long levelId,
+            @RequestParam(required = false) String questionType,
             @RequestParam(required = false, defaultValue = "0") int page,
             @RequestParam(required = false, defaultValue = "10") int size) {
-        
+
         Pageable pageable = PageRequest.of(page, size);
-        PageResponse<QuestionResponse> questions = questionService.searchQuestions(keyword, pageable);
+        PageResponse<QuestionResponse> questions = questionService
+                .searchQuestions(keyword, gradeId, topicId, lessonId, levelId, questionType, pageable);
         return ResponseEntity.ok(ApiResponse.<PageResponse<QuestionResponse>>builder()
                 .success(true)
                 .message("Tìm kiếm câu hỏi thành công")
@@ -83,7 +88,7 @@ public class QuestionController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     public ResponseEntity<ApiResponse<Void>> updateQuestion(
-            @PathVariable UUID id,
+            @PathVariable Long id,
             @Valid @RequestBody UpdationQuestionRequest request) {
         questionService.updateQuestion(id, request);
         return ResponseEntity.ok(ApiResponse.<Void>builder()
@@ -94,7 +99,7 @@ public class QuestionController {
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public ResponseEntity<ApiResponse<Void>> deleteQuestion(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<Void>> deleteQuestion(@PathVariable Long id) {
         questionService.deleteQuestion(id);
         return ResponseEntity.ok(ApiResponse.<Void>builder()
                 .success(true)
@@ -104,7 +109,7 @@ public class QuestionController {
 
     @PutMapping("/{id}/restore")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    public ResponseEntity<ApiResponse<Void>> restoreQuestion(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<Void>> restoreQuestion(@PathVariable Long id) {
         questionService.restoreQuestion(id);
         return ResponseEntity.ok(ApiResponse.<Void>builder()
                 .success(true)

@@ -14,7 +14,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.UUID;
 
 @RestController
 @Tag(name = "Quản lý bài làm", description = "API để quản lý bài làm của học sinh")
@@ -41,7 +40,7 @@ public class AttemptsController {
     @GetMapping("/user/{userId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Lấy danh sách bài làm theo người dùng")
-    public ResponseEntity<List<AttemptsResponse>> getAttemptsByUserId(@PathVariable UUID userId) {
+    public ResponseEntity<List<AttemptsResponse>> getAttemptsByUserId(@PathVariable Long userId) {
         return ResponseEntity.ok(attemptsService.findByUserId(userId));
     }
 
@@ -63,7 +62,7 @@ public class AttemptsController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Bắt đầu làm bài")
     public ResponseEntity<AttemptsResponse> startAttempt(
-            @RequestParam UUID userId,
+            @RequestParam Long userId,
             @RequestParam Long examId) {
         return ResponseEntity.status(HttpStatus.CREATED).body(attemptsService.startAttempt(userId, examId));
     }

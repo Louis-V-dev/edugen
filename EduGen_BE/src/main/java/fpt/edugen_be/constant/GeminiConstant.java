@@ -23,9 +23,6 @@ public class GeminiConstant {
 
     public static final String LOG_WARN_RETRY_FAILED = "Lần {} thất bại #{}: {}";
     public static final String LOG_WARN_SKIP_AFTER_RETRIES = "Bỏ qua câu hỏi thứ {} sau {} lần thử";
-    public static final String LOG_WARN_POINTS_MISSING = "Gemini thiếu 'points' → gán mặc định 1.0";
-    public static final String LOG_WARN_POINTS_INVALID = "points không hợp lệ: {} → gán 1.0";
-
     public static final String LOG_ERROR_PARSE_JSON = "Parse JSON thất bại: {}";
     public static final String LOG_ERROR_TOTAL_FAILURE = "Thất bại hoàn toàn #{}";
 
@@ -43,13 +40,11 @@ public class GeminiConstant {
         === YÊU CẦU ===
         - CHỈ TRẢ VỀ JSON THUẦN, KHÔNG thêm ```json, KHÔNG giải thích
         - 4 đáp án A B C D, chỉ 1 đúng (isCorrect: true)
-        - points: 1.0 (dễ), 1.5 (trung bình), 2.0 (khó)
 
         === FORMAT JSON BẮT BUỘC ===
         {
           "questionText": "Nội dung câu hỏi",
           "explanationText": "Giải thích đáp án đúng. Giải thích tại sao các đáp án khác sai.",
-          "points": 1.5,
           "options": [
             {"text": "A. Đáp án A", "isCorrect": false},
             {"text": "B. Đáp án B", "isCorrect": true},
@@ -67,14 +62,12 @@ public class GeminiConstant {
 
         === YÊU CẦU ===
         - CHỈ TRẢ VỀ JSON THUẦN, KHÔNG thêm ```json, KHÔNG giải thích
-        - points: 2.0 (dễ), 3.0 (trung bình), 4.0 (khó)
         - Không có options (câu tự luận)
 
         === FORMAT JSON BẮT BUỘC ===
         {
           "questionText": "Nội dung câu hỏi tự luận",
-          "explanationText": "Hướng dẫn giải và gợi ý trả lời",
-          "points": 3.0
+          "explanationText": "Hướng dẫn giải và gợi ý trả lời"
         }
 
         === CÂU HỎI THỨ %d ===

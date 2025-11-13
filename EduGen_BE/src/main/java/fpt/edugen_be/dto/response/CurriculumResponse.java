@@ -4,7 +4,6 @@ import lombok.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @Setter
@@ -20,7 +19,7 @@ public class CurriculumResponse {
     private String academicYear;
     private String description;
     private String status; // "DRAFT", "ACTIVE", "ARCHIVED"
-    private UUID createdById;
+    private Long createdById;
     private List<CurriculumSemesterResponse> semesters;
     private Boolean isDeleted;
     private Boolean isActive;

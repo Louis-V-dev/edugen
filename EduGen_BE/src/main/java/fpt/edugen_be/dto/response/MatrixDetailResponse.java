@@ -17,6 +17,7 @@ public class MatrixDetailResponse {
     private Long levelId;
     private String levelName;
     private Long questionTypeId;
+    private String questionType;
     private String questionTypeName;
     private Long skillId;
     private String skillName;

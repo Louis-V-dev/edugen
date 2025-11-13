@@ -5,8 +5,6 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
-import java.util.UUID;
-
 /**
  * Join table entity cho quan hệ n-n giữa Question và Option
  */
@@ -22,9 +20,9 @@ import java.util.UUID;
 public class QuestionOption extends BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "question_option_id")
-    UUID questionOptionId;
+    Long questionOptionId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "question_id", nullable = false)

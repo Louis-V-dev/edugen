@@ -1,6 +1,7 @@
 package fpt.edugen_be.entity;
 
 import fpt.edugen_be.base.BaseEntity;
+import fpt.edugen_be.enums.AssessmentType;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
@@ -28,6 +29,10 @@ public class Matrix extends BaseEntity {
 
     @Column(name = "name", nullable = false, length = 255)
     private String name;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "assessment_type", length = 20)
+    private AssessmentType assessmentType; // FIFTEEN_MIN, PERIOD, MIDTERM, FINAL
 
     @Column(name = "total_questions")
     private Integer totalQuestions;

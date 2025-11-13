@@ -37,7 +37,6 @@ import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 @Service
 @Slf4j
@@ -74,7 +73,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
-    public ClassroomResponse updateClassroom(UUID id, ClassroomUpdateRequest request) {
+    public ClassroomResponse updateClassroom(Long id, ClassroomUpdateRequest request) {
         Account currentUser = getCurrentAccount();
         Classroom classroom = getClassroomForTeacher(id, currentUser);
 
@@ -105,7 +104,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
-    public void deleteClassroom(UUID id) {
+    public void deleteClassroom(Long id) {
         Account currentUser = getCurrentAccount();
         Classroom classroom = getClassroomForTeacher(id, currentUser);
 
@@ -127,7 +126,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
-    public ClassroomDetailResponse getClassroomDetail(UUID id) {
+    public ClassroomDetailResponse getClassroomDetail(Long id) {
         Account currentUser = getCurrentAccount();
         Classroom classroom = getClassroomForTeacher(id, currentUser);
 
@@ -165,7 +164,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
-    public void joinClassroom(UUID classroomId, ClassroomJoinRequest request) {
+    public void joinClassroom(Long classroomId, ClassroomJoinRequest request) {
         Account currentUser = getCurrentAccount();
         validateStudent(currentUser);
 
@@ -227,7 +226,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
-    public List<ClassEnrollmentResponse> getClassroomEnrollments(UUID classroomId) {
+    public List<ClassEnrollmentResponse> getClassroomEnrollments(Long classroomId) {
         Account currentUser = getCurrentAccount();
         Classroom classroom = getClassroomForTeacher(classroomId, currentUser);
 
@@ -237,7 +236,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
-    public ClassEnrollmentResponse addStudentByEmail(UUID classroomId, ClassroomAddStudentRequest request) {
+    public ClassEnrollmentResponse addStudentByEmail(Long classroomId, ClassroomAddStudentRequest request) {
         Account currentUser = getCurrentAccount();
         Classroom classroom = getClassroomForTeacher(classroomId, currentUser);
 
@@ -286,7 +285,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
-    public void removeStudent(UUID classroomId, UUID studentId) {
+    public void removeStudent(Long classroomId, Long studentId) {
         Account currentUser = getCurrentAccount();
         Classroom classroom = getClassroomForTeacher(classroomId, currentUser);
 
@@ -309,7 +308,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         log.info("Teacher {} removed student {} from classroom {}", currentUser.getId(), studentId, classroomId);
     }
 
-    private Classroom getClassroomForTeacher(UUID id, Account teacher) {
+    private Classroom getClassroomForTeacher(Long id, Account teacher) {
         Classroom classroom = classroomRepository.findByIdAndIsDeletedFalse(id)
                 .orElseThrow(() -> new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_NOT_FOUND));
 

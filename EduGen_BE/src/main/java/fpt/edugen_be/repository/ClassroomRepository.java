@@ -6,14 +6,13 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.UUID;
 
 @Repository
-public interface ClassroomRepository extends JpaRepository<Classroom, UUID> {
+public interface ClassroomRepository extends JpaRepository<Classroom, Long> {
 
-    List<Classroom> findByTeacher_IdAndIsDeletedFalse(UUID teacherId);
+    List<Classroom> findByTeacher_IdAndIsDeletedFalse(Long teacherId);
 
-    Optional<Classroom> findByIdAndIsDeletedFalse(UUID id);
+    Optional<Classroom> findByIdAndIsDeletedFalse(Long id);
 
     List<Classroom> findByIsDeletedFalseAndIsActiveTrueAndNameContainingIgnoreCase(String keyword);
 }

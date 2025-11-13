@@ -10,30 +10,28 @@ import fpt.edugen_be.dto.response.ClassroomResponse;
 import fpt.edugen_be.dto.response.ClassroomSummaryResponse;
 
 import java.util.List;
-import java.util.UUID;
-
 public interface ClassroomService {
 
     ClassroomResponse createClassroom(ClassroomCreateRequest request);
 
-    ClassroomResponse updateClassroom(UUID id, ClassroomUpdateRequest request);
+    ClassroomResponse updateClassroom(Long id, ClassroomUpdateRequest request);
 
-    void deleteClassroom(UUID id);
+    void deleteClassroom(Long id);
 
     List<ClassroomResponse> getTeacherClassrooms();
 
-    ClassroomDetailResponse getClassroomDetail(UUID id);
+    ClassroomDetailResponse getClassroomDetail(Long id);
 
     List<ClassroomSummaryResponse> searchClassrooms(String keyword);
 
-    void joinClassroom(UUID classroomId, ClassroomJoinRequest request);
+    void joinClassroom(Long classroomId, ClassroomJoinRequest request);
 
     List<ClassroomResponse> getStudentClassrooms();
 
-    List<ClassEnrollmentResponse> getClassroomEnrollments(UUID classroomId);
+    List<ClassEnrollmentResponse> getClassroomEnrollments(Long classroomId);
 
-    ClassEnrollmentResponse addStudentByEmail(UUID classroomId, ClassroomAddStudentRequest request);
+    ClassEnrollmentResponse addStudentByEmail(Long classroomId, ClassroomAddStudentRequest request);
 
-    void removeStudent(UUID classroomId, UUID studentId);
+    void removeStudent(Long classroomId, Long studentId);
 }
 

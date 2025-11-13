@@ -3,19 +3,18 @@ import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import java.util.List;
-import java.util.UUID;
 
 public interface AccountService {
 
     List<AccountResponse> getAll();
 
-    AccountResponse getById(UUID id);
+    AccountResponse getById(Long id);
 
     void createAccount(AccountRequest request);
 
-    AccountResponse updateAccount(UUID id, AccountRequest request);
+    AccountResponse updateAccount(Long id, AccountRequest request);
 
-    void deleteAccount(UUID id);
+    void deleteAccount(Long id);
 
     // Teacher management (Admin only)
     List<AccountResponse> findAllTeachers();

@@ -25,14 +25,15 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import jakarta.persistence.criteria.JoinType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
@@ -51,7 +52,7 @@ public class QuestionServiceImpl implements QuestionService {
     private DashboardService dashboardService;       
 
     @Override
-    public QuestionResponse getQuestionById(UUID id) {
+    public QuestionResponse getQuestionById(Long id) {
         QuestionEntity questionEntity = getQuestion(id);
 
         log.info(QuestionConstant.LOG_INFO_SHOWING_QUESTION + id);
@@ -64,14 +65,61 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    public PageResponse<QuestionResponse> searchQuestions(String keyword, Pageable pageable) {
-        Page<QuestionEntity> questionPage = questionRepository
-                .findBySearchContainingIgnoreCaseAndIsDeletedFalse(keyword, pageable);
-        
+    public PageResponse<QuestionResponse> searchQuestions(String keyword,
+                                                          Long gradeId,
+                                                          Long topicId,
+                                                          Long lessonId,
+                                                          Long levelId,
+                                                          String questionType,
+                                                          Pageable pageable) {
+        Specification<QuestionEntity> spec = (root, query, cb) -> {
+            if (query != null) {
+                query.distinct(true);
+            }
+            return cb.isFalse(root.get("isDeleted"));
+        };
+
+        if (keyword != null && !keyword.isBlank()) {
+            String normalizedKeyword = "%" + keyword.trim().toLowerCase() + "%";
+            spec = spec.and((root, query, cb) ->
+                    cb.like(cb.lower(root.get("questionText")), normalizedKeyword));
+        }
+
+        if (gradeId != null) {
+            spec = spec.and((root, query, cb) ->
+                    cb.equal(root.join("grade", JoinType.LEFT).get("gradeId"), gradeId));
+        }
+
+        if (lessonId != null) {
+            spec = spec.and((root, query, cb) ->
+                    cb.equal(root.join("lesson", JoinType.LEFT).get("id"), lessonId));
+        }
+
+        if (topicId != null) {
+            spec = spec.and((root, query, cb) ->
+                    cb.equal(
+                            root.join("lesson", JoinType.LEFT)
+                                    .join("topic", JoinType.LEFT)
+                                    .get("id"),
+                            topicId));
+        }
+
+        if (levelId != null) {
+            spec = spec.and((root, query, cb) ->
+                    cb.equal(root.join("level").get("id"), levelId));
+        }
+
+        if (questionType != null && !questionType.isBlank()) {
+            QuestionTypeEnums type = validateQuestionType(questionType);
+            spec = spec.and((root, query, cb) -> cb.equal(root.get("questionType"), type));
+        }
+
+        Page<QuestionEntity> questionPage = questionRepository.findAll(spec, pageable);
+
         List<QuestionResponse> questionResponses = questionPage.getContent().stream()
                 .map(this::getQuestionResponse)
                 .toList();
-        
+
         return PageResponse.<QuestionResponse>builder()
                 .page(questionPage.getNumber())
                 .size(questionPage.getSize())
@@ -149,7 +197,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    public boolean updateQuestion(UUID id, UpdationQuestionRequest updationQuestionRequest) {
+    public boolean updateQuestion(Long id, UpdationQuestionRequest updationQuestionRequest) {
         QuestionEntity questionEntity = getQuestion(id);
 
         // Set các field trực tiếp từ request
@@ -224,7 +272,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    public boolean deleteQuestion(UUID id) {
+    public boolean deleteQuestion(Long id) {
         QuestionEntity questionEntity = getQuestion(id);
         questionEntity.setDeleted(true);
         log.info(QuestionConstant.LOG_INFO_DELETING_QUESTION + id);
@@ -242,7 +290,7 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
-    public boolean restoreQuestion(UUID id) {
+    public boolean restoreQuestion(Long id) {
         QuestionEntity questionEntity = questionRepository.findByQuestionIdAndIsDeletedTrue(id);
         if (questionEntity == null) {
             throw new ResourceNotFoundException(QuestionConstant.MESSAGE_FAILED_QUESTION_NOT_FOUND);
@@ -254,7 +302,7 @@ public class QuestionServiceImpl implements QuestionService {
         return true;
     }
 
-    private QuestionEntity getQuestion(UUID id) {
+    private QuestionEntity getQuestion(Long id) {
         QuestionEntity questionEntity = questionRepository.findByQuestionIdAndIsDeletedFalse(id);
         if(questionEntity == null) {
             log.warn(QuestionConstant.LOG_FAILED_QUESTION_NOT_FOUND + id);

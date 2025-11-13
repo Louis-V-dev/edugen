@@ -23,7 +23,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.util.List;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -38,7 +37,7 @@ public class WalletServiceImpl implements WalletService {
 
     @Override
     @Transactional
-    public UserWalletResponse getWallet(UUID userId) {
+    public UserWalletResponse getWallet(Long userId) {
         // Kiểm tra role - chỉ TEACHER và ADMIN mới có wallet
         Account account = accountRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
@@ -58,7 +57,7 @@ public class WalletServiceImpl implements WalletService {
     }
 
     @Override
-    public boolean useTokens(UUID userId, Integer tokensNeeded, String description) {
+    public boolean useTokens(Long userId, Integer tokensNeeded, String description) {
         UserWallet wallet = getOrCreateWallet(userId);
         if (wallet.getAiTokens() < tokensNeeded) {
             log.warn(WalletConstant.LOG_WARN_INSUFFICIENT_TOKENS, userId, tokensNeeded, wallet.getAiTokens());
@@ -77,22 +76,22 @@ public class WalletServiceImpl implements WalletService {
 
     @Override
     @Transactional(readOnly = true)
-    public boolean hasEnoughTokens(UUID userId, Integer requiredTokens) {
+    public boolean hasEnoughTokens(Long userId, Integer requiredTokens) {
         UserWallet wallet = getOrCreateWallet(userId);
         return wallet.getAiTokens() >= requiredTokens;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public Page<WalletTransactionResponse> getTransactionHistory(UUID userId, Pageable pageable) {
+    public Page<WalletTransactionResponse> getTransactionHistory(Long userId, Pageable pageable) {
         Page<WalletTransaction> transactions = walletTransactionRepository
-            .findByUserIdAndIsDeletedFalseOrderByCreatedAtDesc(userId, pageable);
+            .findByUser_IdAndIsDeletedFalseOrderByCreatedAtDesc(userId, pageable);
         return transactions.map(this::toTransactionResponse);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<WalletTransactionResponse> getTransactionHistory(UUID userId, int page, int size) {
+    public PageResponse<WalletTransactionResponse> getTransactionHistory(Long userId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         Page<WalletTransactionResponse> paged = getTransactionHistory(userId, pageable);
         return PageResponse.<WalletTransactionResponse>builder()
@@ -107,16 +106,16 @@ public class WalletServiceImpl implements WalletService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<WalletTransactionResponse> getTransactionHistory(UUID userId) {
+    public List<WalletTransactionResponse> getTransactionHistory(Long userId) {
         List<WalletTransaction> transactions = walletTransactionRepository
-            .findByUserIdAndIsDeletedFalseOrderByCreatedAtDesc(userId);
+            .findByUser_IdAndIsDeletedFalseOrderByCreatedAtDesc(userId);
         return transactions.stream()
             .map(this::toTransactionResponse)
             .collect(Collectors.toList());
     }
 
     @Override
-    public void initializeWallet(UUID userId) {
+    public void initializeWallet(Long userId) {
         if (userWalletRepository.existsByUser_IdAndIsDeletedFalse(userId)) {
             return;
         }
@@ -145,7 +144,7 @@ public class WalletServiceImpl implements WalletService {
     }
 
     @Override
-    public UserWalletResponse grantTokens(UUID userId, Integer tokens, String description) {
+    public UserWalletResponse grantTokens(Long userId, Integer tokens, String description) {
         if (tokens == null || tokens <= 0) {
             throw new IllegalArgumentException("Số token phải lớn hơn 0");
         }
@@ -161,7 +160,7 @@ public class WalletServiceImpl implements WalletService {
     }
 
     @Override
-    public UserWalletResponse purchaseTokens(UUID userId, Integer tokens, String description) {
+    public UserWalletResponse purchaseTokens(Long userId, Integer tokens, String description) {
         // Chỉ cho phép giáo viên mua token
         Account account = accountRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
@@ -196,7 +195,7 @@ public class WalletServiceImpl implements WalletService {
     }
 
     // Helper methods
-    private UserWallet getOrCreateWallet(UUID userId) {
+    private UserWallet getOrCreateWallet(Long userId) {
         // Kiểm tra role trước khi tạo wallet
         Account account = accountRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
@@ -219,7 +218,7 @@ public class WalletServiceImpl implements WalletService {
             });
     }
 
-    private void createTransaction(UUID userId, String type, 
+    private void createTransaction(Long userId, String type,
             BigDecimal pointsChange, Integer tokensChange, String description) {
         Account user = accountRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));

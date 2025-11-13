@@ -58,6 +58,13 @@ public class ExamController {
         return ResponseEntity.ok(examService.update(id, request));
     }
 
+    @PostMapping("/from-matrix")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tạo đề thi từ ma trận (tự động rút câu và phân bổ điểm)")
+    public ResponseEntity<ExamResponse> createExamFromMatrix(@Valid @RequestBody ExamRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(examService.createFromMatrix(request));
+    }
+
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xóa mềm đề thi")

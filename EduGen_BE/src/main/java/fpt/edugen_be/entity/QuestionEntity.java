@@ -5,11 +5,8 @@ import fpt.edugen_be.enums.QuestionTypeEnums;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
-
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @Entity
@@ -22,9 +19,9 @@ import java.util.UUID;
 public class QuestionEntity extends BaseEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.UUID)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "question_id")
-    UUID questionId;
+    Long questionId;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "question_type")
@@ -47,15 +44,20 @@ public class QuestionEntity extends BaseEntity {
     Level level;
 
     @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "grade_id")
+    Grade grade;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lesson_id")
+    Lesson lesson;
+
+    @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "creator_id")
     Account creator;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     QuestionCategory category;
-
-    @Column(name = "points")
-    BigDecimal points; // Điểm số mặc định của câu hỏi
 
     // Quan hệ n-n với Option thông qua QuestionOption join table
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)

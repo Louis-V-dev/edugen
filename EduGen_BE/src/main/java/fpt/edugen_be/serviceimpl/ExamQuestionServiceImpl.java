@@ -4,15 +4,20 @@ import fpt.edugen_be.dto.request.ExamQuestionRequest;
 import fpt.edugen_be.dto.response.ExamQuestionResponse;
 import fpt.edugen_be.entity.Exam;
 import fpt.edugen_be.entity.ExamQuestion;
+import fpt.edugen_be.entity.ExamRequirement;
+import fpt.edugen_be.entity.QuestionEntity;
+import fpt.edugen_be.entity.Topic;
+import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.repository.ExamQuestionRepository;
 import fpt.edugen_be.repository.ExamRepository;
+import fpt.edugen_be.repository.ExamRequirementRepository;
+import fpt.edugen_be.repository.QuestionRepository;
 import fpt.edugen_be.service.ExamQuestionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -21,6 +26,8 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
 
     private final ExamQuestionRepository examQuestionRepository;
     private final ExamRepository examRepository;
+    private final QuestionRepository questionRepository;
+    private final ExamRequirementRepository examRequirementRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -41,8 +48,71 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
 
     @Override
     public ExamQuestionResponse create(ExamQuestionRequest request) {
-        ExamQuestion examQuestion = toEntity(request);
+        ExamRequirement requirement = examRequirementRepository.findByIdAndIsDeletedFalse(request.getExamRequirementId())
+                .orElseThrow(() -> new RuntimeException("Exam requirement not found with id: " + request.getExamRequirementId()));
+
+        Exam exam = requirement.getExam();
+        if (exam == null || !exam.getId().equals(request.getExamId())) {
+            throw new IllegalArgumentException("Exam ID không khớp với yêu cầu được chọn");
+        }
+
+        if (requirement.getRequiredQuantity() != null
+                && requirement.getCurrentQuantity() != null
+                && requirement.getCurrentQuantity() >= requirement.getRequiredQuantity()) {
+            throw new IllegalStateException("Yêu cầu này đã đủ số lượng câu hỏi theo ma trận");
+        }
+
+        QuestionEntity question = questionRepository.findById(request.getQuestionId())
+                .orElseThrow(() -> new RuntimeException("Question not found with id: " + request.getQuestionId()));
+
+        if (question.isDeleted()) {
+            throw new IllegalStateException("Không thể sử dụng câu hỏi đã bị xóa");
+        }
+
+        validateQuestionMatchesRequirement(question, requirement, request.getLessonId());
+
+        if (examQuestionRepository.existsByExamIdAndQuestion_QuestionIdAndIsDeletedFalse(exam.getId(), question.getQuestionId())) {
+            throw new IllegalStateException("Câu hỏi đã tồn tại trong đề thi này");
+        }
+
+        String questionText = request.getQuestionText();
+        if (questionText == null || questionText.isBlank()) {
+            questionText = question.getQuestionText();
+        }
+        if (questionText == null || questionText.isBlank()) {
+            throw new IllegalArgumentException("Nội dung câu hỏi không được để trống");
+        }
+
+        Integer displayOrder = request.getDisplayOrder();
+        if (displayOrder == null) {
+            displayOrder = Math.toIntExact(examQuestionRepository.countByExamIdAndIsDeletedFalse(exam.getId()) + 1);
+        }
+
+        Integer points = request.getPoints();
+        if (points == null || points < 0) {
+            points = 0;
+        }
+
+        ExamQuestion examQuestion = ExamQuestion.builder()
+                .exam(exam)
+                .question(question)
+                .requirement(requirement)
+                .questionText(questionText.trim())
+                .displayOrder(displayOrder)
+                .points(points)
+                .build();
+
+        if (requirement.getExamQuestions() != null) {
+            requirement.getExamQuestions().add(examQuestion);
+        }
+        requirement.setCurrentQuantity(requirement.getCurrentQuantity() + 1);
+        if (requirement.getRequiredQuantity() != null
+                && requirement.getCurrentQuantity() >= requirement.getRequiredQuantity()) {
+            requirement.setFulfilled(true);
+        }
+
         ExamQuestion savedExamQuestion = examQuestionRepository.save(examQuestion);
+        updateExamActivation(exam);
         return toResponse(savedExamQuestion);
     }
 
@@ -50,7 +120,28 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     public ExamQuestionResponse update(Long id, ExamQuestionRequest request) {
         ExamQuestion examQuestion = examQuestionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ExamQuestion not found with id: " + id));
-        updateEntity(request, examQuestion);
+        if (!examQuestion.getExam().getId().equals(request.getExamId())) {
+            throw new IllegalArgumentException("Không thể chuyển câu hỏi sang đề thi khác");
+        }
+        if (request.getExamRequirementId() != null
+                && examQuestion.getRequirement() != null
+                && !examQuestion.getRequirement().getId().equals(request.getExamRequirementId())) {
+            throw new IllegalArgumentException("Không thể thay đổi yêu cầu đã gán cho câu hỏi. Hãy xóa và thêm lại.");
+        }
+        if (request.getQuestionId() != null
+                && examQuestion.getQuestion() != null
+                && !examQuestion.getQuestion().getQuestionId().equals(request.getQuestionId())) {
+            throw new IllegalArgumentException("Không thể thay đổi câu hỏi nguồn. Hãy xóa và thêm lại.");
+        }
+        if (request.getQuestionText() != null && !request.getQuestionText().isBlank()) {
+            examQuestion.setQuestionText(request.getQuestionText().trim());
+        }
+        if (request.getDisplayOrder() != null) {
+            examQuestion.setDisplayOrder(request.getDisplayOrder());
+        }
+        if (request.getPoints() != null && request.getPoints() >= 0) {
+            examQuestion.setPoints(request.getPoints());
+        }
         ExamQuestion updatedExamQuestion = examQuestionRepository.save(examQuestion);
         return toResponse(updatedExamQuestion);
     }
@@ -59,8 +150,20 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     public void delete(Long id) {
         ExamQuestion examQuestion = examQuestionRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("ExamQuestion not found with id: " + id));
+        if (examQuestion.isDeleted()) {
+            return;
+        }
         examQuestion.setDeleted(true);
+        ExamRequirement requirement = examQuestion.getRequirement();
+        if (requirement != null && requirement.getCurrentQuantity() != null) {
+            int updatedQuantity = Math.max(requirement.getCurrentQuantity() - 1, 0);
+            requirement.setCurrentQuantity(updatedQuantity);
+            if (requirement.getRequiredQuantity() != null && updatedQuantity < requirement.getRequiredQuantity()) {
+                requirement.setFulfilled(false);
+            }
+        }
         examQuestionRepository.save(examQuestion);
+        updateExamActivation(examQuestion.getExam());
     }
 
     @Override
@@ -71,7 +174,16 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
             throw new RuntimeException("ExamQuestion is not deleted");
         }
         examQuestion.setDeleted(false);
+        ExamRequirement requirement = examQuestion.getRequirement();
+        if (requirement != null) {
+            requirement.setCurrentQuantity(requirement.getCurrentQuantity() + 1);
+            if (requirement.getRequiredQuantity() != null
+                    && requirement.getCurrentQuantity() >= requirement.getRequiredQuantity()) {
+                requirement.setFulfilled(true);
+            }
+        }
         ExamQuestion restoredExamQuestion = examQuestionRepository.save(examQuestion);
+        updateExamActivation(examQuestion.getExam());
         return toResponse(restoredExamQuestion);
     }
 
@@ -84,26 +196,29 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
                 .toList();
     }
 
-    // Mapping methods
-    private ExamQuestion toEntity(ExamQuestionRequest request) {
-        Exam exam = examRepository.findById(request.getExamId())
-                .orElseThrow(() -> new RuntimeException("Exam not found with id: " + request.getExamId()));
-
-        return ExamQuestion.builder()
-                .exam(exam)
-                .questionText(request.getQuestionText())
-                .displayOrder(request.getDisplayOrder())
-                .points(request.getPoints())
-                .build();
-    }
-
     private ExamQuestionResponse toResponse(ExamQuestion examQuestion) {
         return ExamQuestionResponse.builder()
                 .id(examQuestion.getId())
                 .examId(examQuestion.getExam() != null ? examQuestion.getExam().getId() : null)
+                .questionId(examQuestion.getQuestion() != null ? examQuestion.getQuestion().getQuestionId() : null)
+                .gradeId(resolveGradeId(examQuestion))
+                .gradeName(resolveGradeName(examQuestion))
+                .topicId(resolveTopicId(examQuestion))
+                .topicName(resolveTopicName(examQuestion))
+                .lessonId(resolveLessonId(examQuestion))
+                .lessonName(resolveLessonName(examQuestion))
+                .levelId(resolveLevelId(examQuestion))
+                .levelName(resolveLevelName(examQuestion))
+                .questionType(resolveQuestionType(examQuestion))
                 .questionText(examQuestion.getQuestionText())
                 .displayOrder(examQuestion.getDisplayOrder())
                 .points(examQuestion.getPoints())
+                .examRequirementId(examQuestion.getRequirement() != null ? examQuestion.getRequirement().getId() : null)
+                .requiredQuantity(examQuestion.getRequirement() != null ? examQuestion.getRequirement().getRequiredQuantity() : null)
+                .currentQuantity(examQuestion.getRequirement() != null ? examQuestion.getRequirement().getCurrentQuantity() : null)
+                .remainingQuantity(calculateRemaining(
+                        examQuestion.getRequirement() != null ? examQuestion.getRequirement().getRequiredQuantity() : null,
+                        examQuestion.getRequirement() != null ? examQuestion.getRequirement().getCurrentQuantity() : null))
                 .isDeleted(examQuestion.isDeleted())
                 .isActive(examQuestion.isActive())
                 .createdAt(examQuestion.getCreatedAt())
@@ -113,15 +228,194 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
                 .build();
     }
 
-    private void updateEntity(ExamQuestionRequest request, ExamQuestion examQuestion) {
-        if (request.getExamId() != null) {
-            Exam exam = examRepository.findById(request.getExamId())
-                    .orElseThrow(() -> new RuntimeException("Exam not found with id: " + request.getExamId()));
-            examQuestion.setExam(exam);
+    private Long resolveGradeId(ExamQuestion examQuestion) {
+        if (examQuestion.getQuestion() != null && examQuestion.getQuestion().getGrade() != null) {
+            return examQuestion.getQuestion().getGrade().getGradeId();
         }
-        examQuestion.setQuestionText(request.getQuestionText());
-        examQuestion.setDisplayOrder(request.getDisplayOrder());
-        examQuestion.setPoints(request.getPoints());
+        if (examQuestion.getExam() != null && examQuestion.getExam().getGrade() != null) {
+            return examQuestion.getExam().getGrade().getGradeId();
+        }
+        return null;
+    }
+
+    private String resolveGradeName(ExamQuestion examQuestion) {
+        if (examQuestion.getQuestion() != null && examQuestion.getQuestion().getGrade() != null) {
+            return examQuestion.getQuestion().getGrade().getGradeName();
+        }
+        if (examQuestion.getExam() != null && examQuestion.getExam().getGrade() != null) {
+            return examQuestion.getExam().getGrade().getGradeName();
+        }
+        return null;
+    }
+
+    private Long resolveTopicId(ExamQuestion examQuestion) {
+        if (examQuestion.getRequirement() != null && examQuestion.getRequirement().getTopic() != null) {
+            return examQuestion.getRequirement().getTopic().getId();
+        }
+        if (examQuestion.getQuestion() != null
+                && examQuestion.getQuestion().getLesson() != null
+                && examQuestion.getQuestion().getLesson().getTopic() != null) {
+            return examQuestion.getQuestion().getLesson().getTopic().getId();
+        }
+        if (examQuestion.getExam() != null
+                && examQuestion.getExam().getLesson() != null
+                && examQuestion.getExam().getLesson().getTopic() != null) {
+            return examQuestion.getExam().getLesson().getTopic().getId();
+        }
+        return null;
+    }
+
+    private String resolveTopicName(ExamQuestion examQuestion) {
+        if (examQuestion.getRequirement() != null && examQuestion.getRequirement().getTopic() != null) {
+            return examQuestion.getRequirement().getTopic().getTopicName();
+        }
+        if (examQuestion.getQuestion() != null
+                && examQuestion.getQuestion().getLesson() != null
+                && examQuestion.getQuestion().getLesson().getTopic() != null) {
+            return examQuestion.getQuestion().getLesson().getTopic().getTopicName();
+        }
+        if (examQuestion.getExam() != null
+                && examQuestion.getExam().getLesson() != null
+                && examQuestion.getExam().getLesson().getTopic() != null) {
+            return examQuestion.getExam().getLesson().getTopic().getTopicName();
+        }
+        return null;
+    }
+
+    private Long resolveLessonId(ExamQuestion examQuestion) {
+        if (examQuestion.getQuestion() != null && examQuestion.getQuestion().getLesson() != null) {
+            return examQuestion.getQuestion().getLesson().getId();
+        }
+        if (examQuestion.getExam() != null && examQuestion.getExam().getLesson() != null) {
+            return examQuestion.getExam().getLesson().getId();
+        }
+        return null;
+    }
+
+    private String resolveLessonName(ExamQuestion examQuestion) {
+        if (examQuestion.getQuestion() != null && examQuestion.getQuestion().getLesson() != null) {
+            return examQuestion.getQuestion().getLesson().getLessonName();
+        }
+        if (examQuestion.getExam() != null && examQuestion.getExam().getLesson() != null) {
+            return examQuestion.getExam().getLesson().getLessonName();
+        }
+        return null;
+    }
+
+    private Long resolveLevelId(ExamQuestion examQuestion) {
+        if (examQuestion.getQuestion() != null && examQuestion.getQuestion().getLevel() != null) {
+            return examQuestion.getQuestion().getLevel().getId();
+        }
+        if (examQuestion.getRequirement() != null && examQuestion.getRequirement().getLevel() != null) {
+            return examQuestion.getRequirement().getLevel().getId();
+        }
+        return null;
+    }
+
+    private String resolveLevelName(ExamQuestion examQuestion) {
+        if (examQuestion.getQuestion() != null && examQuestion.getQuestion().getLevel() != null) {
+            return examQuestion.getQuestion().getLevel().getName();
+        }
+        if (examQuestion.getRequirement() != null && examQuestion.getRequirement().getLevel() != null) {
+            return examQuestion.getRequirement().getLevel().getName();
+        }
+        return null;
+    }
+
+    private String resolveQuestionType(ExamQuestion examQuestion) {
+        if (examQuestion.getRequirement() != null && examQuestion.getRequirement().getQuestionType() != null) {
+            return examQuestion.getRequirement().getQuestionType().name();
+        }
+        if (examQuestion.getQuestion() != null && examQuestion.getQuestion().getQuestionType() != null) {
+            return examQuestion.getQuestion().getQuestionType().name();
+        }
+        return null;
+    }
+
+    private void validateQuestionMatchesRequirement(QuestionEntity question, ExamRequirement requirement, Long selectedLessonId) {
+        if (requirement.getQuestionType() != null && question.getQuestionType() != null) {
+            QuestionTypeEnums expectedType = requirement.getQuestionType();
+            if (!expectedType.equals(question.getQuestionType())) {
+                throw new IllegalArgumentException("Loại câu hỏi không khớp với yêu cầu của ma trận");
+            }
+        }
+
+        if (requirement.getLevel() != null) {
+            Long expectedLevelId = requirement.getLevel().getId();
+            Long questionLevelId = question.getLevel() != null ? question.getLevel().getId() : null;
+            if (!expectedLevelId.equals(questionLevelId)) {
+                throw new IllegalArgumentException("Mức độ câu hỏi không khớp với yêu cầu của ma trận");
+            }
+        }
+
+        Long questionTopicId = null;
+        if (question.getLesson() != null && question.getLesson().getTopic() != null) {
+            questionTopicId = question.getLesson().getTopic().getId();
+        }
+
+        List<Topic> detailTopics = requirement.getMatrixDetail() != null ? requirement.getMatrixDetail().getTopics() : null;
+        final Long resolvedQuestionTopicId = questionTopicId;
+        if (detailTopics != null && !detailTopics.isEmpty()) {
+            boolean matches = resolvedQuestionTopicId != null && detailTopics.stream()
+                    .anyMatch(topic -> topic != null && topic.getId() != null && topic.getId().equals(resolvedQuestionTopicId));
+            if (!matches) {
+                throw new IllegalArgumentException("Câu hỏi không thuộc các chủ đề đã được cấu hình trong ma trận");
+            }
+        } else if (requirement.getTopic() != null) {
+            Long requirementTopicId = requirement.getTopic().getId();
+            if (requirementTopicId != null && (resolvedQuestionTopicId == null || !requirementTopicId.equals(resolvedQuestionTopicId))) {
+                throw new IllegalArgumentException("Câu hỏi không thuộc chủ đề đã được cấu hình trong ma trận");
+            }
+        }
+
+        if (selectedLessonId != null) {
+            Long questionLessonId = question.getLesson() != null ? question.getLesson().getId() : null;
+            if (!selectedLessonId.equals(questionLessonId)) {
+                throw new IllegalArgumentException("Câu hỏi không thuộc bài học đã chọn");
+            }
+        }
+
+        if (requirement.getExam() != null
+                && requirement.getExam().getGrade() != null
+                && question.getGrade() != null
+                && !requirement.getExam().getGrade().getGradeId().equals(question.getGrade().getGradeId())) {
+            throw new IllegalArgumentException("Khối lớp của câu hỏi không khớp với đề thi");
+        }
+    }
+
+    private void updateExamActivation(Exam exam) {
+        if (exam == null) {
+            return;
+        }
+        boolean fulfilled = allRequirementsFulfilled(exam);
+        exam.setActive(fulfilled);
+        examRepository.save(exam);
+    }
+
+    private boolean allRequirementsFulfilled(Exam exam) {
+        if (exam.getRequirements() == null || exam.getRequirements().isEmpty()) {
+            return false;
+        }
+        return exam.getRequirements().stream()
+                .filter(requirement -> !requirement.isDeleted())
+                .allMatch(requirement -> {
+                    Integer required = requirement.getRequiredQuantity();
+                    Integer current = requirement.getCurrentQuantity();
+                    if (required == null) {
+                        return false;
+                    }
+                    int currentValue = current != null ? current : 0;
+                    return currentValue >= required;
+                });
+    }
+
+    private Integer calculateRemaining(Integer required, Integer current) {
+        if (required == null) {
+            return null;
+        }
+        int currentValue = current != null ? current : 0;
+        int remaining = required - currentValue;
+        return Math.max(remaining, 0);
     }
 }
 

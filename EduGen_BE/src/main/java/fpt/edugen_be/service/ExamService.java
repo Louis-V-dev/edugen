@@ -13,5 +13,11 @@ public interface ExamService {
     void delete(Long id);
     ExamResponse restore(Long id);
     List<ExamResponse> findByMatrixId(Long matrixId);
+
+    /**
+     * Create an exam by assembling questions from matrix details.
+     * Distributes points evenly across all questions.
+     */
+    ExamResponse createFromMatrix(ExamRequest request);
 }
 

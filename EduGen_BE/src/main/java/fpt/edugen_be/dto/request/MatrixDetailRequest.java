@@ -25,7 +25,7 @@ public class MatrixDetailRequest {
     @NotNull(message = "ID mức độ không được để trống")
     private Long levelId;
 
-    private Long questionTypeId;
+    private String questionType;
 
     private Long skillId;
 

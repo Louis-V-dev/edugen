@@ -5,6 +5,8 @@ import fpt.edugen_be.constant.*;
 import fpt.edugen_be.dto.request.MatrixDetailRequest;
 import fpt.edugen_be.dto.response.MatrixDetailResponse;
 import fpt.edugen_be.entity.*;
+import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.exception.EntityValidationException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.*;
 import fpt.edugen_be.specification.MatrixDetailSpecification;
@@ -28,7 +30,6 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
     private final MatrixRepository matrixRepository;
     private final TopicRepository topicRepository;
     private final LevelRepository levelRepository;
-    private final QuestionTypeRepository questionTypeRepository;
     private final SkillRepository skillRepository;
 
     @Override
@@ -87,14 +88,7 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
                     return new ResourceNotFoundException(LevelConstant.MESSAGE_FAILED_LEVEL_NOT_FOUND);
                 });
 
-        QuestionType questionType = null;
-        if (request.getQuestionTypeId() != null) {
-            questionType = questionTypeRepository.findById(request.getQuestionTypeId())
-                    .orElseThrow(() -> {
-                        log.warn("QuestionType not found: {}", request.getQuestionTypeId());
-                        return new ResourceNotFoundException("Không tìm thấy loại câu hỏi");
-                    });
-        }
+        QuestionTypeEnums questionType = isValidQuestionTypeEnum(request.getQuestionType());
 
         Skill skill = null;
         if (request.getSkillId() != null) {
@@ -161,14 +155,8 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
             matrixDetail.setLevel(level);
         }
 
-        if (request.getQuestionTypeId() != null) {
-            QuestionType questionType = questionTypeRepository.findById(request.getQuestionTypeId())
-                    .orElseThrow(() -> {
-                        log.warn("QuestionType not found: {}", request.getQuestionTypeId());
-                        return new ResourceNotFoundException("Không tìm thấy loại câu hỏi");
-                    });
-            matrixDetail.setQuestionType(questionType);
-        }
+        QuestionTypeEnums questionType = isValidQuestionTypeEnum(request.getQuestionType());
+        matrixDetail.setQuestionType(questionType);
 
         if (request.getSkillId() != null) {
             Skill skill = skillRepository.findById(request.getSkillId())
@@ -265,10 +253,25 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
                 .levelId(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getId() : null)
                 .levelName(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getName() : null)
                 .questionTypeId(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getId() : null)
+                .questionType(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().name() : null)
                 .questionTypeName(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getDisplayName() : null)
                 .skillId(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getId() : null)
                 .skillName(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getDisplayName() : null)
                 .quantity(matrixDetail.getQuantity())
                 .build();
+    }
+
+    private QuestionTypeEnums isValidQuestionTypeEnum(String questionType) {
+        if (questionType == null || questionType.isBlank()) {
+            log.warn("Question type is null or empty");
+            throw new EntityValidationException("Question type is required");
+        }
+
+        try {
+            return QuestionTypeEnums.valueOf(questionType.toUpperCase()); // Chuyển sang chữ hoa để tránh lỗi case-sensitive
+        } catch (IllegalArgumentException e) {
+            log.warn("Invalid question type: {}", questionType);
+            throw new EntityValidationException("Invalid question type: " + questionType);
+        }
     }
 }

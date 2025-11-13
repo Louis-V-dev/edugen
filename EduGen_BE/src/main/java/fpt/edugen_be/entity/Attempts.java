@@ -47,6 +47,6 @@ public class Attempts extends BaseEntity {
 
     @OneToMany(mappedBy = "attempt", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
-    private List<StudentAnswers> studentAnswers = new ArrayList<>(); // Danh sách câu trả lời của học sinh cho lần làm bài này
+    private List<StudentAnswer> studentAnswers = new ArrayList<>(); // Danh sách câu trả lời của học sinh cho lần làm bài này
 }
 

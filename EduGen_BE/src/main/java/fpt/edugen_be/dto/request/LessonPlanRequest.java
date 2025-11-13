@@ -10,7 +10,6 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.util.List;
-import java.util.UUID;
 
 @Getter
 @NoArgsConstructor
@@ -45,5 +44,5 @@ public class LessonPlanRequest {
     @Valid
     private LessonPlanAssessmentRequest assessment;
 
-    private UUID createdById;
+    private Long createdById;
 }

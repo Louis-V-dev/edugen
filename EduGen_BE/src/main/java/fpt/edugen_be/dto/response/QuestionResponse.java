@@ -9,7 +9,6 @@ import java.io.Serializable;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.UUID;
 
 @Data
 @AllArgsConstructor
@@ -19,7 +18,7 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class QuestionResponse implements Serializable {
 
-    UUID questionId;
+    Long questionId;
 
     QuestionTypeEnums questionType;
 
@@ -30,6 +29,18 @@ public class QuestionResponse implements Serializable {
     String imgUrl;
 
     LevelResponse level; // Level entity response thay vì enum
+
+    Long gradeId;
+
+    String gradeName;
+
+    Long lessonId;
+
+    String lessonName;
+
+    Long topicId;
+
+    String topicName;
 
     Boolean isDeleted;
 

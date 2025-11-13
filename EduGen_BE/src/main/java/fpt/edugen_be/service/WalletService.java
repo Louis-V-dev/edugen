@@ -11,20 +11,20 @@ import java.util.UUID;
 
 public interface WalletService {
 
-    UserWalletResponse getWallet(UUID userId);
+    UserWalletResponse getWallet(Long userId);
 
-    boolean useTokens(UUID userId, Integer tokensNeeded, String description);
+    boolean useTokens(Long userId, Integer tokensNeeded, String description);
 
-    boolean hasEnoughTokens(UUID userId, Integer requiredTokens);
+    boolean hasEnoughTokens(Long userId, Integer requiredTokens);
 
-    Page<WalletTransactionResponse> getTransactionHistory(UUID userId, Pageable pageable);
-    List<WalletTransactionResponse> getTransactionHistory(UUID userId);
-    PageResponse<WalletTransactionResponse> getTransactionHistory(UUID userId, int page, int size);
+    Page<WalletTransactionResponse> getTransactionHistory(Long userId, Pageable pageable);
+    List<WalletTransactionResponse> getTransactionHistory(Long userId);
+    PageResponse<WalletTransactionResponse> getTransactionHistory(Long userId, int page, int size);
 
-    void initializeWallet(UUID userId);
+    void initializeWallet(Long userId);
 
-    UserWalletResponse grantTokens(UUID userId, Integer tokens, String description);
+    UserWalletResponse grantTokens(Long userId, Integer tokens, String description);
 
-    UserWalletResponse purchaseTokens(UUID userId, Integer tokens, String description);
+    UserWalletResponse purchaseTokens(Long userId, Integer tokens, String description);
 }
 

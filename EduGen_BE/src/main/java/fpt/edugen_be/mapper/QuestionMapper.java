@@ -19,7 +19,6 @@ public interface QuestionMapper {
     @Mapping(target = "search", ignore = true)
     @Mapping(target = "creator", ignore = true)
     @Mapping(target = "category", ignore = true)
-    @Mapping(target = "points", ignore = true)
     QuestionEntity toEntity(CreationQuestionRequest question);
 
     @Mapping(target = "options", ignore = true)
@@ -33,6 +32,5 @@ public interface QuestionMapper {
     @Mapping(target = "search", ignore = true)
     @Mapping(target = "creator", ignore = true)
     @Mapping(target = "category", ignore = true)
-    @Mapping(target = "points", ignore = true)
     void toUpdate(@MappingTarget QuestionEntity question, UpdationQuestionRequest questionRequest);
 }

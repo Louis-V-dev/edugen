@@ -2,12 +2,10 @@ package fpt.edugen_be.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import fpt.edugen_be.base.BaseEntity;
-import fpt.edugen_be.enums.QuestionTypeEnums;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.time.LocalDateTime;
-import java.util.UUID;
 
 @Data
 @AllArgsConstructor
@@ -18,7 +16,7 @@ import java.util.UUID;
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class OptionResponse extends BaseEntity {
 
-    UUID optionId;
+    Long optionId;
 
     String optionText;
 

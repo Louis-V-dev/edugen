@@ -26,6 +26,26 @@ public class Exam extends BaseEntity {
     @JoinColumn(name = "matrix_id", nullable = false)
     private Matrix matrix; // Ma trận đề thi mà đề thi này thuộc về
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "grade_id")
+    private Grade grade; // Khối (6,7,8,...) dùng để lọc/phát hành theo khối, có thể suy ra từ Matrix
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "curriculum_semester_id")
+    private CurriculumSemester curriculumSemester; // Học kỳ trong giáo trình liên quan
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lesson_id")
+    private Lesson lesson; // Bài học liên quan (phạm vi nội dung)
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "lesson_plan_id")
+    private LessonPlan lessonPlan; // Giáo án liên quan (nếu đề bám theo giáo án cụ thể)
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "classroom_id")
+    private Classroom classroom; // Lớp học áp dụng đề thi
+
     @Column(name = "name", nullable = false, length = 255)
     private String name; // Tên đề thi (ví dụ: "Đề thi giữa kỳ I - Ngữ Văn 10")
 
@@ -41,6 +61,10 @@ public class Exam extends BaseEntity {
     @OneToMany(mappedBy = "exam", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<ExamQuestion> examQuestions = new ArrayList<>(); // Danh sách các câu hỏi trong đề thi
+
+    @OneToMany(mappedBy = "exam", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
+    private List<ExamRequirement> requirements = new ArrayList<>(); // Các yêu cầu câu hỏi dựa trên ma trận
 
     @OneToMany(mappedBy = "exam", fetch = FetchType.LAZY)
     @Builder.Default

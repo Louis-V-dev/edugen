@@ -7,12 +7,11 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
-import java.util.UUID;
 
 @Repository
 public interface WalletTransactionRepository extends JpaRepository<WalletTransaction, Long> {
-    Page<WalletTransaction> findByUserIdAndIsDeletedFalseOrderByCreatedAtDesc(UUID userId, Pageable pageable);
-    List<WalletTransaction> findByUserIdAndIsDeletedFalseOrderByCreatedAtDesc(UUID userId);
+    Page<WalletTransaction> findByUser_IdAndIsDeletedFalseOrderByCreatedAtDesc(Long userId, Pageable pageable);
+    List<WalletTransaction> findByUser_IdAndIsDeletedFalseOrderByCreatedAtDesc(Long userId);
 }
 
 
