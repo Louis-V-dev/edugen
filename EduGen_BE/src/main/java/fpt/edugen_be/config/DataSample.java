@@ -135,11 +135,7 @@ public class DataSample implements CommandLineRunner {
                         .deleted(false)
                         .build();
                 Account savedStudent1 = accountRepository.save(student1);
-                try {
-                    walletService.initializeWallet(savedStudent1.getId());
-                } catch (Exception e) {
-                    log.error("Failed to initialize wallet for student1: {}", e.getMessage());
-                }
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
                 log.info("Student account created: student1");
             }
 
@@ -153,11 +149,7 @@ public class DataSample implements CommandLineRunner {
                         .deleted(false)
                         .build();
                 Account savedStudent2 = accountRepository.save(student2);
-                try {
-                    walletService.initializeWallet(savedStudent2.getId());
-                } catch (Exception e) {
-                    log.error("Failed to initialize wallet for student2: {}", e.getMessage());
-                }
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
                 log.info("Student account created: student2");
             }
 
@@ -171,11 +163,7 @@ public class DataSample implements CommandLineRunner {
                         .deleted(false)
                         .build();
                 Account savedStudent3 = accountRepository.save(student3);
-                try {
-                    walletService.initializeWallet(savedStudent3.getId());
-                } catch (Exception e) {
-                    log.error("Failed to initialize wallet for student3: {}", e.getMessage());
-                }
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
                 log.info("Student account created: student3");
             }
         }

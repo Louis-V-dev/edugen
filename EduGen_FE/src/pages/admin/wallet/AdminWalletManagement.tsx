@@ -3,7 +3,7 @@ import { RefreshCcw, Coins, Zap, Gift, Eye, X, ShoppingCart } from 'lucide-react
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
-import { useStudents, useTeachers } from '../../../hooks/useAccounts';
+import { useTeachers } from '../../../hooks/useAccounts';
 import { useWallet } from '../../../hooks/useWallet';
 import { useAuthStore } from '../../../store/useAuthStore';
 import { walletService } from '../../../services/walletService';
@@ -12,15 +12,14 @@ import type { AccountResponse } from '../../../types/account';
 import { notify } from '../../../components/common/Toast';
 
 export const AdminWalletManagement = () => {
-  const { students, fetchStudents, isLoading: isLoadingStudents } = useStudents();
   const { teachers, fetchTeachers, isLoading: isLoadingTeachers } = useTeachers();
-  const { grantTokensForUser, purchaseTokens, fetchMyWallet, exchangePoints, fetchTransactionHistory } = useWallet();
+  const { grantTokensForUser, purchaseTokens, fetchMyWallet, fetchTransactionHistory } = useWallet();
   const userRole = useAuthStore((state) => state.user?.role);
   const isAdmin = userRole === 'ADMIN';
   const isTeacher = userRole === 'TEACHER';
   const isStudent = userRole === 'STUDENT';
 
-  const [selectedTab, setSelectedTab] = useState<'students' | 'teachers'>('students');
+  // Chỉ quản lý ví của giáo viên, không có tab students
   const [selectedUser, setSelectedUser] = useState<AccountResponse | null>(null);
   const [userWallet, setUserWallet] = useState<UserWallet | null>(null);
   const [userTransactions, setUserTransactions] = useState<WalletTransaction[]>([]);
@@ -34,27 +33,28 @@ export const AdminWalletManagement = () => {
   const [transactionSize] = useState(10);
   const [transactionTotalPages, setTransactionTotalPages] = useState(0);
   
-  // State for my wallet (Teacher/Student)
+  // State for my wallet (Teacher only)
   const [myWallet, setMyWallet] = useState<UserWallet | null>(null);
   const [myTransactions, setMyTransactions] = useState<WalletTransaction[]>([]);
   const [isLoadingMyWallet, setIsLoadingMyWallet] = useState(false);
   const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
-  const [isExchangeModalOpen, setIsExchangeModalOpen] = useState(false);
   const [purchaseAmount, setPurchaseAmount] = useState('');
   const [purchaseDescription, setPurchaseDescription] = useState('');
-  const [exchangeAmount, setExchangeAmount] = useState('');
   const [isPurchasing, setIsPurchasing] = useState(false);
-  const [isExchanging, setIsExchanging] = useState(false);
 
-  // Load my wallet if Teacher or Student
+  // Load my wallet if Teacher (học sinh không có wallet)
   useEffect(() => {
-    if (isTeacher || isStudent) {
+    if (isStudent) {
+      notify.error('Học sinh không có wallet. Wallet chỉ dành cho giáo viên và admin.');
+      return;
+    }
+    
+    if (isTeacher) {
       loadMyWallet();
     } else if (isAdmin) {
-      fetchStudents();
       fetchTeachers();
     }
-  }, [isAdmin, isTeacher, isStudent, fetchStudents, fetchTeachers]);
+  }, [isAdmin, isTeacher, isStudent, fetchTeachers]);
 
   const loadMyWallet = async () => {
     setIsLoadingMyWallet(true);
@@ -101,40 +101,14 @@ export const AdminWalletManagement = () => {
     }
   };
 
-  const handleExchange = async () => {
-    const points = parseFloat(exchangeAmount);
-    if (isNaN(points) || points <= 0) {
-      notify.error('Vui lòng nhập số điểm hợp lệ');
-      return;
-    }
-
-    if (!myWallet || myWallet.points < points) {
-      notify.error('Không đủ điểm để đổi');
-      return;
-    }
-
-    if (points < 10) {
-      notify.error('Số điểm tối thiểu để đổi là 10 điểm');
-      return;
-    }
-
-    setIsExchanging(true);
-    try {
-      const response = await exchangePoints({ points });
-      if (response.success) {
-        setIsExchangeModalOpen(false);
-        setExchangeAmount('');
-        await loadMyWallet();
-        notify.success('Đổi điểm thành công');
-      }
-    } catch (error: any) {
-      notify.error(error.response?.data?.message || 'Đổi điểm thất bại');
-    } finally {
-      setIsExchanging(false);
-    }
-  };
 
   const handleViewWallet = async (user: AccountResponse) => {
+    // Chỉ cho phép xem ví của giáo viên
+    if (user.roleName === 'STUDENT') {
+      notify.error('Học sinh không có wallet. Chỉ giáo viên mới có wallet.');
+      return;
+    }
+    
     setSelectedUser(user);
     setIsLoadingWallet(true);
     setIsLoadingTransactions(true);
@@ -259,11 +233,11 @@ export const AdminWalletManagement = () => {
     });
   };
 
-  const currentUsers = selectedTab === 'students' ? students : teachers;
-  const isLoading = selectedTab === 'students' ? isLoadingStudents : isLoadingTeachers;
+  const currentUsers = teachers;
+  const isLoading = isLoadingTeachers;
 
-  // If Teacher or Student, show their own wallet
-  if (isTeacher || isStudent) {
+  // If Teacher, show their own wallet
+  if (isTeacher) {
     return (
       <div className="space-y-6">
         {/* Header */}
@@ -271,7 +245,7 @@ export const AdminWalletManagement = () => {
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Quản lý Ví</h1>
             <p className="mt-2 text-sm text-gray-600">
-              Xem điểm tích lũy, token AI và lịch sử giao dịch
+              Xem token AI và lịch sử giao dịch
             </p>
           </div>
           <Button
@@ -285,27 +259,9 @@ export const AdminWalletManagement = () => {
           </Button>
         </div>
 
-        {/* Wallet Info Cards */}
+        {/* Wallet Info Cards - Chỉ hiển thị Token AI cho giáo viên */}
         {myWallet && (
-          <div className={`grid grid-cols-1 ${isStudent ? 'md:grid-cols-2' : 'md:grid-cols-1'} gap-6`}>
-            {/* Chỉ hiển thị điểm tích lũy cho học sinh */}
-            {isStudent && (
-              <Card>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="flex items-center gap-2 text-gray-600 mb-2">
-                      <Coins className="w-5 h-5" />
-                      <span className="text-sm font-medium">Điểm tích lũy</span>
-                    </div>
-                    <p className="text-3xl font-bold text-gray-900">
-                      {myWallet.points.toLocaleString('vi-VN')}
-                    </p>
-                    <p className="text-sm text-gray-500 mt-1">điểm</p>
-                  </div>
-                </div>
-              </Card>
-            )}
-
+          <div className="grid grid-cols-1 md:grid-cols-1 gap-6">
             <Card>
               <div className="flex items-center justify-between">
                 <div>
@@ -340,26 +296,6 @@ export const AdminWalletManagement = () => {
               >
                 <ShoppingCart className="w-4 h-4" />
                 Mua token
-              </Button>
-            </div>
-          </Card>
-        )}
-
-        {/* Exchange Points Button - Only for Students */}
-        {isStudent && myWallet && myWallet.points >= 10 && (
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">Đổi điểm lấy token AI</h3>
-                <p className="text-sm text-gray-600 mt-1">
-                  Tỷ lệ: 10 điểm = 1 token AI
-                </p>
-              </div>
-              <Button
-                variant="primary"
-                onClick={() => setIsExchangeModalOpen(true)}
-              >
-                Đổi điểm
               </Button>
             </div>
           </Card>
@@ -420,62 +356,6 @@ export const AdminWalletManagement = () => {
           </div>
         )}
 
-        {/* Exchange Modal */}
-        {isExchangeModalOpen && (
-          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <Card className="w-full max-w-md">
-              <h2 className="text-xl font-bold text-gray-900 mb-4">Đổi điểm lấy token AI</h2>
-              <div className="space-y-4">
-                <div>
-                  <p className="text-sm text-gray-600 mb-2">
-                    Điểm hiện có: <span className="font-semibold">{myWallet?.points.toLocaleString('vi-VN')} điểm</span>
-                  </p>
-                  <p className="text-sm text-gray-600 mb-4">
-                    Tỷ lệ: 10 điểm = 1 token AI
-                  </p>
-                </div>
-                <Input
-                  type="number"
-                  label="Số điểm muốn đổi"
-                  placeholder="Nhập số điểm (tối thiểu 10)"
-                  value={exchangeAmount}
-                  onChange={(e) => setExchangeAmount(e.target.value)}
-                  min={10}
-                  step={10}
-                />
-                {exchangeAmount && !isNaN(parseFloat(exchangeAmount)) && (
-                  <div className="bg-blue-50 p-3 rounded-lg">
-                    <p className="text-sm text-gray-700">
-                      Bạn sẽ nhận được: <span className="font-semibold text-blue-600">
-                        {Math.floor(parseFloat(exchangeAmount) / 10)} token AI
-                      </span>
-                    </p>
-                  </div>
-                )}
-                <div className="flex gap-3 justify-end">
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setIsExchangeModalOpen(false);
-                      setExchangeAmount('');
-                    }}
-                    disabled={isExchanging}
-                  >
-                    Hủy
-                  </Button>
-                  <Button
-                    variant="primary"
-                    onClick={handleExchange}
-                    loading={isExchanging}
-                    disabled={!exchangeAmount || parseFloat(exchangeAmount) < 10}
-                  >
-                    Xác nhận
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          </div>
-        )}
 
         {/* Transaction History */}
         <Card>
@@ -557,13 +437,12 @@ export const AdminWalletManagement = () => {
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Quản lý Ví</h1>
           <p className="mt-2 text-sm text-gray-600">
-            Xem và quản lý điểm tích lũy, token AI của học sinh và giáo viên
+            Xem và quản lý token AI của giáo viên
           </p>
         </div>
         <Button
           variant="outline"
           onClick={() => {
-            fetchStudents();
             fetchTeachers();
           }}
           className="flex items-center gap-2"
@@ -573,44 +452,14 @@ export const AdminWalletManagement = () => {
         </Button>
       </div>
 
-      {/* Tabs */}
-      <div className="border-b border-gray-200">
-        <nav className="-mb-px flex space-x-8">
-          <button
-            onClick={() => {
-              setSelectedTab('students');
-              setSelectedUser(null);
-            }}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
-              selectedTab === 'students'
-                ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            Học sinh ({students.length})
-          </button>
-          <button
-            onClick={() => {
-              setSelectedTab('teachers');
-              setSelectedUser(null);
-            }}
-            className={`py-4 px-1 border-b-2 font-medium text-sm ${
-              selectedTab === 'teachers'
-                ? 'border-blue-500 text-blue-600'
-                : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-            }`}
-          >
-            Giáo viên ({teachers.length})
-          </button>
-        </nav>
-      </div>
+      {/* Chỉ quản lý ví của giáo viên */}
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* User List */}
         <div className="lg:col-span-2">
           <Card>
             <h2 className="text-xl font-bold text-gray-900 mb-4">
-              Danh sách {selectedTab === 'students' ? 'học sinh' : 'giáo viên'}
+              Danh sách giáo viên
             </h2>
             {isLoading ? (
               <div className="text-center py-8">
@@ -619,7 +468,7 @@ export const AdminWalletManagement = () => {
               </div>
             ) : currentUsers.length === 0 ? (
               <div className="text-center py-8 text-gray-500">
-                Chưa có {selectedTab === 'students' ? 'học sinh' : 'giáo viên'} nào
+                Chưa có giáo viên nào
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -688,19 +537,7 @@ export const AdminWalletManagement = () => {
                   </div>
                 ) : userWallet ? (
                   <>
-                    {/* Chỉ hiển thị điểm tích lũy cho học sinh */}
-                    {selectedUser.roleName === 'STUDENT' && (
-                      <div className="bg-green-50 p-4 rounded-lg">
-                        <div className="flex items-center gap-2 text-gray-600 mb-2">
-                          <Coins className="w-5 h-5" />
-                          <span className="text-sm font-medium">Điểm tích lũy</span>
-                        </div>
-                        <p className="text-2xl font-bold text-gray-900">
-                          {userWallet.points.toLocaleString('vi-VN')}
-                        </p>
-                        <p className="text-xs text-gray-500 mt-1">điểm</p>
-                      </div>
-                    )}
+                    {/* Chỉ giáo viên mới có wallet */}
 
                     <div className="bg-purple-50 p-4 rounded-lg">
                       <div className="flex items-center gap-2 text-gray-600 mb-2">
