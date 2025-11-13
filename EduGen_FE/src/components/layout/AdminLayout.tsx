@@ -37,6 +37,15 @@ export const AdminLayout: React.FC = () => {
   useEffect(() => {
     const checkAuthentication = () => {
       const token = useAuthStore.getState().token;
+      const user = useAuthStore.getState().user;
+      
+      // Kiểm tra role ngay từ đầu nếu đã có trong store
+      if (user?.role === 'STUDENT') {
+        console.warn('⚠️ Student không được phép truy cập trang admin, redirecting...');
+        useAuthStore.getState().clearAuth();
+        navigate('/', { replace: true });
+        return;
+      }
       
       if (!token) {
         console.warn('⚠️ No access token found in AdminLayout, redirecting to login');
@@ -102,12 +111,21 @@ export const AdminLayout: React.FC = () => {
         setUserInfo(account);
         // Update store with full user info
         if (account) {
+          const userRole = account.roleName || 'STUDENT';
           useAuthStore.getState().setUser({
             id: account.id,
             username: account.username,
             email: account.email || undefined,
-            role: account.roleName || 'STUDENT',
+            role: userRole,
           });
+
+          // Chặn học sinh truy cập trang admin
+          if (userRole === 'STUDENT') {
+            console.warn('⚠️ Student không được phép truy cập trang admin, redirecting...');
+            useAuthStore.getState().clearAuth();
+            navigate('/', { replace: true });
+            return;
+          }
         }
       } catch (error) {
         console.error('Failed to fetch user info:', error);
@@ -117,7 +135,7 @@ export const AdminLayout: React.FC = () => {
     if (!isCheckingAuth) {
       fetchUserInfo();
     }
-  }, [isCheckingAuth]);
+  }, [isCheckingAuth, navigate]);
 
   // Hiển thị loading khi đang kiểm tra authentication
   if (isCheckingAuth) {
