@@ -2,6 +2,7 @@ import React from 'react';
 import { Edit, Trash2, RotateCcw, CheckCircle2, XCircle } from 'lucide-react';
 import { Button } from '../../common/Button';
 import type { Question } from '../../../types';
+import { formatQuestionText } from '../../../utils/questionUtils';
 
 interface QuestionCardProps {
   question: Question;
@@ -87,7 +88,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             )}
           </div>
           <h3 className="text-lg font-semibold text-gray-900 mb-2">
-            {question.questionText}
+            {formatQuestionText(question.questionText)}
           </h3>
           {question.explanationText && (
             <p className="text-sm text-gray-600 mb-2 line-clamp-2">

@@ -5,9 +5,9 @@ import { Input } from '../../../components/common/Input';
 import { useMatrixDetails } from '../../../hooks/useMatrixDetails';
 import { useMatrices } from '../../../hooks/useMatrices';
 import { useTopics } from '../../../hooks/useTopics';
-import { useQuestionTypes } from '../../../hooks/useQuestionTypes';
 import { useSkills } from '../../../hooks/useSkills';
 import { useLevels } from '../../../hooks/useLevels';
+import { QUESTION_TYPE_DETAILS, QUESTION_TYPE_DETAIL_MAP } from '../../../constants/questionTypes';
 import type { MatrixDetailResponse, MatrixDetailRequest } from '../../../types';
 
 interface MatrixDetailForm extends MatrixDetailRequest {
@@ -20,7 +20,6 @@ export const MatrixDetailManagement = () => {
     pageData,
     isLoading,
     error,
-    fetchMatrixDetails,
     searchMatrixDetails,
     createMatrixDetail,
     updateMatrixDetail,
@@ -30,7 +29,7 @@ export const MatrixDetailManagement = () => {
 
   const { matrices, fetchMatrices } = useMatrices();
   const { topics, fetchTopics } = useTopics();
-  const { questionTypes, fetchQuestionTypes } = useQuestionTypes();
+  const questionTypes = QUESTION_TYPE_DETAILS;
   const { skills, fetchSkills } = useSkills();
   const { levels, fetchLevels } = useLevels();
 
@@ -42,6 +41,7 @@ export const MatrixDetailManagement = () => {
     matrixId: 0,
     topicIds: [], // Changed from topicId to topicIds
     levelId: 0,
+    questionType: '',
     quantity: 0,
   });
   const [filterMatrixId, setFilterMatrixId] = useState<number>(0);
@@ -49,12 +49,12 @@ export const MatrixDetailManagement = () => {
   // Search and pagination state
   const [searchKeyword, setSearchKeyword] = useState('');
   const [filterTopicId, setFilterTopicId] = useState<number | undefined>(undefined);
-  const [filterQuestionTypeId, setFilterQuestionTypeId] = useState<number | undefined>(undefined);
+  const [filterQuestionType, setFilterQuestionType] = useState<string | undefined>(undefined);
   const [filterSkillId, setFilterSkillId] = useState<number | undefined>(undefined);
   const [filterLevelId, setFilterLevelId] = useState<number | undefined>(undefined);
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [sortBy, setSortBy] = useState('id,asc');
+  const DEFAULT_SORT = 'id,asc';
 
   useEffect(() => {
     fetchMatrices();
@@ -63,11 +63,11 @@ export const MatrixDetailManagement = () => {
 
     fetchSkills();
     fetchLevels();
-  }, [fetchMatrices, fetchTopics, fetchQuestionTypes, fetchSkills, fetchLevels]);
+  }, [fetchMatrices, fetchTopics, fetchSkills, fetchLevels]);
 
   useEffect(() => {
     // Use search with pagination instead of fetchMatrixDetails
-    // Note: Backend API doesn't support questionTypeId and skillId filters yet
+    // Note: Backend API doesn't support questionType and skillId filters yet
     // So we only send supported params: keyword, matrixId, topicId, page, size, sort
     searchMatrixDetails({
       keyword: searchKeyword,
@@ -75,15 +75,18 @@ export const MatrixDetailManagement = () => {
       topicId: filterTopicId,
       page: currentPage,
       size: pageSize,
-      sort: sortBy,
+      sort: DEFAULT_SORT,
     });
-  }, [searchMatrixDetails, searchKeyword, filterMatrixId, filterTopicId, currentPage, pageSize, sortBy]);
+  }, [searchMatrixDetails, searchKeyword, filterMatrixId, filterTopicId, currentPage, pageSize]);
 
-  // Client-side filtering for questionTypeId and skillId (since backend doesn't support these filters)
+  // Client-side filtering for questionType and skillId (since backend doesn't support these filters)
   const clientFilteredDetails = matrixDetails.filter(detail => {
-    // Filter by questionTypeId if selected
-    if (filterQuestionTypeId && detail.questionTypeId !== filterQuestionTypeId) {
-      return false;
+    // Filter by questionType if selected
+    if (filterQuestionType) {
+      const detailType = (detail.questionType ?? detail.questionTypeName ?? '').toString();
+      if (detailType !== filterQuestionType) {
+        return false;
+      }
     }
     // Filter by skillId if selected
     if (filterSkillId && detail.skillId !== filterSkillId) {
@@ -111,8 +114,8 @@ export const MatrixDetailManagement = () => {
     setCurrentPage(0); // Reset to first page on filter change
   };
 
-  const handleFilterQuestionType = (questionTypeId: number | undefined) => {
-    setFilterQuestionTypeId(questionTypeId);
+  const handleFilterQuestionType = (questionType: string | undefined) => {
+    setFilterQuestionType(questionType);
     setCurrentPage(0); // Reset to first page on filter change
   };
 
@@ -142,7 +145,7 @@ export const MatrixDetailManagement = () => {
       topicId: filterTopicId,
       page: currentPage,
       size: pageSize,
-      sort: sortBy,
+      sort: DEFAULT_SORT,
     });
   };
 
@@ -153,6 +156,7 @@ export const MatrixDetailManagement = () => {
       matrixId: filterMatrixId || 0,
       topicIds: [], // Changed from topicId: 0
       levelId: 0,
+      questionType: '',
       quantity: 0,
     });
     setIsFormOpen(true);
@@ -167,9 +171,9 @@ export const MatrixDetailManagement = () => {
       matrixId: detail.matrixId,
       topicIds: topicIds, // Changed from single topicId to array
       levelId: detail.levelId,
-      questionTypeId: detail.questionTypeId,
-      skillId: detail.skillId,
-      quantity: detail.quantity,
+      questionType: (detail.questionType ?? detail.questionTypeName) || '',
+        skillId: detail.skillId,
+        quantity: detail.quantity,
     } as MatrixDetailForm);
     setIsFormOpen(true);
   };
@@ -203,6 +207,11 @@ export const MatrixDetailManagement = () => {
       return;
     }
 
+    if (!formData.questionType) {
+      alert('Vui lòng chọn loại câu hỏi');
+      return;
+    }
+
     if (formData.quantity < 0) {
       alert('Số lượng phải lớn hơn hoặc bằng 0');
       return;
@@ -214,7 +223,7 @@ export const MatrixDetailManagement = () => {
         matrixId: formData.matrixId,
         topicIds: formData.topicIds, // Changed from single topicId to array
         levelId: formData.levelId,
-        questionTypeId: (formData as any).questionTypeId || null,
+        questionType: formData.questionType || null,
         skillId: (formData as any).skillId || null,
         quantity: formData.quantity,
       };
@@ -242,12 +251,12 @@ export const MatrixDetailManagement = () => {
     }
   };
 
-  const getMatrixName = (matrixId: number) => {
+  const getMatrixName = (matrixId: number | null | undefined) => {
     const matrix = matrices.find(m => m.id === matrixId);
     return matrix ? matrix.name : `ID: ${matrixId}`;
   };
 
-  const getTopicName = (topicId: number) => {
+  const getTopicName = (topicId: number | null | undefined) => {
     const topic = topics.find(t => t.id === topicId);
     // TopicResponse uses `topicName` field
     return topic ? (topic as any).topicName : `ID: ${topicId}`;
@@ -258,10 +267,11 @@ export const MatrixDetailManagement = () => {
     return level ? level.name : `ID: ${levelId}`;
   };
 
-  const getQuestionTypeName = (questionTypeId: number | null | undefined) => {
-    if (!questionTypeId) return '-';
-    const qt = questionTypes.find(q => q.id === questionTypeId);
-    return qt ? (qt.displayName || qt.name) : `ID: ${questionTypeId}`;
+  const getQuestionTypeName = (questionTypeValue: string | null | undefined) => {
+    if (!questionTypeValue) return '-';
+    const key = questionTypeValue.toUpperCase();
+    const detail = QUESTION_TYPE_DETAIL_MAP.get(key);
+    return detail ? detail.displayName : key;
   };
 
   const getSkillName = (skillId: number | null | undefined) => {
@@ -269,21 +279,6 @@ export const MatrixDetailManagement = () => {
     const skill = skills.find(s => s.id === skillId);
     return skill ? skill.name : `ID: ${skillId}`;
   };
-
-  const filteredDetails = matrixDetails.filter(detail =>
-    filterMatrixId === 0 || detail.matrixId === filterMatrixId
-  );
-
-  // Group by matrix and calculate totals
-  const matrixSummary = filteredDetails.reduce((acc, detail) => {
-    const key = detail.matrixId;
-    if (!acc[key]) {
-      acc[key] = { total: 0, count: 0 };
-    }
-    acc[key].total += detail.quantity;
-    acc[key].count += 1;
-    return acc;
-  }, {} as Record<number, { total: number; count: number }>);
 
   return (
     <div className="space-y-6">
@@ -386,14 +381,14 @@ export const MatrixDetailManagement = () => {
                 Loại câu hỏi
               </label>
               <select
-                value={filterQuestionTypeId || ''}
-                onChange={(e) => handleFilterQuestionType(e.target.value ? Number(e.target.value) : undefined)}
+                value={filterQuestionType || ''}
+                onChange={(e) => handleFilterQuestionType(e.target.value ? e.target.value : undefined)}
                 className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               >
                 <option value="">Tất cả loại câu hỏi</option>
-                {questionTypes.filter(qt => qt.isActive && !qt.isDeleted).map(qt => (
-                  <option key={qt.id} value={qt.id}>
-                    {qt.displayName || qt.name}
+                {questionTypes.map(qt => (
+                  <option key={qt.name} value={qt.name}>
+                    {qt.displayName}
                   </option>
                 ))}
               </select>
@@ -531,7 +526,7 @@ export const MatrixDetailManagement = () => {
                         )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {detail.questionTypeName ?? getQuestionTypeName(detail.questionTypeId)}
+                        {getQuestionTypeName(detail.questionType ?? detail.questionTypeName)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {detail.skillName ?? getSkillName(detail.skillId)}
@@ -617,7 +612,7 @@ export const MatrixDetailManagement = () => {
                       return (
                         <Button
                           key={pageNum}
-                          variant={currentPage === pageNum ? 'default' : 'outline'}
+                          variant={currentPage === pageNum ? 'primary' : 'outline'}
                           size="sm"
                           onClick={() => handlePageChange(pageNum)}
                           className="min-w-[2.5rem]"

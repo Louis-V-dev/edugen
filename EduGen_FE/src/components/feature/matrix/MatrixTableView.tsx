@@ -2,14 +2,14 @@ import { useMemo } from 'react';
 import type { MatrixResponse, MatrixDetailResponse } from '../../../types';
 import type { SkillResponse } from '../../../hooks/useSkills';
 import type { LevelResponse } from '../../../types';
-import type { QuestionTypeResponse } from '../../../types';
+import type { QuestionTypeDetail } from '../../../types';
 
 interface MatrixTableViewProps {
   matrix: MatrixResponse;
   matrixDetails: MatrixDetailResponse[];
   skills: SkillResponse[];
   levels: LevelResponse[];
-  questionTypes: QuestionTypeResponse[];
+  questionTypes: QuestionTypeDetail[];
   topics: any[];
 }
 
@@ -45,17 +45,26 @@ export const MatrixTableView: React.FC<MatrixTableViewProps> = ({
 }) => {
   // topics is passed but not used in this component
   void topics;
-  // Nhóm dữ liệu theo skill và topics (gộp cùng số câu hỏi)
+
+  const resolveQuestionTypeId = (detail: MatrixDetailResponse): number => {
+    if (typeof detail.questionTypeId === 'number') {
+      return detail.questionTypeId;
+    }
+    const key = (detail.questionType ?? detail.questionTypeName ?? '').toUpperCase();
+    return questionTypes.find((qt) => qt.name.toUpperCase() === key)?.id ?? 0;
+  };
+
+  // Nhóm dữ liệu theo skill và topic
   const matrixRows = useMemo(() => {
     const rowsMap = new Map<string, MatrixRow>();
 
     matrixDetails.forEach((detail) => {
       const skillId = detail.skillId || 0;
       const skillName = detail.skillName || 'Không xác định';
-      
+
       // Xử lý topics - có thể là array hoặc undefined
       const detailTopics = detail.topics || [];
-      
+
       if (detailTopics.length === 0) {
         // Nếu không có topics, tạo row với "Không xác định"
         const topicId = 0;
@@ -89,7 +98,7 @@ export const MatrixTableView: React.FC<MatrixTableViewProps> = ({
         if (!rowsMap.has(key)) {
           // Hiển thị topics xuống dòng
           const topicName = detailTopics.map(t => t.topicName).join('\n');
-          
+
           rowsMap.set(key, {
             skillId,
             skillName,
@@ -186,7 +195,7 @@ export const MatrixTableView: React.FC<MatrixTableViewProps> = ({
 
     // Tính số lượng câu hỏi cho từng mức độ và loại câu hỏi
     matrixDetails.forEach((detail) => {
-      const questionTypeId = detail.questionTypeId || 0;
+      const questionTypeId = resolveQuestionTypeId(detail);
       const summary = levelMap.get(detail.levelId);
       if (summary) {
         summary.questionTypeQuantities[questionTypeId] =
@@ -408,8 +417,8 @@ export const MatrixTableView: React.FC<MatrixTableViewProps> = ({
                   )}
                   <td className="border border-gray-800 px-0 py-0 text-left align-middle bg-white">
                     {row.topicName.split('\n').map((topic, idx, arr) => (
-                      <div 
-                        key={idx} 
+                      <div
+                        key={idx}
                         className={`px-2 py-2 ${idx < arr.length - 1 ? 'border-b border-gray-800' : ''}`}
                       >
                         {topic}

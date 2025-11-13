@@ -11,12 +11,12 @@ import {
   X,
   ChevronDown,
   Layers,
-  Tag,
   GraduationCap,
   UserCheck,
   UserCog, 
   Grid2x2Icon,
   Wallet,
+  ClipboardList,
   User as UserIcon,
   FolderTree,
   Users
@@ -205,12 +205,6 @@ export const AdminLayout: React.FC = () => {
       current: location.pathname.startsWith('/admin/levels')
     },
     {
-      name: 'Quản lý loại câu hỏi',
-      href: '/admin/question-types',
-      icon: Tag,
-      current: location.pathname.startsWith('/admin/question-types')
-    },
-    {
       name: 'Quản lý tài khoản giáo viên',
       href: '/admin/accounts/teachers',
       icon: UserCheck,
@@ -233,6 +227,12 @@ export const AdminLayout: React.FC = () => {
       href: '/admin/wallet',
       icon: Wallet,
       current: location.pathname.startsWith('/admin/wallet')
+    },
+    {
+      name: 'Quản lý đề thi',
+      href: '/admin/exams',
+      icon: ClipboardList,
+      current: location.pathname.startsWith('/admin/exams')
     },
     {
       name: 'Báo cáo thống kê',

@@ -51,7 +51,7 @@ export const ClassroomManagement = () => {
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isMembersOpen, setIsMembersOpen] = useState(false);
   const [editingClassroom, setEditingClassroom] = useState<ClassroomResponse | null>(null);
-  const [selectedClassroomId, setSelectedClassroomId] = useState<string | null>(null);
+  const [selectedClassroomId, setSelectedClassroomId] = useState<number | null>(null);
   const [newStudentEmail, setNewStudentEmail] = useState('');
 
   useEffect(() => {
@@ -190,7 +190,7 @@ export const ClassroomManagement = () => {
 
   const handleAddStudent = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selectedClassroomId) {
+    if (selectedClassroomId == null) {
       notify.error('Không xác định được lớp học');
       return;
     }
@@ -209,12 +209,12 @@ export const ClassroomManagement = () => {
     }
   };
 
-  const handleRemoveStudent = async (studentId?: string) => {
-    if (!studentId) {
+  const handleRemoveStudent = async (studentId?: number) => {
+    if (studentId == null) {
       notify.error('Không xác định được học sinh cần xóa');
       return;
     }
-    if (!selectedClassroomId) {
+    if (selectedClassroomId == null) {
       notify.error('Không xác định được lớp học');
       return;
     }
@@ -231,7 +231,7 @@ export const ClassroomManagement = () => {
     }
   };
 
-  const openMembersModal = async (classroomId: string) => {
+  const openMembersModal = async (classroomId: number) => {
     setSelectedClassroomId(classroomId);
     try {
       await fetchClassroomDetail(classroomId);
@@ -633,7 +633,7 @@ export const ClassroomManagement = () => {
                   Thêm học sinh
                 </Button>
               </form>
-              {loading && !selectedClassroomId ? (
+              {loading && selectedClassroomId == null ? (
                 <div className="p-6 text-center text-gray-500">Đang tải danh sách học sinh...</div>
               ) : (
                 renderMembers(enrollments)

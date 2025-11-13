@@ -4,10 +4,10 @@ import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useMatrixDetails } from '../../../hooks/useMatrixDetails';
 import { useTopics } from '../../../hooks/useTopics';
-import { useQuestionTypes } from '../../../hooks/useQuestionTypes';
 import { useSkills } from '../../../hooks/useSkills';
 import { useLevels } from '../../../hooks/useLevels';
 import { MatrixTableView } from './MatrixTableView';
+import { QUESTION_TYPE_DETAILS } from '../../../constants/questionTypes';
 import type { MatrixResponse, MatrixDetailResponse, MatrixDetailRequest } from '../../../types';
 
 interface MatrixDetailsModalProps {
@@ -34,7 +34,6 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   } = useMatrixDetails();
 
   const { topics, fetchTopics } = useTopics();
-  const { questionTypes, fetchQuestionTypes } = useQuestionTypes();
   const { skills, fetchSkills } = useSkills();
   const { levels, fetchLevels } = useLevels();
 
@@ -121,11 +120,10 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       } else {
         fetchTopics();
       }
-      fetchQuestionTypes();
       fetchSkills();
       fetchLevels();
     }
-  }, [isOpen, matrix?.gradeId, fetchTopics, fetchQuestionTypes, fetchSkills, fetchLevels]);
+  }, [isOpen, matrix?.gradeId, fetchTopics, fetchSkills, fetchLevels]);
 
   // Debug: log topics and matrix grade when they change to help troubleshoot empty lists
   useEffect(() => {
@@ -217,8 +215,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     let questionTypeId = detail.questionTypeId || undefined;
     if (isWritingSkill && !questionTypeId) {
       // Tìm question type "Tự luận"
-      const essayQuestionType = questionTypes.find(
-        (qt: any) => 
+      const essayQuestionType = QUESTION_TYPE_DETAILS.find(
+        (qt) => 
           (qt.displayName || qt.name).toLowerCase().includes('tự luận') || 
           (qt.displayName || qt.name).toLowerCase().includes('tu luan') ||
           (qt.displayName || qt.name).toLowerCase().includes('essay')
@@ -283,11 +281,11 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                            selectedSkill?.name?.toLowerCase().includes('writing') || 
                            batchFormData.skillId === 2;
 
-    let availableQuestionTypes = questionTypes.filter((qt: any) => qt.isActive && !qt.isDeleted);
+    let availableQuestionTypes = QUESTION_TYPE_DETAILS.filter((qt) => qt.isActive && !qt.isDeleted);
     if (isWritingSkill) {
       // For "Viết" skill, only allow "Tự luận"
-      availableQuestionTypes = questionTypes.filter(
-        (qt: any) =>
+      availableQuestionTypes = QUESTION_TYPE_DETAILS.filter(
+        (qt) =>
           qt.isActive &&
           !qt.isDeleted &&
           ((qt.displayName || qt.name).toLowerCase().includes('tự luận') ||
@@ -473,7 +471,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
         `- Kỹ năng: ${skills.find((s: any) => s.id === formData.skillId)?.name || 'N/A'}\n` +
         `- Chủ đề: ${overlappingTopics}\n` +
         `- Mức độ: ${levels.find((l: any) => l.id === formData.levelId)?.name || 'N/A'}\n` +
-        `- Loại câu hỏi: ${questionTypes.find((qt: any) => qt.id === formData.questionTypeId)?.displayName || questionTypes.find((qt: any) => qt.id === formData.questionTypeId)?.name || 'N/A'}\n\n` +
+        `- Loại câu hỏi: ${QUESTION_TYPE_DETAILS.find((qt) => qt.id === formData.questionTypeId)?.displayName || QUESTION_TYPE_DETAILS.find((qt) => qt.id === formData.questionTypeId)?.name || 'N/A'}\n\n` +
         `Vui lòng chỉnh sửa chi tiết hiện có thay vì tạo mới.`
       );
       return;
@@ -561,16 +559,25 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     return level ? level.name : `ID: ${levelId}`;
   };
 
-  const getQuestionTypeName = (questionTypeId: number | null | undefined) => {
-    if (!questionTypeId) return '-';
-    const qt = questionTypes.find(q => q.id === questionTypeId);
-    return qt ? (qt.displayName || qt.name) : `ID: ${questionTypeId}`;
+  const getQuestionTypeDetailById = (id: number | undefined | null) =>
+    typeof id === 'number' ? QUESTION_TYPE_DETAILS.find((qt) => qt.id === id) : undefined;
+
+  const getQuestionTypeDetailByName = (value: string | undefined | null) => {
+    if (!value) return undefined;
+    const upper = value.toUpperCase();
+    return QUESTION_TYPE_DETAILS.find((qt) => (qt.name || '').toUpperCase() === upper);
   };
 
   const getSkillName = (skillId: number | null | undefined) => {
     if (!skillId) return '-';
     const skill = skills.find(s => s.id === skillId);
     return skill ? skill.name : `ID: ${skillId}`;
+  };
+
+  const getQuestionTypeName = (questionTypeId: number | null | undefined) => {
+    if (!questionTypeId) return '-';
+    const qt = getQuestionTypeDetailById(questionTypeId);
+    return qt ? (qt.displayName || qt.name) : `ID: ${questionTypeId}`;
   };
 
   if (!isOpen) return null;
@@ -680,9 +687,9 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                       className="w-full px-3 py-2 text-sm bg-white border border-gray-300 rounded-md shadow-sm hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-colors"
                     >
                       <option value="">Tất cả</option>
-                      {questionTypes
-                        .filter((qt: any) => qt.isActive && !qt.isDeleted)
-                        .map((qt: any) => (
+                      {QUESTION_TYPE_DETAILS
+                        .filter((qt) => qt.isActive && !qt.isDeleted)
+                        .map((qt) => (
                           <option key={qt.id} value={qt.id}>
                             {qt.displayName || qt.name}
                           </option>
@@ -766,7 +773,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                     matrixDetails={allMatrixDetails.length > 0 ? allMatrixDetails : matrixDetails}
                     skills={skills}
                     levels={levels}
-                    questionTypes={questionTypes}
+                    questionTypes={QUESTION_TYPE_DETAILS}
                     topics={topics}
                   />
                 </div>
@@ -835,7 +842,10 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                               )}
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
-                              {detail.questionTypeName ?? getQuestionTypeName(detail.questionTypeId)}
+                              {
+                                detail.questionTypeName ??
+                                (getQuestionTypeDetailById(detail.questionTypeId)?.displayName ?? 'N/A')
+                              }
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
                               {detail.skillName ?? getSkillName(detail.skillId)}
@@ -1140,8 +1150,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                                     
                                     if (isWritingSkill) {
                                       // Chỉ Tự luận
-                                      const essayQuestionType = questionTypes.find(
-                                        (qt: any) =>
+                                      const essayQuestionType = QUESTION_TYPE_DETAILS.find(
+                                        (qt) =>
                                           qt.isActive &&
                                           !qt.isDeleted &&
                                           ((qt.displayName || qt.name).toLowerCase().includes('tự luận') ||
@@ -1187,8 +1197,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                                       }
                                     } else {
                                       // Trắc nghiệm và Tự luận
-                                      const multipleChoiceType = questionTypes.find(
-                                        (qt: any) =>
+                                      const multipleChoiceType = QUESTION_TYPE_DETAILS.find(
+                                        (qt) =>
                                           qt.isActive &&
                                           !qt.isDeleted &&
                                           ((qt.displayName || qt.name).toLowerCase().includes('trắc nghiệm') ||
@@ -1196,8 +1206,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                                            (qt.displayName || qt.name).toLowerCase().includes('multiple'))
                                       );
                                       
-                                      const essayQuestionType = questionTypes.find(
-                                        (qt: any) =>
+                                      const essayQuestionType = QUESTION_TYPE_DETAILS.find(
+                                        (qt) =>
                                           qt.isActive &&
                                           !qt.isDeleted &&
                                           ((qt.displayName || qt.name).toLowerCase().includes('tự luận') ||
@@ -1279,10 +1289,10 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                                                        selectedSkill?.name?.toLowerCase().includes('writing') || 
                                                        batchFormData.skillId === 2;
 
-                                let availableQuestionTypes = questionTypes.filter((qt: any) => qt.isActive && !qt.isDeleted);
+                                let availableQuestionTypes = QUESTION_TYPE_DETAILS.filter((qt) => qt.isActive && !qt.isDeleted);
                                 if (isWritingSkill) {
-                                  availableQuestionTypes = questionTypes.filter(
-                                    (qt: any) =>
+                                  availableQuestionTypes = QUESTION_TYPE_DETAILS.filter(
+                                    (qt) =>
                                       qt.isActive &&
                                       !qt.isDeleted &&
                                       ((qt.displayName || qt.name).toLowerCase().includes('tự luận') ||
@@ -1375,8 +1385,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                           // Nếu chọn skill "Viết", luôn set questionTypeId thành "Tự luận"
                           if (isWritingSkill) {
                             // Tìm question type "Tự luận"
-                            const essayQuestionType = questionTypes.find(
-                              (qt: any) => 
+                            const essayQuestionType = QUESTION_TYPE_DETAILS.find(
+                              (qt) => 
                                 (qt.displayName || qt.name).toLowerCase().includes('tự luận') || 
                                 (qt.displayName || qt.name).toLowerCase().includes('tu luan') ||
                                 (qt.displayName || qt.name).toLowerCase().includes('essay')
@@ -1434,8 +1444,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                           
                           // Nếu skill là "Viết", chỉ hiển thị "Tự luận"
                           if (isWritingSkill) {
-                            const essayQuestionTypes = questionTypes.filter(
-                              (qt: any) => 
+                            const essayQuestionTypes = QUESTION_TYPE_DETAILS.filter(
+                              (qt) => 
                                 qt.isActive && 
                                 !qt.isDeleted &&
                                 (
@@ -1453,8 +1463,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                           }
                           
                           // Nếu skill là "Đọc" hoặc khác, hiển thị tất cả question types
-                          return questionTypes
-                            .filter((qt: any) => qt.isActive && !qt.isDeleted)
+                          return QUESTION_TYPE_DETAILS
+                            .filter((qt) => qt.isActive && !qt.isDeleted)
                             .map((questionType: any) => (
                               <option key={questionType.id} value={questionType.id}>
                                 {questionType.displayName || questionType.name}

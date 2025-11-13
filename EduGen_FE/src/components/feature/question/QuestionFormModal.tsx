@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { X, Plus, Trash2, Save } from 'lucide-react';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
 import { ImageUpload } from '../../common/ImageUpload';
 import { useCloudinary } from '../../../hooks/useCloudinary';
-import type { Question, QuestionForm, LevelResponse, QuestionTypeDetail } from '../../../types';
+import { useLessonPlanMetadata } from '../../../hooks/useLessonPlanMetadata';
+import type { Question, QuestionForm, LevelResponse, QuestionTypeDetail, Grade, Lesson } from '../../../types';
 
 interface QuestionFormModalProps {
   isOpen: boolean;
@@ -15,6 +16,7 @@ interface QuestionFormModalProps {
   submitting: boolean;
   questionLevels: LevelResponse[];
   questionTypeDetails: QuestionTypeDetail[];
+  defaultGradeId?: number | null;
 }
 
 export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
@@ -26,18 +28,32 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   submitting,
   questionLevels,
   questionTypeDetails,
+  defaultGradeId,
 }) => {
   const { upload, isUploading } = useCloudinary();
+  const { grades, lessons, isLoading: isMetadataLoading } = useLessonPlanMetadata();
   const [formData, setFormData] = useState<QuestionForm>({
     questionType: '',
     questionText: '',
     explanationText: '',
     imgUrl: '',
     levelId: 0,
+    gradeId: undefined,
+    lessonId: undefined,
     options: [],
   });
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string>('');
+
+  // Filter lessons based on selected grade
+  const resolvedGradeId = formData.gradeId ?? defaultGradeId;
+
+  const availableLessons = useMemo(() => {
+    if (!resolvedGradeId) {
+      return [];
+    }
+    return lessons.filter((lesson) => Number(lesson.gradeId) === Number(resolvedGradeId));
+  }, [lessons, resolvedGradeId]);
 
   useEffect(() => {
     if (isOpen) {
@@ -50,6 +66,8 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
           explanationText: question.explanationText || '',
           imgUrl: question.imgUrl || '',
           levelId: question.level?.id || 0,
+          gradeId: (question as any).gradeId || defaultGradeId || undefined,
+          lessonId: (question as any).lessonId || undefined,
           options: question.options?.map(opt => ({
             optionText: opt.optionText || '',
             explanationOption: opt.explanationOption || '',
@@ -57,21 +75,37 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
           })) || [],
         });
       } else {
+        // Reset form for create mode
         setFormData({
           questionType: '',
           questionText: '',
           explanationText: '',
           imgUrl: '',
-          levelId: 0,
+          levelId: 0, // Will be converted to empty string in select
+          gradeId: defaultGradeId ?? undefined,
+          lessonId: undefined,
           options: [],
         });
       }
     }
-  }, [isOpen, mode, question]);
+  }, [isOpen, mode, question, defaultGradeId]);
 
   const handleChange = (field: keyof QuestionForm, value: any) => {
-    setFormData(prev => ({ ...prev, [field]: value }));
+    setFormData((prev) => {
+      if (field === 'gradeId') {
+        return { ...prev, gradeId: value, lessonId: undefined };
+      }
+      return { ...prev, [field]: value };
+    });
   };
+
+  const selectedGradeLabel = useMemo(() => {
+    if (!resolvedGradeId) {
+      return '';
+    }
+    const matchedGrade = grades.find((grade) => Number(grade.id ?? grade.gradeId) === Number(resolvedGradeId));
+    return matchedGrade?.name ?? matchedGrade?.gradeName ?? `Khối ${resolvedGradeId}`;
+  }, [grades, resolvedGradeId]);
 
   const handleOptionChange = (index: number, field: 'optionText' | 'explanationOption' | 'isCorrect', value: any) => {
     setFormData(prev => {
@@ -130,12 +164,44 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
 
     let finalImgUrl = formData.imgUrl;
     if (selectedImageFile) {
-      const uploadedUrl = await upload(selectedImageFile, 'questions');
-      if (!uploadedUrl) {
-        setUploadError('Tải ảnh lên thất bại');
-        return;
+      try {
+        const uploadedUrl = await upload(selectedImageFile, 'questions');
+        if (!uploadedUrl) {
+          // Cloudinary is not configured or upload failed
+          const message = 'Cloudinary chưa được cấu hình hoặc tải ảnh lên thất bại.\n\n' +
+            'Bạn có muốn tiếp tục tạo câu hỏi mà không có ảnh không?\n\n' +
+            'Để sử dụng tính năng upload ảnh, vui lòng:\n' +
+            '1. Tạo file .env trong thư mục EduGen_FE\n' +
+            '2. Thêm các dòng sau:\n' +
+            '   VITE_CLOUDINARY_URL=https://api.cloudinary.com/v1_1/YOUR_CLOUD_NAME/image/upload\n' +
+            '   VITE_CLOUDINARY_PRESET=YOUR_UPLOAD_PRESET\n' +
+            '3. Restart dev server';
+          
+          if (!window.confirm(message)) {
+            return;
+          }
+          // Continue without image
+          finalImgUrl = '';
+          setUploadError('');
+        } else {
+          finalImgUrl = uploadedUrl;
+          setUploadError('');
+        }
+      } catch (uploadError) {
+        console.error('Upload error:', uploadError);
+        const errorMessage = uploadError instanceof Error ? uploadError.message : 'Tải ảnh lên thất bại';
+        setUploadError(errorMessage);
+        
+        const message = `Tải ảnh lên thất bại: ${errorMessage}\n\n` +
+          'Bạn có muốn tiếp tục tạo câu hỏi mà không có ảnh không?';
+        
+        if (!window.confirm(message)) {
+          return;
+        }
+        // Continue without image
+        finalImgUrl = '';
+        setUploadError('');
       }
-      finalImgUrl = uploadedUrl;
     }
 
     await onSubmit({ ...formData, imgUrl: finalImgUrl });
@@ -174,17 +240,27 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                   </label>
                   <select
                     value={formData.questionType}
-                    onChange={(e) => handleChange('questionType', e.target.value)}
+                    onChange={(e) => {
+                      console.log('Question type changed:', e.target.value);
+                      handleChange('questionType', e.target.value);
+                    }}
                     className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   >
                     <option value="">Chọn loại câu hỏi</option>
-                    {questionTypeDetails.map((type) => (
-                      <option key={type.name} value={type.name}>
-                        {type.displayName}
-                      </option>
-                    ))}
+                    {questionTypeDetails && questionTypeDetails.length > 0 ? (
+                      questionTypeDetails.map((type) => (
+                        <option key={type.name} value={type.name}>
+                          {type.displayName}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="" disabled>Đang tải...</option>
+                    )}
                   </select>
+                  {questionTypeDetails.length === 0 && (
+                    <p className="mt-1 text-xs text-gray-500">Không có loại câu hỏi nào</p>
+                  )}
                 </div>
 
                 {/* Level */}
@@ -193,15 +269,95 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                     Mức độ <span className="text-red-500">*</span>
                   </label>
                   <select
-                    value={formData.levelId || ''}
-                    onChange={(e) => handleChange('levelId', parseInt(e.target.value) || 0)}
+                    value={formData.levelId && formData.levelId > 0 ? formData.levelId : ''}
+                    onChange={(e) => {
+                      const levelId = e.target.value ? parseInt(e.target.value) : 0;
+                      console.log('Level changed:', levelId, 'from:', e.target.value);
+                      handleChange('levelId', levelId);
+                    }}
                     className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                     required
                   >
-                    <option value={0}>Chọn mức độ</option>
-                    {questionLevels.map((level) => (
-                      <option key={level.id} value={level.id}>
-                        {level.name}
+                    <option value="">Chọn mức độ</option>
+                    {questionLevels && questionLevels.length > 0 ? (
+                      questionLevels
+                        .filter(level => !level.isDeleted && level.isActive) // Only show active, non-deleted levels
+                        .map((level) => (
+                          <option key={level.id} value={level.id}>
+                            {level.name}
+                          </option>
+                        ))
+                    ) : (
+                      <option value="" disabled>Đang tải...</option>
+                    )}
+                  </select>
+                  {questionLevels.length === 0 && (
+                    <p className="mt-1 text-xs text-gray-500">Không có mức độ nào</p>
+                  )}
+                </div>
+
+                {/* Grade */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Khối lớp
+                  </label>
+                  {defaultGradeId ? (
+                    <div className="w-full rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                      {selectedGradeLabel}
+                    </div>
+                  ) : (
+                    <select
+                      value={formData.gradeId || ''}
+                      onChange={(e) => {
+                        const gradeId = e.target.value ? parseInt(e.target.value) : undefined;
+                        handleChange('gradeId', gradeId);
+                      }}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      disabled={isMetadataLoading}
+                    >
+                      <option value="">Chọn khối lớp (tùy chọn)</option>
+                      {grades && grades.length > 0 ? (
+                        grades.map((grade) => (
+                          <option key={grade.id} value={grade.id}>
+                            {grade.name}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="" disabled>Đang tải...</option>
+                      )}
+                    </select>
+                  )}
+                  {!isMetadataLoading && (!grades || grades.length === 0) && !defaultGradeId && (
+                    <p className="mt-1 text-xs text-orange-500">
+                      Không tìm thấy khối lớp nào. Vui lòng kiểm tra dữ liệu chương trình học.
+                    </p>
+                  )}
+                </div>
+
+                {/* Lesson */}
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Bài học
+                  </label>
+                  <select
+                    value={formData.lessonId || ''}
+                    onChange={(e) => {
+                      const lessonId = e.target.value ? parseInt(e.target.value) : undefined;
+                      handleChange('lessonId', lessonId);
+                    }}
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    disabled={isMetadataLoading || !formData.gradeId || availableLessons.length === 0}
+                  >
+                    <option value="">
+                      {!resolvedGradeId
+                        ? 'Vui lòng chọn khối lớp trước'
+                        : availableLessons.length === 0
+                        ? 'Không có bài học nào'
+                        : 'Chọn bài học (tùy chọn)'}
+                    </option>
+                    {availableLessons.map((lesson) => (
+                      <option key={lesson.id} value={lesson.id}>
+                        {lesson.lessonName}
                       </option>
                     ))}
                   </select>

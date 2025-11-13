@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Plus, RefreshCcw, Edit, Trash2, X, FileText, Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useMatrices } from '../../../hooks/useMatrices';
 import { useGrades } from '../../../hooks/useGrades';
-import { MatrixDetailsModal } from '../../../components/feature/matrix/MatrixDetailsModal';
+import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from '../../../constants/assessmentTypes';
 import type { MatrixResponse, MatrixRequest, MatrixPercentageRequest } from '../../../types';
 
 interface MatrixForm extends MatrixRequest {
@@ -26,6 +27,15 @@ export const MatrixManagement = () => {
   } = useMatrices();
 
   const { grades, fetchGrades } = useGrades();
+  const navigate = useNavigate();
+
+  const DEFAULT_ASSESSMENT_TYPE = 'FIFTEEN_MINUTE';
+  const resolveAssessmentTypeValue = (value?: string | null, label?: string | null): string => {
+    if (value) return value;
+    if (!label) return DEFAULT_ASSESSMENT_TYPE;
+    const match = ASSESSMENT_TYPES.find((option) => option.label === label);
+    return match?.value ?? DEFAULT_ASSESSMENT_TYPE;
+  };
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
@@ -34,6 +44,7 @@ export const MatrixManagement = () => {
   const [formData, setFormData] = useState<MatrixForm>({
     gradeId: 0,
     name: '',
+    assessmentType: DEFAULT_ASSESSMENT_TYPE,
     totalQuestions: 0,
     percentage: null,
   });
@@ -53,10 +64,6 @@ export const MatrixManagement = () => {
 
   // State to toggle percentage form
   const [showPercentageForm, setShowPercentageForm] = useState(false);
-
-  // State for matrix details modal
-  const [selectedMatrix, setSelectedMatrix] = useState<MatrixResponse | null>(null);
-  const [isDetailsModalOpen, setIsDetailsModalOpen] = useState(false);
 
   // Search and pagination state
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -115,6 +122,7 @@ export const MatrixManagement = () => {
     setFormData({
       gradeId: 0,
       name: '',
+      assessmentType: DEFAULT_ASSESSMENT_TYPE,
       totalQuestions: 0,
       percentage: null,
     });
@@ -139,6 +147,7 @@ export const MatrixManagement = () => {
     setFormData({
       gradeId: matrix.gradeId,
       name: matrix.name,
+      assessmentType: resolveAssessmentTypeValue(matrix.assessmentType, matrix.assessmentTypeLabel),
       totalQuestions: matrix.totalQuestions,
       percentage: matrix.percentage || null,
     });
@@ -184,13 +193,7 @@ export const MatrixManagement = () => {
   };
 
   const handleViewDetails = (matrix: MatrixResponse) => {
-    setSelectedMatrix(matrix);
-    setIsDetailsModalOpen(true);
-  };
-
-  const handleCloseDetailsModal = () => {
-    setIsDetailsModalOpen(false);
-    setSelectedMatrix(null);
+    navigate(`/admin/matrices/${matrix.id}`, { state: { matrix } });
   };
 
   // Validate percentage totals
@@ -238,6 +241,11 @@ export const MatrixManagement = () => {
       return;
     }
 
+    if (!formData.assessmentType) {
+      alert('Vui lòng chọn loại bài kiểm tra');
+      return;
+    }
+
     if (formData.totalQuestions <= 0) {
       alert('Tổng số câu hỏi phải lớn hơn 0');
       return;
@@ -264,6 +272,7 @@ export const MatrixManagement = () => {
       const requestData: MatrixRequest = {
         gradeId: formData.gradeId,
         name: formData.name.trim(),
+        assessmentType: formData.assessmentType,
         totalQuestions: formData.totalQuestions,
         percentage: percentageToSend,
       };
@@ -286,13 +295,14 @@ export const MatrixManagement = () => {
             totalScore: null,
           });
           setShowPercentageForm(false);
+          setFormData({ gradeId: 0, name: '', assessmentType: DEFAULT_ASSESSMENT_TYPE, totalQuestions: 0 });
         }
       } else if (editingMatrix) {
         const updated = await updateMatrix(editingMatrix.id, requestData);
         if (updated) {
           setIsFormOpen(false);
           setEditingMatrix(null);
-          setFormData({ gradeId: 0, name: '', totalQuestions: 0, percentage: null });
+          setFormData({ gradeId: 0, name: '', assessmentType: DEFAULT_ASSESSMENT_TYPE, totalQuestions: 0, percentage: null });
           setPercentageData({
             percentageReading: null,
             percentageWriting: null,
@@ -471,6 +481,9 @@ export const MatrixManagement = () => {
                       Khối lớp
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                      Loại bài kiểm tra
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                       Tổng câu hỏi
                     </th>
                     <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -489,6 +502,9 @@ export const MatrixManagement = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {getGradeName(matrix.gradeId)}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                        {getAssessmentTypeLabel(matrix.assessmentType ?? matrix.assessmentTypeLabel)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {matrix.totalQuestions} câu
@@ -659,6 +675,24 @@ export const MatrixManagement = () => {
                       required
                       autoFocus
                     />
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Loại bài kiểm tra <span className="text-red-500">*</span>
+                    </label>
+                    <select
+                      value={formData.assessmentType}
+                      onChange={(e) => setFormData({ ...formData, assessmentType: e.target.value })}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      required
+                    >
+                      {ASSESSMENT_TYPES.map((option) => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
                   </div>
 
                   <div>
@@ -943,14 +977,6 @@ export const MatrixManagement = () => {
         </div>
       )}
 
-      {/* Matrix Details Modal */}
-      {selectedMatrix && (
-        <MatrixDetailsModal
-          matrix={selectedMatrix}
-          isOpen={isDetailsModalOpen}
-          onClose={handleCloseDetailsModal}
-        />
-      )}
     </div>
   );
 };

@@ -3,7 +3,7 @@ import { useForm, useFieldArray, Controller } from 'react-hook-form';
 import { X, Plus, Trash } from 'lucide-react';
 import { Input } from '../../common/Input';
 import { Button } from '../../common/Button';
-import type { Grade, Lesson, LessonPlanForm, LessonPlan, CurriculumResponse } from '../../../types';
+import type { Grade, Lesson, LessonPlanForm, LessonPlan, CurriculumResponse, AssessmentTypeValue } from '../../../types';
 import { toLessonPlanForm } from '../../../utils/lessonPlans';
 
 interface LessonPlanFormModalProps {
@@ -32,11 +32,16 @@ const activityTypeOptions = [
   { label: 'Kết thúc', value: 'conclusion' },
 ];
 
-const assessmentTypeOptions: Array<{ label: string; value: '' | 'formative' | 'summative' }> = [
+const assessmentTypeOptions = [
   { label: 'Không áp dụng', value: '' },
-  { label: 'Định kỳ', value: 'formative' },
-  { label: 'Tổng kết', value: 'summative' },
-];
+  { label: 'Kiểm tra miệng', value: 'ORAL' },
+  { label: 'Kiểm tra 15 phút', value: 'FIFTEEN_MINUTE' },
+  { label: 'Kiểm tra 1 tiết', value: 'PERIOD' },
+  { label: 'Kiểm tra giữa kỳ', value: 'MIDTERM' },
+  { label: 'Kiểm tra cuối kỳ', value: 'FINAL' },
+  { label: 'Đánh giá thường xuyên', value: 'FORMATIVE' },
+  { label: 'Đánh giá định kỳ', value: 'SUMMATIVE' },
+] as const;
 
 const getLessonPlanDefaultValues = (lessonPlan?: LessonPlan | null): LessonPlanForm => ({
   ...toLessonPlanForm(lessonPlan),
@@ -570,7 +575,7 @@ export const LessonPlanFormModal = ({
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
                           value={field.value?.type ?? ''}
                           onChange={(event) => {
-                            const nextType = event.target.value as '' | 'formative' | 'summative';
+                            const nextType = event.target.value as AssessmentTypeValue;
                             field.onChange(
                               nextType
                                 ? {
@@ -579,7 +584,7 @@ export const LessonPlanFormModal = ({
                                     criteria: field.value?.criteria ?? [],
                                     points: field.value?.points ?? null,
                                   }
-                                : null
+                                : null,
                             );
                           }}
                         >

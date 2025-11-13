@@ -41,6 +41,7 @@ export interface MatrixResponse {
   gradeId: number;
   gradeName?: string;
   name: string;
+  assessmentType: string;
   totalQuestions: number;
   percentage?: MatrixPercentageResponse | null;
   details?: MatrixDetailResponse[];
@@ -57,6 +58,8 @@ export interface MatrixResponse {
 export interface MatrixRequest {
   gradeId: number;
   name: string;
+  assessmentType?: string | null;
+  assessmentTypeLabel?: string | null;
   totalQuestions: number;
   percentage?: MatrixPercentageRequest | null;
 }
@@ -82,6 +85,7 @@ export interface MatrixDetailResponse {
   levelId: number;
   levelName?: string;
   questionTypeId?: number | null;
+  questionType?: string | null;
   questionTypeName?: string | null;
   skillId?: number | null;
   skillName?: string | null;
@@ -97,7 +101,7 @@ export interface MatrixDetailRequest {
   matrixId: number;
   topicIds: number[]; // Changed from single topicId to array of topicIds
   levelId: number;
-  questionTypeId?: number | null;
+  questionType?: string | null;
   skillId?: number | null;
   quantity: number;
 }

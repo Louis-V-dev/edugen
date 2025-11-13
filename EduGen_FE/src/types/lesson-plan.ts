@@ -26,8 +26,18 @@ export interface Activity {
   order: number;
 }
 
+export type AssessmentTypeValue =
+  | ''
+  | 'ORAL'
+  | 'FIFTEEN_MINUTE'
+  | 'PERIOD'
+  | 'MIDTERM'
+  | 'FINAL'
+  | 'FORMATIVE'
+  | 'SUMMATIVE';
+
 export interface Assessment {
-  type?: 'formative' | 'summative' | '';
+  type?: AssessmentTypeValue;
   questions: string[];
   criteria: string[];
   points?: number | null;

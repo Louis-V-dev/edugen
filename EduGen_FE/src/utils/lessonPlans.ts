@@ -1,6 +1,7 @@
 import type {
   Activity,
   Assessment,
+  AssessmentTypeValue,
   LessonPlan,
   LessonPlanActivityDto,
   LessonPlanAssessmentDto,
@@ -8,6 +9,7 @@ import type {
   LessonPlanResponseDto,
   LessonPlanForm,
 } from '../types';
+import { ASSESSMENT_TYPES } from '../constants/assessmentTypes';
 
 const NORMALIZED_STATUS: Record<string, LessonPlan['status']> = {
   draft: 'draft',
@@ -23,13 +25,35 @@ const NORMALIZED_ACTIVITY_TYPE: Record<string, Activity['type']> = {
   conclusion: 'conclusion',
 };
 
-const NORMALIZED_ASSESSMENT_TYPE: Record<string, Assessment['type']> = {
-  formative: 'formative',
-  summative: 'summative',
-};
-
 const fallbackStatus: LessonPlan['status'] = 'draft';
 const fallbackActivityType: Activity['type'] = 'main_activity';
+const supportedAssessmentTypes = new Set(
+  ASSESSMENT_TYPES.map((option) => option.value.toUpperCase()),
+);
+
+const normalizeAssessmentType = (raw?: string | null): AssessmentTypeValue => {
+  if (!raw) return '';
+
+  const cleaned = raw.trim();
+  if (cleaned.length === 0) {
+    return '';
+  }
+
+  const upper = cleaned.replace(/[-\s]/g, '_').toUpperCase();
+  if (supportedAssessmentTypes.has(upper)) {
+    return upper as AssessmentTypeValue;
+  }
+
+  const lower = upper.toLowerCase();
+  if (lower === 'formative') {
+    return 'FORMATIVE';
+  }
+  if (lower === 'summative') {
+    return 'SUMMATIVE';
+  }
+
+  return '';
+};
 
 const sanitizeLines = (lines?: string[]): string[] =>
   lines?.map((line) => line.trim()).filter((line) => line.length > 0) ?? [];
@@ -62,8 +86,7 @@ const sanitizeAssessment = (assessment?: LessonPlanAssessmentDto | null): Assess
     return null;
   }
 
-  const normalizedTypeKey = (assessment.type || '').toLowerCase();
-  const normalizedType = NORMALIZED_ASSESSMENT_TYPE[normalizedTypeKey] ?? '';
+  const normalizedType = normalizeAssessmentType(assessment.type);
 
   return {
     type: normalizedType,
@@ -118,8 +141,13 @@ const normalizeAssessmentPayload = (assessment: LessonPlanForm['assessment']): A
     return null;
   }
 
+  const normalizedType = normalizeAssessmentType(assessment.type);
+  if (!normalizedType) {
+    return null;
+  }
+
   return {
-    type: assessment.type,
+    type: normalizedType,
     questions: sanitizeLines(assessment.questions),
     criteria: sanitizeLines(assessment.criteria),
     points: assessment.points ?? null,

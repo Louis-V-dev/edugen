@@ -7,8 +7,8 @@ interface QuestionListProps {
   questions: Question[];
   isLoading: boolean;
   onEdit: (question: Question) => void;
-  onDelete: (questionId: string) => void;
-  onRestore?: (questionId: string) => void;
+  onDelete: (questionId: number) => void;
+  onRestore?: (questionId: number) => void;
   onView?: (question: Question) => void;
   currentPage?: number;
   totalPages?: number;

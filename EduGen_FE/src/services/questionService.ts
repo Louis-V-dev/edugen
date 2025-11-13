@@ -20,6 +20,11 @@ export interface SearchQuestionsParams {
   keyword?: string;
   page?: number;
   size?: number;
+  gradeId?: number;
+  topicId?: number;
+  lessonId?: number;
+  levelId?: number;
+  questionType?: string;
 }
 
 export interface CreateQuestionPayload {
@@ -28,6 +33,8 @@ export interface CreateQuestionPayload {
   explanationText?: string;
   imgUrl?: string;
   levelId: number;
+  gradeId?: number;
+  lessonId?: number;
   creationOptionRequests?: Array<{
     optionText: string;
     explanationOption?: string;
@@ -41,6 +48,8 @@ export interface UpdateQuestionPayload {
   explanationText?: string;
   imgUrl?: string;
   levelId: number;
+  gradeId?: number;
+  lessonId?: number;
   updationOptionRequests?: Array<{
     optionText: string;
     explanationOption?: string;
@@ -61,6 +70,11 @@ export const questionService = {
     if (params?.keyword) queryParams.append('keyword', params.keyword);
     if (params?.page !== undefined) queryParams.append('page', String(params.page));
     if (params?.size !== undefined) queryParams.append('size', String(params.size));
+    if (params?.gradeId !== undefined) queryParams.append('gradeId', String(params.gradeId));
+    if (params?.topicId !== undefined) queryParams.append('topicId', String(params.topicId));
+    if (params?.lessonId !== undefined) queryParams.append('lessonId', String(params.lessonId));
+    if (params?.levelId !== undefined) queryParams.append('levelId', String(params.levelId));
+    if (params?.questionType) queryParams.append('questionType', params.questionType);
 
     const queryString = queryParams.toString();
     const url = queryString ? `${API_BASE}/${SEARCH}?${queryString}` : `${API_BASE}/${SEARCH}`;
@@ -73,7 +87,7 @@ export const questionService = {
    * Get question by ID
    * GET /api/questions/{id}
    */
-  getQuestion: async (id: string) => {
+  getQuestion: async (id: number) => {
     const response = await apiClient.get<ApiResponse<Question>>(`${API_BASE}/${id}`);
     return response;
   },
@@ -91,7 +105,7 @@ export const questionService = {
    * Update question
    * PUT /api/questions/{id}
    */
-  updateQuestion: async (id: string, data: UpdateQuestionPayload) => {
+  updateQuestion: async (id: number, data: UpdateQuestionPayload) => {
     const response = await apiClient.put<ApiResponse<void>>(`${API_BASE}/${id}`, data);
     return response;
   },
@@ -100,7 +114,7 @@ export const questionService = {
    * Delete question (soft delete)
    * DELETE /api/questions/{id}
    */
-  deleteQuestion: async (id: string) => {
+  deleteQuestion: async (id: number) => {
     const response = await apiClient.delete<ApiResponse<void>>(`${API_BASE}/${id}`);
     return response;
   },
@@ -109,7 +123,7 @@ export const questionService = {
    * Restore question
    * PUT /api/questions/{id}/restore
    */
-  restoreQuestion: async (id: string) => {
+  restoreQuestion: async (id: number) => {
     const response = await apiClient.put<ApiResponse<void>>(`${API_BASE}/${id}/${RESTORE}`);
     return response;
   },

@@ -1,5 +1,5 @@
 export interface ClassroomResponse {
-  id: string;
+  id: number;
   name: string;
   gradeId: number | null;
   gradeName: string | null;
@@ -8,18 +8,19 @@ export interface ClassroomResponse {
 }
 
 export interface ClassroomSummaryResponse extends ClassroomResponse {
+  teacherId?: number | null;
   teacherName?: string | null;
 }
 
 export type ClassroomDetailResponse = ClassroomResponse & {
-  teacherId: string;
+  teacherId: number;
   teacherUsername: string;
   enrollments: ClassEnrollmentResponse[];
 };
 
 export interface ClassEnrollmentResponse {
-  id: string;
-  studentId: string;
+  id: number;
+  studentId: number;
   studentUsername: string;
   studentEmail?: string | null;
   joinedAt: string;

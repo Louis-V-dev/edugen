@@ -40,7 +40,7 @@ export const classroomService = {
     return ensureSuccess<ClassroomResponse>(data);
   },
 
-  update: async (id: string, payload: ClassroomUpdateRequest): Promise<ClassroomResponse> => {
+  update: async (id: number, payload: ClassroomUpdateRequest): Promise<ClassroomResponse> => {
     const { data, status, statusText } = await apiClient.put<ApiResponse<ClassroomResponse>>(`${API_BASE}/${id}`, payload);
     if (status >= 400) {
       throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
@@ -48,7 +48,7 @@ export const classroomService = {
     return ensureSuccess<ClassroomResponse>(data);
   },
 
-  remove: async (id: string): Promise<void> => {
+  remove: async (id: number): Promise<void> => {
     const { data, status, statusText } = await apiClient.delete<ApiResponse<void>>(`${API_BASE}/${id}`);
     if (status >= 400) {
       throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
@@ -66,7 +66,7 @@ export const classroomService = {
     return ensureSuccess<ClassroomResponse[]>(data) ?? [];
   },
 
-  getClassroomDetail: async (id: string): Promise<ClassroomDetailResponse> => {
+  getClassroomDetail: async (id: number): Promise<ClassroomDetailResponse> => {
     const { data, status, statusText } = await apiClient.get<ApiResponse<ClassroomDetailResponse>>(
       `${API_BASE}/${id}`,
     );
@@ -76,7 +76,7 @@ export const classroomService = {
     return ensureSuccess<ClassroomDetailResponse>(data);
   },
 
-  getEnrollments: async (id: string): Promise<ClassEnrollmentResponse[]> => {
+  getEnrollments: async (id: number): Promise<ClassEnrollmentResponse[]> => {
     const { data, status, statusText } = await apiClient.get<ApiResponse<ClassEnrollmentResponse[]>>(
       `${API_BASE}/${id}/${ENROLLMENTS}`,
     );
@@ -99,7 +99,7 @@ export const classroomService = {
     return ensureSuccess<ClassroomSummaryResponse[]>(data) ?? [];
   },
 
-  join: async (id: string, payload: ClassroomJoinRequest): Promise<void> => {
+  join: async (id: number, payload: ClassroomJoinRequest): Promise<void> => {
     const { data, status, statusText } = await apiClient.post<ApiResponse<void>>(
       `${API_BASE}/${id}/${JOIN}`,
       payload,
@@ -120,7 +120,7 @@ export const classroomService = {
     return ensureSuccess<ClassroomResponse[]>(data) ?? [];
   },
 
-  addStudent: async (classroomId: string, payload: ClassroomAddStudentRequest): Promise<ClassEnrollmentResponse> => {
+  addStudent: async (classroomId: number, payload: ClassroomAddStudentRequest): Promise<ClassEnrollmentResponse> => {
     const { data, status, statusText } = await apiClient.post<ApiResponse<ClassEnrollmentResponse>>(
       `${API_BASE}/${classroomId}/${STUDENTS}`,
       payload,
@@ -131,7 +131,7 @@ export const classroomService = {
     return ensureSuccess<ClassEnrollmentResponse>(data);
   },
 
-  removeStudent: async (classroomId: string, studentId: string): Promise<void> => {
+  removeStudent: async (classroomId: number, studentId: number): Promise<void> => {
     const { data, status, statusText } = await apiClient.delete<ApiResponse<void>>(
       `${API_BASE}/${classroomId}/${STUDENTS}/${studentId}`,
     );

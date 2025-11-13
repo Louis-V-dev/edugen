@@ -1,7 +1,12 @@
 import { useCallback, useState } from 'react';
 import { questionService } from '../services/questionService';
 import type { ApiResponse, Question } from '../types';
-import type { SearchQuestionsParams, CreateQuestionPayload, UpdateQuestionPayload, PageResponse } from '../services/questionService';
+import type {
+  SearchQuestionsParams,
+  CreateQuestionPayload,
+  UpdateQuestionPayload,
+  PageResponse,
+} from '../services/questionService';
 
 interface QuestionParams {
   keyword?: string;
@@ -18,15 +23,25 @@ export const useQuestions = () => {
   const [size, setSize] = useState(10);
   const [totalPages, setTotalPages] = useState(0);
   const [keyword, setKeyword] = useState('');
+  const [currentGradeId, setCurrentGradeId] = useState<number | undefined>(undefined);
 
-  const fetchQuestions = useCallback(async (params?: QuestionParams) => {
+  const fetchQuestions = useCallback(
+    async (params?: QuestionParams & { gradeId?: number | null }) => {
     setIsLoading(true);
     setError(null);
     try {
+      const gradeIdParam =
+        params?.gradeId !== undefined
+          ? params.gradeId ?? undefined
+          : currentGradeId !== undefined
+          ? currentGradeId
+          : undefined;
+
       const searchParams: SearchQuestionsParams = {
         keyword: params?.keyword ?? keyword ?? '',
         page: params?.page ?? page ?? 0,
         size: params?.size ?? size ?? 10,
+        gradeId: gradeIdParam,
       };
       
       console.log('Fetching questions with params:', searchParams);
@@ -52,6 +67,7 @@ export const useQuestions = () => {
         setPage(currentPage);
         setSize(currentSize);
         setTotalPages(totalPagesCount);
+        setCurrentGradeId(gradeIdParam);
         
         if (params?.keyword !== undefined) {
           setKeyword(params.keyword);
@@ -69,9 +85,11 @@ export const useQuestions = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [keyword, page, size]);
+  },
+    [keyword, page, size, currentGradeId],
+  );
 
-  const fetchQuestion = useCallback(async (id: string): Promise<ApiResponse<Question>> => {
+  const fetchQuestion = useCallback(async (id: number): Promise<ApiResponse<Question>> => {
     try {
       const response = await questionService.getQuestion(id);
       if (response.data?.success && response.data.data) {
@@ -122,7 +140,7 @@ export const useQuestions = () => {
     }
   }, []);
 
-  const updateQuestion = useCallback(async (id: string, questionData: UpdateQuestionPayload): Promise<ApiResponse<void>> => {
+  const updateQuestion = useCallback(async (id: number, questionData: UpdateQuestionPayload): Promise<ApiResponse<void>> => {
     setIsLoading(true);
     setError(null);
     try {
@@ -153,13 +171,14 @@ export const useQuestions = () => {
     }
   }, [keyword, page, size, fetchQuestions]);
 
-  const deleteQuestion = useCallback(async (id: string): Promise<ApiResponse<void>> => {
+  const deleteQuestion = useCallback(
+    async (id: number): Promise<ApiResponse<void>> => {
     setIsLoading(true);
     setError(null);
     try {
       const response = await questionService.deleteQuestion(id);
       if (response.data?.success) {
-        await fetchQuestions({ keyword, page, size });
+        await fetchQuestions({ keyword, page, size, gradeId: currentGradeId });
         return {
           success: true,
           data: undefined,
@@ -182,15 +201,18 @@ export const useQuestions = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [keyword, page, size, fetchQuestions]);
+  },
+    [keyword, page, size, fetchQuestions, currentGradeId],
+  );
 
-  const restoreQuestion = useCallback(async (id: string): Promise<ApiResponse<void>> => {
+  const restoreQuestion = useCallback(
+    async (id: number): Promise<ApiResponse<void>> => {
     setIsLoading(true);
     setError(null);
     try {
       const response = await questionService.restoreQuestion(id);
       if (response.data?.success) {
-        await fetchQuestions({ keyword, page, size });
+        await fetchQuestions({ keyword, page, size, gradeId: currentGradeId });
         return {
           success: true,
           data: undefined,
@@ -213,7 +235,9 @@ export const useQuestions = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [keyword, page, size, fetchQuestions]);
+  },
+    [keyword, page, size, fetchQuestions, currentGradeId],
+  );
 
   const changePage = useCallback((newPage: number) => {
     setPage(newPage);

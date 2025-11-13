@@ -6,7 +6,8 @@ import { QuestionList } from '../../../components/feature/question/QuestionList'
 import { QuestionFormModal } from '../../../components/feature/question/QuestionFormModal';
 import { useQuestions } from '../../../hooks/useQuestions';
 import { useQuestionMetadata } from '../../../hooks/useQuestionMetadata';
-import type { Question, QuestionForm, QuestionFilters as FilterType } from '../../../types';
+import { useGrades } from '../../../hooks/useGrades';
+import type { Question, QuestionForm, QuestionFilters as FilterType, GradeResponse } from '../../../types';
 
 export const QuestionManagement = () => {
   const {
@@ -38,13 +39,40 @@ export const QuestionManagement = () => {
   const [submitting, setSubmitting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [filters, setFilters] = useState<FilterType>({});
+  const { grades, fetchGrades, isLoading: isGradesLoading } = useGrades();
+  const [selectedGradeId, setSelectedGradeId] = useState<number | null>(null);
   const [searchKeyword, setSearchKeyword] = useState('');
 
   // Fetch questions when filters or pagination change
   useEffect(() => {
-    console.log('useEffect triggered - fetching questions:', { page, size, searchKeyword, keyword });
-    fetchQuestions({ keyword: searchKeyword || keyword || '', page, size });
-  }, [page, size, searchKeyword, keyword, fetchQuestions]);
+    fetchGrades().catch((err) => console.error('Failed to load grades', err));
+  }, [fetchGrades]);
+
+  useEffect(() => {
+    if (grades.length > 0 && (selectedGradeId === null || selectedGradeId === undefined)) {
+      setSelectedGradeId(grades[0].gradeId);
+    }
+  }, [grades, selectedGradeId]);
+
+  useEffect(() => {
+    if (!grades.length && selectedGradeId == null) {
+      return;
+    }
+
+    const activeGradeId =
+      selectedGradeId !== null && selectedGradeId !== undefined
+        ? selectedGradeId
+        : grades.length > 0
+        ? grades[0].gradeId
+        : undefined;
+
+    fetchQuestions({
+      keyword: searchKeyword || keyword || '',
+      page,
+      size,
+      gradeId: activeGradeId,
+    });
+  }, [page, size, searchKeyword, keyword, fetchQuestions, selectedGradeId, grades]);
 
   const handleCreate = () => {
     setFormMode('create');
@@ -65,7 +93,7 @@ export const QuestionManagement = () => {
     }
   };
 
-  const handleDelete = async (questionId: string) => {
+  const handleDelete = async (questionId: number) => {
     if (window.confirm('Bạn có chắc chắn muốn xóa câu hỏi này?')) {
       const response = await deleteQuestion(questionId);
       if (response.success) {
@@ -74,7 +102,7 @@ export const QuestionManagement = () => {
     }
   };
 
-  const handleRestore = async (questionId: string) => {
+  const handleRestore = async (questionId: number) => {
     const response = await restoreQuestion(questionId);
     if (response.success) {
       // Success handled by toast
@@ -91,6 +119,8 @@ export const QuestionManagement = () => {
         explanationText: formData.explanationText || '',
         imgUrl: formData.imgUrl || '',
         levelId: formData.levelId, // Send levelId (number) instead of level (string)
+        gradeId: formData.gradeId || undefined,
+        lessonId: formData.lessonId || undefined,
         creationOptionRequests: formData.options?.map((opt) => ({
           optionText: opt.optionText,
           explanationOption: opt.explanationOption || '',
@@ -130,13 +160,12 @@ export const QuestionManagement = () => {
         // Reset to page 0 first
         changePage(0);
         
-        // Force refresh immediately and then again after delay to ensure data is visible
-        fetchQuestions({ keyword: searchKeyword || keyword || '', page: 0, size });
-        
-        setTimeout(() => {
-          console.log('Second refresh after delay');
-          fetchQuestions({ keyword: searchKeyword || keyword || '', page: 0, size });
-        }, 500);
+        fetchQuestions({
+          keyword: searchKeyword || keyword || '',
+          page: 0,
+          size,
+          gradeId: selectedGradeId ?? undefined,
+        });
       } else {
         console.error('Failed to create/update question:', response);
         alert(response?.message || 'Có lỗi xảy ra khi tạo/cập nhật câu hỏi');
@@ -150,7 +179,12 @@ export const QuestionManagement = () => {
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await fetchQuestions({ keyword: searchKeyword || keyword, page, size });
+    await fetchQuestions({
+      keyword: searchKeyword || keyword,
+      page,
+      size,
+      gradeId: selectedGradeId ?? undefined,
+    });
     await reloadMetadata();
     setIsRefreshing(false);
   };
@@ -158,7 +192,12 @@ export const QuestionManagement = () => {
   const handleFilterChange = (newFilters: FilterType) => {
     setFilters(newFilters);
     // Apply filters (can be implemented with additional API params)
-    fetchQuestions({ keyword: searchKeyword || keyword, page: 0, size });
+    fetchQuestions({
+      keyword: searchKeyword || keyword,
+      page: 0,
+      size,
+      gradeId: selectedGradeId ?? undefined,
+    });
   };
 
   const handleSearch = (keyword: string) => {
@@ -167,19 +206,20 @@ export const QuestionManagement = () => {
     changePage(0);
   };
 
-  const filteredQuestions = useMemo(() => {
-    let result = questions;
+  const selectedGrade = useMemo(
+    () =>
+      selectedGradeId !== null && selectedGradeId !== undefined
+        ? grades.find((grade) => grade.gradeId === selectedGradeId) ?? null
+        : null,
+    [grades, selectedGradeId],
+  );
 
-    // Apply client-side filters if needed
-    if (filters.type) {
-      result = result.filter(q => q.questionType === filters.type);
+  const visibleQuestions = useMemo(() => {
+    if (selectedGradeId === null || selectedGradeId === undefined) {
+      return questions;
     }
-    if (filters.difficulty) {
-      result = result.filter(q => q.level?.id?.toString() === filters.difficulty);
-    }
-
-    return result;
-  }, [questions, filters]);
+    return questions.filter((question) => (question.gradeId ?? selectedGradeId) === selectedGradeId);
+  }, [questions, selectedGradeId]);
 
   return (
     <div className="space-y-6">
@@ -191,7 +231,26 @@ export const QuestionManagement = () => {
             Quản lý và tổ chức câu hỏi cho hệ thống
           </p>
         </div>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2">
+            <label className="text-sm font-medium text-gray-600">Khối lớp</label>
+            <select
+              className="rounded border border-gray-300 px-3 py-2 text-sm"
+              value={selectedGradeId ?? ''}
+              onChange={(event) => {
+                const value = event.target.value ? Number(event.target.value) : null;
+                setSelectedGradeId(value);
+                changePage(0);
+              }}
+              disabled={isGradesLoading || grades.length === 0}
+            >
+              {grades.map((grade) => (
+                <option key={grade.gradeId} value={grade.gradeId}>
+                  {grade.gradeName}
+                </option>
+              ))}
+            </select>
+          </div>
           <Button
             variant="outline"
             onClick={handleRefresh}
@@ -264,18 +323,36 @@ export const QuestionManagement = () => {
       )}
 
       {/* Question List */}
-      <QuestionList
-        questions={filteredQuestions}
-        isLoading={isLoading}
-        onEdit={handleEdit}
-        onDelete={handleDelete}
-        onRestore={handleRestore}
-        currentPage={page}
-        totalPages={totalPages}
-        onPageChange={changePage}
-        onSizeChange={changeSize}
-        pageSize={size}
-      />
+      <div className="space-y-4">
+        {selectedGrade ? (
+          <div className="space-y-3">
+            <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+              <div className="text-sm font-semibold text-gray-800">
+                {selectedGrade.gradeName} (Khối {selectedGrade.gradeLevel})
+              </div>
+              <div className="text-xs text-gray-500">
+                Tổng câu hỏi: {visibleQuestions.length}
+              </div>
+            </div>
+            <QuestionList
+              questions={visibleQuestions}
+              isLoading={isLoading}
+              onEdit={handleEdit}
+              onDelete={handleDelete}
+              onRestore={handleRestore}
+              currentPage={page}
+              totalPages={totalPages}
+              onPageChange={changePage}
+              onSizeChange={changeSize}
+              pageSize={size}
+            />
+          </div>
+        ) : (
+          <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-8 text-center text-sm text-gray-600">
+            Vui lòng chọn khối lớp để xem danh sách câu hỏi.
+          </div>
+        )}
+      </div>
 
       {/* Form Modal */}
       <QuestionFormModal

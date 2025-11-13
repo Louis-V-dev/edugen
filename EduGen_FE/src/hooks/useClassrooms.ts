@@ -38,7 +38,7 @@ export const useTeacherClassrooms = () => {
     }
   }, [handleError]);
 
-  const fetchClassroomDetail = useCallback(async (id: string) => {
+  const fetchClassroomDetail = useCallback(async (id: number) => {
     setLoading(true);
     setError(null);
     try {
@@ -72,7 +72,7 @@ export const useTeacherClassrooms = () => {
     }
   }, [fetchClassrooms, handleError]);
 
-  const updateClassroom = useCallback(async (id: string, payload: ClassroomUpdateRequest) => {
+  const updateClassroom = useCallback(async (id: number, payload: ClassroomUpdateRequest) => {
     setLoading(true);
     setError(null);
     try {
@@ -87,7 +87,7 @@ export const useTeacherClassrooms = () => {
     }
   }, [fetchClassrooms, handleError]);
 
-  const deleteClassroom = useCallback(async (id: string) => {
+  const deleteClassroom = useCallback(async (id: number) => {
     setLoading(true);
     setError(null);
     try {
@@ -101,7 +101,7 @@ export const useTeacherClassrooms = () => {
     }
   }, [fetchClassrooms, handleError]);
 
-  const addStudent = useCallback(async (classroomId: string, payload: ClassroomAddStudentRequest) => {
+  const addStudent = useCallback(async (classroomId: number, payload: ClassroomAddStudentRequest) => {
     setLoading(true);
     setError(null);
     try {
@@ -116,7 +116,7 @@ export const useTeacherClassrooms = () => {
     }
   }, [fetchClassroomDetail, handleError]);
 
-  const removeStudent = useCallback(async (classroomId: string, studentId: string) => {
+  const removeStudent = useCallback(async (classroomId: number, studentId: number) => {
     setLoading(true);
     setError(null);
     try {
@@ -189,7 +189,7 @@ export const useStudentClassrooms = () => {
     }
   }, [handleError]);
 
-  const join = useCallback(async (classroomId: string, payload: ClassroomJoinRequest) => {
+  const join = useCallback(async (classroomId: number, payload: ClassroomJoinRequest) => {
     setLoading(true);
     setError(null);
     try {

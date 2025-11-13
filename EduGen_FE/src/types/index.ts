@@ -16,4 +16,5 @@ export * from './dashboard';
 export * from './notification';
 export * from './settings';
 export * from './wallet';
+export * from './exam';
 export * from './classroom';

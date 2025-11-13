@@ -5,9 +5,9 @@ import { CurriculumManagement } from '../../pages/admin/curriculum/CurriculumMan
 import { LessonPlanManagement } from '../../pages/admin/lesson-plans/LessonPlanManagement';
 import { QuestionManagement } from '../../pages/admin/questions/QuestionManagement';
 import { LevelManagement } from '../../pages/admin/levels/LevelManagement';
-import { QuestionTypeManagement } from '../../pages/admin/question-types/QuestionTypeManagement';
 import { LessonManagement } from '../../pages/admin/lessons/LessonManagement';
 import { MatrixManagement } from '../../pages/admin/matrices/MatrixManagement';
+import MatrixDetailsPage from '../../pages/admin/matrices/MatrixDetailsPage';
 import { MatrixDetailManagement } from '../../pages/admin/matrix-details/MatrixDetailManagement';
 import { TopicManagement } from '../../pages/admin/topics/TopicManagement';
 import { SettingsManagement } from '../../pages/admin/settings/SettingsManagement';
@@ -15,6 +15,8 @@ import { ClassroomManagement } from '../../pages/admin/classrooms/ClassroomManag
 import { TeacherAccountManagement } from '../../pages/admin/accounts/TeacherAccountManagement';
 import { StudentAccountManagement } from '../../pages/admin/accounts/StudentAccountManagement';
 import { Profile } from '../../pages/admin/profile/Profile';
+import { WalletManagement } from '../../pages/admin/wallet/WalletManagement';
+import { ExamManagement } from '../../pages/admin/exams/ExamManagement';
 import { AdminWalletManagement } from '../../pages/admin/wallet/AdminWalletManagement';
 
 export const AdminRoutes: RouteObject[] = [
@@ -26,9 +28,10 @@ export const AdminRoutes: RouteObject[] = [
   { path: 'topics', element: <TopicManagement /> },
   { path: 'questions', element: <QuestionManagement /> },
   { path: 'levels', element: <LevelManagement /> },
-  { path: 'question-types', element: <QuestionTypeManagement /> },
   { path: 'matrices', element: <MatrixManagement /> },
+  { path: 'matrices/:matrixId', element: <MatrixDetailsPage /> },
   { path: 'matrix-details', element: <MatrixDetailManagement /> },
+  { path: 'exams', element: <ExamManagement /> },
   { path: 'classrooms', element: <ClassroomManagement /> },
   { path: 'settings', element: <SettingsManagement /> },
   { path: 'accounts/teachers', element: <TeacherAccountManagement /> },

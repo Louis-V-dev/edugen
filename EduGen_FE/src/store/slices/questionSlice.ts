@@ -52,7 +52,7 @@ const questionSlice = createSlice({
         state.currentQuestion = action.payload;
       }
     },
-    deleteQuestion: (state, action: PayloadAction<string>) => {
+    deleteQuestion: (state, action: PayloadAction<number>) => {
       state.questions = state.questions.filter(q => q.questionId !== action.payload);
       state.total -= 1;
       if (state.currentQuestion?.questionId === action.payload) {
