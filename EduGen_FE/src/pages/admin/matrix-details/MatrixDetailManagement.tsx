@@ -40,7 +40,7 @@ export const MatrixDetailManagement = () => {
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState<MatrixDetailForm>({
     matrixId: 0,
-    topicId: 0,
+    topicIds: [], // Changed from topicId to topicIds
     levelId: 0,
     quantity: 0,
   });
@@ -60,6 +60,7 @@ export const MatrixDetailManagement = () => {
     fetchMatrices();
     fetchTopics();
     fetchQuestionTypes();
+
     fetchSkills();
     fetchLevels();
   }, [fetchMatrices, fetchTopics, fetchQuestionTypes, fetchSkills, fetchLevels]);
@@ -150,7 +151,7 @@ export const MatrixDetailManagement = () => {
     setEditingDetail(null);
     setFormData({
       matrixId: filterMatrixId || 0,
-      topicId: 0,
+      topicIds: [], // Changed from topicId: 0
       levelId: 0,
       quantity: 0,
     });
@@ -160,12 +161,16 @@ export const MatrixDetailManagement = () => {
   const handleEdit = (detail: MatrixDetailResponse) => {
     setFormMode('edit');
     setEditingDetail(detail);
+    // Extract topic IDs from topics array
+    const topicIds = detail.topics?.map(t => t.topicId) || [];
     setFormData({
       matrixId: detail.matrixId,
-      topicId: detail.topicId,
+      topicIds: topicIds, // Changed from single topicId to array
       levelId: detail.levelId,
+      questionTypeId: detail.questionTypeId,
+      skillId: detail.skillId,
       quantity: detail.quantity,
-    });
+    } as MatrixDetailForm);
     setIsFormOpen(true);
   };
 
@@ -188,8 +193,8 @@ export const MatrixDetailManagement = () => {
       return;
     }
 
-    if (formData.topicId === 0) {
-      alert('Vui lòng chọn chủ đề');
+    if (!formData.topicIds || formData.topicIds.length === 0) {
+      alert('Vui lòng chọn ít nhất một chủ đề');
       return;
     }
 
@@ -207,9 +212,8 @@ export const MatrixDetailManagement = () => {
     try {
       const requestData: MatrixDetailRequest = {
         matrixId: formData.matrixId,
-        topicId: formData.topicId,
+        topicIds: formData.topicIds, // Changed from single topicId to array
         levelId: formData.levelId,
-        // include optional fields if provided
         questionTypeId: (formData as any).questionTypeId || null,
         skillId: (formData as any).skillId || null,
         quantity: formData.quantity,
@@ -220,14 +224,14 @@ export const MatrixDetailManagement = () => {
         if (created) {
           setIsFormOpen(false);
           setEditingDetail(null);
-          setFormData({ matrixId: 0, topicId: 0, levelId: 0, quantity: 0 });
+          setFormData({ matrixId: 0, topicIds: [], levelId: 0, quantity: 0 });
         }
       } else if (editingDetail) {
         const updated = await updateMatrixDetail(editingDetail.id, requestData);
         if (updated) {
           setIsFormOpen(false);
           setEditingDetail(null);
-          setFormData({ matrixId: 0, topicId: 0, levelId: 0, quantity: 0 });
+          setFormData({ matrixId: 0, topicIds: [], levelId: 0, quantity: 0 });
         }
       }
     } catch (err) {
@@ -513,8 +517,18 @@ export const MatrixDetailManagement = () => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {getMatrixName(detail.matrixId)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {detail.topicName ?? getTopicName(detail.topicId)}
+                      <td className="px-6 py-4 text-sm text-gray-500">
+                        {detail.topics && detail.topics.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {detail.topics.map((topic) => (
+                              <span key={topic.topicId} className="inline-block text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded">
+                                {topic.topicName}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          'N/A'
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {detail.questionTypeName ?? getQuestionTypeName(detail.questionTypeId)}
@@ -654,15 +668,16 @@ export const MatrixDetailManagement = () => {
                 </div>
 
                 {/* Body */}
-                <div className="px-6 py-4 space-y-4">
+                <div className="px-4 py-3 space-y-3 max-h-[70vh] overflow-y-auto">
+                  {/* Step 1: Select Matrix */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Ma trận <span className="text-red-500">*</span>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Bước 1: Chọn ma trận <span className="text-red-500">*</span>
                     </label>
                     <select
                       value={formData.matrixId}
                       onChange={(e) => setFormData({ ...formData, matrixId: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
                     >
                       <option value={0}>Chọn ma trận</option>
@@ -674,84 +689,138 @@ export const MatrixDetailManagement = () => {
                     </select>
                   </div>
 
+                  {/* Step 2: Select Topics */}
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Chủ đề <span className="text-red-500">*</span>
+                    <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                      Bước 2: Chọn các chủ đề <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      value={(formData as any).topicId}
-                      onChange={(e) => setFormData({ ...formData, topicId: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    >
-                      <option value={0}>Chọn chủ đề</option>
-                      {topics.map(topic => (
-                        <option key={(topic as any).id} value={(topic as any).id}>
-                          {(topic as any).topicName}
-                        </option>
-                      ))}
-                    </select>
+                    <div className="border border-gray-300 rounded-lg p-2.5 max-h-36 overflow-y-auto bg-gray-50">
+                      {topics.length === 0 ? (
+                        <p className="text-sm text-gray-500">Không có chủ đề nào</p>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2">
+                          {topics.map(topic => (
+                            <label key={(topic as any).id} className="flex items-center space-x-2 cursor-pointer hover:bg-white p-1.5 rounded border border-transparent hover:border-blue-200 transition-colors">
+                              <input
+                                type="checkbox"
+                                checked={formData.topicIds.includes((topic as any).id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setFormData({
+                                      ...formData,
+                                      topicIds: [...formData.topicIds, (topic as any).id],
+                                    });
+                                  } else {
+                                    setFormData({
+                                      ...formData,
+                                      topicIds: formData.topicIds.filter(id => id !== (topic as any).id),
+                                    });
+                                  }
+                                }}
+                                className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                              />
+                              <span className="text-xs text-gray-700 flex-1 leading-tight">{(topic as any).topicName}</span>
+                            </label>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    {formData.topicIds.length > 0 && (
+                      <p className="mt-1 text-xs text-blue-600">
+                        ✓ Đã chọn {formData.topicIds.length} chủ đề
+                      </p>
+                    )}
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Loại câu hỏi</label>
-                    <select
-                      value={(formData as any).questionTypeId || ''}
-                      onChange={(e) => setFormData({ ...formData, questionTypeId: e.target.value ? Number(e.target.value) : null } as any)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="">-- Không chọn --</option>
-                      {questionTypes.map(qt => (
-                        <option key={qt.id} value={qt.id}>{qt.name}</option>
-                      ))}
-                    </select>
+                  {/* Step 3: Select Skill & Question Type */}
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        Bước 3: Chọn kỹ năng
+                      </label>
+                      <select
+                        value={(formData as any).skillId || ''}
+                        onChange={(e) => setFormData({ ...formData, skillId: e.target.value ? Number(e.target.value) : null } as any)}
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="">-- Không chọn --</option>
+                        {skills.map(s => (
+                          <option key={s.id} value={s.id}>{s.name}</option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        Loại câu hỏi
+                      </label>
+                      <select
+                        value={(formData as any).questionTypeId || ''}
+                        onChange={(e) => setFormData({ ...formData, questionTypeId: e.target.value ? Number(e.target.value) : null } as any)}
+                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                      >
+                        <option value="">-- Không chọn --</option>
+                        {questionTypes.map(qt => (
+                          <option key={qt.id} value={qt.id}>{qt.displayName || qt.name}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">Kỹ năng</label>
-                    <select
-                      value={(formData as any).skillId || ''}
-                      onChange={(e) => setFormData({ ...formData, skillId: e.target.value ? Number(e.target.value) : null } as any)}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                    >
-                      <option value="">-- Không chọn --</option>
-                      {skills.map(s => (
-                        <option key={s.id} value={s.id}>{s.name}</option>
-                      ))}
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Mức độ <span className="text-red-500">*</span>
+                  {/* Step 4: Select Level & Quantity */}
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
+                    <label className="block text-sm font-semibold text-blue-900 mb-2">
+                      Bước 4: Chọn mức độ và số lượng câu hỏi <span className="text-red-500">*</span>
                     </label>
-                    <select
-                      value={formData.levelId}
-                      onChange={(e) => setFormData({ ...formData, levelId: Number(e.target.value) })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                      required
-                    >
-                      <option value={0}>Chọn mức độ</option>
-                      {levels.map(level => (
-                        <option key={level.id} value={level.id}>
-                          {level.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                    <p className="text-xs text-blue-700 mb-3">
+                      Số lượng này sẽ áp dụng cho <strong>TẤT CẢ {formData.topicIds.length} chủ đề</strong> đã chọn ở trên
+                    </p>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Số lượng <span className="text-red-500">*</span>
-                    </label>
-                    <Input
-                      type="number"
-                      value={String(formData.quantity)}
-                      onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
-                      min={0}
-                      className="w-full"
-                      required
-                    />
+                    <div className="grid grid-cols-2 gap-3">
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">
+                          Mức độ <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={formData.levelId}
+                          onChange={(e) => setFormData({ ...formData, levelId: Number(e.target.value) })}
+                          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
+                          required
+                        >
+                          <option value={0}>Chọn mức độ</option>
+                          {levels.map(level => (
+                            <option key={level.id} value={level.id}>
+                              {level.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-medium text-gray-700 mb-1">
+                          Số lượng câu hỏi <span className="text-red-500">*</span>
+                        </label>
+                        <Input
+                          type="number"
+                          value={String(formData.quantity)}
+                          onChange={(e) => setFormData({ ...formData, quantity: Number(e.target.value) })}
+                          min={0}
+                          className="w-full text-sm"
+                          placeholder="Ví dụ: 10"
+                          required
+                        />
+                      </div>
+                    </div>
+
+                    {formData.topicIds.length > 0 && formData.quantity > 0 && (
+                      <div className="mt-3 p-2 bg-white rounded border border-blue-300">
+                        <p className="text-xs text-gray-700">
+                          <span className="font-semibold text-blue-800">Kết quả:</span> Hệ thống sẽ tạo <strong>{formData.topicIds.length} bản ghi</strong> (mỗi chủ đề 1 bản ghi),
+                          mỗi bản ghi có <strong>{formData.quantity} câu hỏi</strong>,
+                          tổng cộng <strong className="text-blue-600">{formData.topicIds.length * formData.quantity} câu hỏi</strong>.
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
 

@@ -45,36 +45,70 @@ export const MatrixTableView: React.FC<MatrixTableViewProps> = ({
 }) => {
   // topics is passed but not used in this component
   void topics;
-  // Nhóm dữ liệu theo skill và topic
+  // Nhóm dữ liệu theo skill và topics (gộp cùng số câu hỏi)
   const matrixRows = useMemo(() => {
     const rowsMap = new Map<string, MatrixRow>();
 
     matrixDetails.forEach((detail) => {
       const skillId = detail.skillId || 0;
       const skillName = detail.skillName || 'Không xác định';
-      const topicId = detail.topicId || 0;
-      const topicName = detail.topicName || 'Không xác định';
-      const key = `${skillId}-${topicId}`;
+      
+      // Xử lý topics - có thể là array hoặc undefined
+      const detailTopics = detail.topics || [];
+      
+      if (detailTopics.length === 0) {
+        // Nếu không có topics, tạo row với "Không xác định"
+        const topicId = 0;
+        const topicName = 'Không xác định';
+        const key = `${skillId}-${topicId}`;
 
-      if (!rowsMap.has(key)) {
-        rowsMap.set(key, {
-          skillId,
-          skillName,
-          topicId,
-          topicName,
-          cells: {},
-          totalPoints: 0,
-        });
-      }
+        if (!rowsMap.has(key)) {
+          rowsMap.set(key, {
+            skillId,
+            skillName,
+            topicId,
+            topicName,
+            cells: {},
+            totalPoints: 0,
+          });
+        }
 
-      const row = rowsMap.get(key)!;
-      if (!row.cells[detail.levelId]) {
-        row.cells[detail.levelId] = {};
+        const row = rowsMap.get(key)!;
+        if (!row.cells[detail.levelId]) {
+          row.cells[detail.levelId] = {};
+        }
+        const questionTypeId = detail.questionTypeId || 0;
+        row.cells[detail.levelId][questionTypeId] =
+          (row.cells[detail.levelId][questionTypeId] || 0) + detail.quantity;
+        row.totalPoints += detail.quantity;
+      } else {
+        // Có topics - gộp các topics cùng số câu hỏi vào 1 row
+        const topicIds = detailTopics.map(t => t.topicId).sort().join('-');
+        const key = `${skillId}-${topicIds}`;
+
+        if (!rowsMap.has(key)) {
+          // Hiển thị topics xuống dòng
+          const topicName = detailTopics.map(t => t.topicName).join('\n');
+          
+          rowsMap.set(key, {
+            skillId,
+            skillName,
+            topicId: detailTopics[0].topicId, // Lấy topicId đầu tiên cho sorting
+            topicName: topicName,
+            cells: {},
+            totalPoints: 0,
+          });
+        }
+
+        const row = rowsMap.get(key)!;
+        if (!row.cells[detail.levelId]) {
+          row.cells[detail.levelId] = {};
+        }
+        const questionTypeId = detail.questionTypeId || 0;
+        row.cells[detail.levelId][questionTypeId] =
+          (row.cells[detail.levelId][questionTypeId] || 0) + detail.quantity;
+        row.totalPoints += detail.quantity;
       }
-      const questionTypeId = detail.questionTypeId || 0;
-      row.cells[detail.levelId][questionTypeId] =
-        (row.cells[detail.levelId][questionTypeId] || 0) + detail.quantity;
-      row.totalPoints += detail.quantity;
     });
 
     return Array.from(rowsMap.values());
@@ -372,8 +406,15 @@ export const MatrixTableView: React.FC<MatrixTableViewProps> = ({
                       </td>
                     </>
                   )}
-                  <td className="border border-gray-800 px-2 py-2 text-left align-middle bg-white">
-                    {row.topicName}
+                  <td className="border border-gray-800 px-0 py-0 text-left align-middle bg-white">
+                    {row.topicName.split('\n').map((topic, idx, arr) => (
+                      <div 
+                        key={idx} 
+                        className={`px-2 py-2 ${idx < arr.length - 1 ? 'border-b border-gray-800' : ''}`}
+                      >
+                        {topic}
+                      </div>
+                    ))}
                   </td>
                   {sortedLevels.map((level) =>
                     sortedQuestionTypes.map((qt) => {

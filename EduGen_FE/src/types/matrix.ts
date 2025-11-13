@@ -62,17 +62,23 @@ export interface MatrixRequest {
 }
 
 /**
+ * TopicInfo - matches BE MatrixDetailResponse.TopicInfo
+ */
+export interface TopicInfo {
+  topicId: number;
+  topicName: string;
+}
+
+/**
  * MatrixDetailResponse - matches BE MatrixDetailResponse
  * GET /api/matrix-details, GET /api/matrix-details/{id}
+ * Now supports multiple topics per detail
  */
 export interface MatrixDetailResponse {
   id: number;
   matrixId: number;
   matrixName?: string;
-  // Backwards-compatible: some modules still use lessonId; keep it optional
-  lessonId?: number | null;
-  topicId?: number | null;
-  topicName?: string;
+  topics: TopicInfo[]; // Changed from single topicId/topicName to array of topics
   levelId: number;
   levelName?: string;
   questionTypeId?: number | null;
@@ -85,15 +91,92 @@ export interface MatrixDetailResponse {
 /**
  * MatrixDetailRequest - matches BE MatrixDetailRequest
  * POST /api/matrix-details, PUT /api/matrix-details/{id}
+ * Now supports multiple topics per detail
  */
 export interface MatrixDetailRequest {
   matrixId: number;
-  // keep both fields optional so existing UI that still uses lessonId compiles;
-  // backend expects topicId, so prefer setting topicId in new code
-  lessonId?: number | null;
-  topicId?: number | null;
+  topicIds: number[]; // Changed from single topicId to array of topicIds
   levelId: number;
   questionTypeId?: number | null;
   skillId?: number | null;
   quantity: number;
 }
+
+/**
+ * MatrixWithDetailsRequest - matches BE MatrixWithDetailsRequest
+ * POST /api/matrices/with-details
+ * Create entire matrix with all details in one request
+ */
+export interface MatrixWithDetailsRequest {
+  gradeId: number;
+  name: string;
+  totalQuestions: number;
+  percentage?: MatrixPercentageRequest | null;
+  details: MatrixDetailItemRequest[];
+}
+
+export interface MatrixDetailItemRequest {
+  topicIds: number[];
+  levelId: number;
+  questionTypeId?: number | null;
+  skillId?: number | null;
+  quantity: number;
+}
+
+/**
+ * MatrixTableResponse - matches BE MatrixTableResponse
+ * GET /api/matrices/{id}/table
+ * 2D table view of matrix for display
+ */
+export interface MatrixTableResponse {
+  matrixId: number;
+  matrixName: string;
+  gradeId: number;
+  gradeName: string;
+  totalQuestions: number;
+  percentage?: MatrixPercentageResponse | null;
+  levels: LevelColumn[];
+  rows: MatrixRow[];
+  summary: MatrixSummaryRow;
+}
+
+export interface LevelColumn {
+  levelId: number;
+  levelName: string;
+  order: number; // 1=Nhận biết, 2=Thông hiểu, 3=Vận dụng, 4=Vận dụng cao
+}
+
+export interface MatrixRow {
+  rowNumber: number;
+  skillId: number;
+  skillName: string;
+  topics: TopicInfo[];
+  topicsDescription: string;
+  cells: MatrixCell[];
+  rowTotal: number;
+}
+
+export interface MatrixCell {
+  levelId: number;
+  levelName: string;
+  questionTypeId: number | null;
+  questionTypeName: string | null;
+  questionTypeCode: string; // "TN" or "TL"
+  quantity: number;
+  matrixDetailId: number | null;
+}
+
+export interface MatrixSummaryRow {
+  levelSummaries: LevelSummary[];
+  grandTotal: number;
+}
+
+export interface LevelSummary {
+  levelId: number;
+  levelName: string;
+  multipleChoiceCount: number;
+  essayCount: number;
+  levelTotal: number;
+  percentage: number;
+}
+

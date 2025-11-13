@@ -44,9 +44,16 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState<MatrixDetailForm>({
     matrixId: matrix.id,
-    topicId: 0,
+    topicIds: [], // Changed from topicId to topicIds array
     levelId: 0,
     quantity: 0,
+  });
+
+  // Batch form state for creating multiple details at once
+  const [batchFormData, setBatchFormData] = useState({
+    skillId: 0,
+    selectedTopicIds: [] as number[],
+    quantities: {} as { [key: string]: number }, // key: "levelId-questionTypeId", value: quantity (chung cho tất cả topics)
   });
 
   // View mode: 'list' or 'matrix'
@@ -185,9 +192,15 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     setEditingDetail(null);
     setFormData({
       matrixId: matrix.id,
-      topicId: 0,
+      topicIds: [], // Changed from topicId: 0 to topicIds: []
       levelId: 0,
       quantity: 0,
+    });
+    // Reset batch form data
+    setBatchFormData({
+      skillId: 0,
+      selectedTopicIds: [],
+      quantities: {},
     });
     setIsFormOpen(true);
   };
@@ -215,9 +228,12 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       }
     }
     
+    // Extract topic IDs from topics array
+    const topicIds = detail.topics?.map(t => t.topicId) || [];
+
     setFormData({
       matrixId: detail.matrixId,
-      topicId: detail.topicId,
+      topicIds: topicIds, // Changed from single topicId to array
       levelId: detail.levelId,
       questionTypeId: questionTypeId,
       skillId: detail.skillId || undefined,
@@ -239,11 +255,179 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     }
   };
 
+  // Handle batch submit for creating multiple details at once
+  const handleBatchSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+
+    // Validate batch form
+    if (!batchFormData.skillId || batchFormData.skillId === 0) {
+      alert('Vui lòng chọn kỹ năng');
+      return;
+    }
+
+    if (batchFormData.selectedTopicIds.length === 0) {
+      alert('Vui lòng chọn ít nhất một chủ đề');
+      return;
+    }
+
+    // Check if at least one quantity is entered
+    const hasQuantity = Object.values(batchFormData.quantities).some(qty => qty > 0);
+    if (!hasQuantity) {
+      alert('Vui lòng nhập ít nhất một số lượng câu hỏi');
+      return;
+    }
+
+    // Determine available question types based on skill
+    const selectedSkill = skills.find((s: any) => s.id === batchFormData.skillId);
+    const isWritingSkill = selectedSkill?.name?.toLowerCase().includes('viết') || 
+                           selectedSkill?.name?.toLowerCase().includes('writing') || 
+                           batchFormData.skillId === 2;
+
+    let availableQuestionTypes = questionTypes.filter((qt: any) => qt.isActive && !qt.isDeleted);
+    if (isWritingSkill) {
+      // For "Viết" skill, only allow "Tự luận"
+      availableQuestionTypes = questionTypes.filter(
+        (qt: any) =>
+          qt.isActive &&
+          !qt.isDeleted &&
+          ((qt.displayName || qt.name).toLowerCase().includes('tự luận') ||
+           (qt.displayName || qt.name).toLowerCase().includes('tu luan') ||
+           (qt.displayName || qt.name).toLowerCase().includes('essay'))
+      );
+    }
+
+    // Build list of details to create
+    const detailsToCreate: MatrixDetailRequest[] = [];
+    let totalNewQuestions = 0;
+
+    // Create one detail per level + questionType combination, with all selected topics
+    for (const level of levels.filter(l => !l.isDeleted && l.isActive)) {
+      for (const questionType of availableQuestionTypes) {
+        const key = `${level.id}-${questionType.id}`;
+        const quantity = batchFormData.quantities[key] || 0;
+
+        if (quantity > 0) {
+          // Check for duplicate (same skill + level + questionType with overlapping topics)
+          const existingDetail = matrixDetails.find(
+            (detail) =>
+              detail.skillId === batchFormData.skillId &&
+              detail.levelId === level.id &&
+              detail.questionTypeId === questionType.id &&
+              detail.topics?.some(t => batchFormData.selectedTopicIds.includes(t.topicId))
+          );
+
+          if (existingDetail) {
+            const overlappingTopics = existingDetail.topics?.filter(t =>
+              batchFormData.selectedTopicIds.includes(t.topicId)
+            ).map(t => t.topicName).join(', ');
+
+            alert(
+              `Đã tồn tại chi tiết với:\n\n` +
+              `- Kỹ năng: ${selectedSkill?.name || 'N/A'}\n` +
+              `- Chủ đề: ${overlappingTopics}\n` +
+              `- Mức độ: ${level.name || 'N/A'}\n` +
+              `- Loại câu hỏi: ${questionType.displayName || questionType.name || 'N/A'}\n\n` +
+              `Vui lòng chỉnh sửa chi tiết hiện có thay vì tạo mới.`
+            );
+            return;
+          }
+
+          detailsToCreate.push({
+            matrixId: matrix.id,
+            topicIds: batchFormData.selectedTopicIds, // All selected topics in one detail
+            levelId: level.id,
+            questionTypeId: questionType.id || null,
+            skillId: batchFormData.skillId || null,
+            quantity: quantity,
+          });
+
+          totalNewQuestions += quantity;
+        }
+      }
+    }
+
+    // Check if total questions exceed matrix limit
+    const newTotal = totalQuestions + totalNewQuestions;
+    if (newTotal > matrix.totalQuestions) {
+      const remaining = matrix.totalQuestions - totalQuestions;
+      alert(
+        `Số lượng câu hỏi vượt quá giới hạn!\n\n` +
+        `Tổng câu hỏi trong ma trận: ${matrix.totalQuestions}\n` +
+        `Đã phân bổ: ${totalQuestions}\n` +
+        `Bạn đang thêm: ${totalNewQuestions}\n` +
+        `Tổng sau khi thêm: ${newTotal}\n` +
+        `Còn lại: ${remaining}\n\n` +
+        `Bạn chỉ có thể thêm tối đa ${remaining} câu.`
+      );
+      return;
+    }
+
+    if (detailsToCreate.length === 0) {
+      alert('Không có chi tiết nào để tạo');
+      return;
+    }
+
+    // Confirm before creating
+    if (!window.confirm(`Bạn có chắc chắn muốn tạo ${detailsToCreate.length} chi tiết ma trận?`)) {
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      let successCount = 0;
+      let errorCount = 0;
+
+      // Create all details sequentially
+      for (const detail of detailsToCreate) {
+        try {
+          const created = await createMatrixDetail(detail);
+          if (created) {
+            successCount++;
+          } else {
+            errorCount++;
+          }
+        } catch (err) {
+          console.error('Error creating matrix detail:', err);
+          errorCount++;
+        }
+      }
+
+      if (successCount > 0) {
+        alert(`Đã tạo thành công ${successCount} chi tiết${errorCount > 0 ? ` (${errorCount} lỗi)` : ''}`);
+        // Close form
+        setIsFormOpen(false);
+        setBatchFormData({
+          skillId: 0,
+          selectedTopicIds: [],
+          quantities: {},
+        });
+        // Refresh data
+        handleRefresh();
+        if (viewMode === 'matrix') {
+          searchMatrixDetails({
+            matrixId: matrix.id,
+            page: 0,
+            size: 1000,
+            sort: 'id,asc',
+          });
+        }
+      } else {
+        alert('Không thể tạo chi tiết ma trận. Vui lòng thử lại.');
+      }
+    } catch (err) {
+      console.error('Error submitting batch matrix details:', err);
+      alert(err instanceof Error ? err.message : 'Có lỗi xảy ra');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  // Handle single detail submit (for edit mode)
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (formData.topicId === 0) {
-      alert('Vui lòng chọn chủ đề');
+    if (!formData.topicIds || formData.topicIds.length === 0) {
+      alert('Vui lòng chọn ít nhất một chủ đề');
       return;
     }
 
@@ -267,22 +451,27 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       return;
     }
 
-    // Check for duplicate detail (same skillId + topicId + levelId + questionTypeId)
+    // Check for duplicate detail (same skillId + levelId + questionTypeId with overlapping topics)
     // Skip check if editing the same detail
     const existingDetail = matrixDetails.find(
       (detail) =>
         detail.skillId === formData.skillId &&
-        detail.topicId === formData.topicId &&
         detail.levelId === formData.levelId &&
         detail.questionTypeId === formData.questionTypeId &&
+        detail.topics?.some(t => formData.topicIds.includes(t.topicId)) &&
         (formMode === 'create' || detail.id !== editingDetail?.id) // If editing, exclude current detail
     );
 
     if (existingDetail) {
+      const overlappingTopics = existingDetail.topics
+        ?.filter(t => formData.topicIds.includes(t.topicId))
+        .map(t => t.topicName)
+        .join(', ');
+
       alert(
         `Đã tồn tại chi tiết với:\n\n` +
         `- Kỹ năng: ${skills.find((s: any) => s.id === formData.skillId)?.name || 'N/A'}\n` +
-        `- Chủ đề: ${topics.find((t: any) => t.id === formData.topicId)?.topicName || topics.find((t: any) => t.id === formData.topicId)?.name || 'N/A'}\n` +
+        `- Chủ đề: ${overlappingTopics}\n` +
         `- Mức độ: ${levels.find((l: any) => l.id === formData.levelId)?.name || 'N/A'}\n` +
         `- Loại câu hỏi: ${questionTypes.find((qt: any) => qt.id === formData.questionTypeId)?.displayName || questionTypes.find((qt: any) => qt.id === formData.questionTypeId)?.name || 'N/A'}\n\n` +
         `Vui lòng chỉnh sửa chi tiết hiện có thay vì tạo mới.`
@@ -318,7 +507,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     try {
       const requestData: MatrixDetailRequest = {
         matrixId: matrix.id,
-        topicId: formData.topicId,
+        topicIds: formData.topicIds, // Changed from single topicId to array
         levelId: formData.levelId,
         questionTypeId: formData.questionTypeId || null,
         skillId: formData.skillId || null,
@@ -339,7 +528,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
         // Close form immediately
         setIsFormOpen(false);
         setEditingDetail(null);
-        setFormData({ matrixId: matrix.id, topicId: 0, levelId: 0, quantity: 0 });
+        setFormData({ matrixId: matrix.id, topicIds: [], levelId: 0, quantity: 0 });
 
         // Refresh data with proper filter for this matrix
         handleRefresh();
@@ -361,9 +550,10 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     }
   };
 
-  const getTopicName = (topicId: number) => {
+  const getTopicName = (topicId: number | null | undefined) => {
+    if (!topicId) return 'N/A';
     const topic = topics.find(t => t.id === topicId);
-    return topic ? ((topic as any).topicName || (topic as any).name) : `ID: ${topicId}`;
+    return topic ? (topic as any).topicName : `ID: ${topicId}`;
   };
 
   const getLevelName = (levelId: number) => {
@@ -631,8 +821,18 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                             <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
                               {currentPage * pageSize + index + 1}
                             </td>
-                            <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
-                              {detail.topicName ?? getTopicName(detail.topicId)}
+                            <td className="px-4 py-3 text-sm text-gray-900">
+                              {detail.topics && detail.topics.length > 0 ? (
+                                <div className="flex flex-wrap gap-1">
+                                  {detail.topics.map((topic) => (
+                                    <span key={topic.topicId} className="text-xs bg-blue-50 text-blue-700 px-2 py-0.5 rounded">
+                                      {topic.topicName}
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : (
+                                'N/A'
+                              )}
                             </td>
                             <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-500">
                               {detail.questionTypeName ?? getQuestionTypeName(detail.questionTypeId)}
@@ -721,7 +921,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                             return (
                               <Button
                                 key={pageNum}
-                                variant={currentPage === pageNum ? 'default' : 'outline'}
+                                variant={currentPage === pageNum ? 'primary' : 'outline'}
                                 size="sm"
                                 onClick={() => handlePageChange(pageNum)}
                                 className="min-w-[2.5rem]"
@@ -753,12 +953,12 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
           {/* Form Modal (nested) */}
           {isFormOpen && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-gray-900 bg-opacity-50 p-4">
-              <div className="bg-white rounded-lg shadow-xl max-w-lg w-full">
-                <form onSubmit={handleSubmit}>
+              <div className={`bg-white rounded-lg shadow-xl w-full ${formMode === 'create' ? 'max-w-5xl' : 'max-w-lg'} max-h-[90vh] overflow-y-auto`}>
+                <form onSubmit={formMode === 'create' ? handleBatchSubmit : handleSubmit}>
                   {/* Form Header */}
                   <div className="bg-gray-50 px-4 py-3 border-b border-gray-200 flex items-center justify-between">
                     <h3 className="text-base font-semibold text-gray-900">
-                      {formMode === 'create' ? 'Thêm chi tiết mới' : 'Chỉnh sửa chi tiết'}
+                      {formMode === 'create' ? 'Thêm chi tiết ma trận (nhiều topic)' : 'Chỉnh sửa chi tiết'}
                     </h3>
                     <button
                       type="button"
@@ -769,29 +969,398 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                     </button>
                   </div>
 
-                  {/* Form Body */}
-                  <div className="px-4 py-3 grid grid-cols-2 gap-3">
-                    <div className="col-span-2">
-                      <label className="block text-sm font-medium text-gray-700 mb-1">
-                        Chủ đề <span className="text-red-500">*</span>
+                  {/* Form Body - Conditional rendering based on formMode */}
+                  {formMode === 'create' ? (
+                    /* Batch Form for Create */
+                    <div className="px-4 py-3 space-y-3">
+                      {/* Skill Selection */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                          Kỹ năng <span className="text-red-500">*</span>
+                        </label>
+                        <select
+                          value={batchFormData.skillId || 0}
+                          onChange={(e) => {
+                            const newSkillId = Number(e.target.value);
+                            setBatchFormData({
+                              ...batchFormData,
+                              skillId: newSkillId,
+                              quantities: {}, // Clear quantities when skill changes
+                            });
+                          }}
+                          className="w-full px-3 py-2 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                          required
+                        >
+                          <option value={0}>Chọn kỹ năng</option>
+                          {skills
+                            .filter((s: any) => s.status === 'active')
+                            .map((skill: any) => (
+                              <option key={skill.id} value={skill.id}>
+                                {skill.name}
+                              </option>
+                            ))}
+                        </select>
+                        {(() => {
+                          const selectedSkill = skills.find((s: any) => s.id === batchFormData.skillId);
+                          const isWritingSkill = selectedSkill?.name?.toLowerCase().includes('viết') || 
+                                                 selectedSkill?.name?.toLowerCase().includes('writing') || 
+                                                 batchFormData.skillId === 2;
+                          
+                          if (isWritingSkill) {
+                            return (
+                              <p className="mt-1 text-xs text-blue-600 bg-blue-50 px-2 py-1 rounded">
+                                ℹ️ Kỹ năng "Viết" chỉ hỗ trợ loại câu hỏi "Tự luận"
+                              </p>
+                            );
+                          }
+                          return null;
+                        })()}
+                      </div>
+
+                      {/* Topic Selection (Multiple) */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                          Chủ đề <span className="text-red-500">*</span> (Chọn nhiều)
+                        </label>
+                        <div className="border border-gray-300 rounded-md p-2 max-h-32 overflow-y-auto bg-gray-50">
+                          {topics.filter((t: any) => Number(t.gradeId) === Number(matrix?.gradeId)).length === 0 ? (
+                            <p className="text-sm text-gray-500">Không có chủ đề nào</p>
+                          ) : (
+                            <div className="grid grid-cols-3 gap-1.5">
+                              {topics
+                                .filter((t: any) => Number(t.gradeId) === Number(matrix?.gradeId))
+                                .map((topic: any) => (
+                                  <label key={topic.id} className="flex items-center space-x-1.5 cursor-pointer hover:bg-white p-1.5 rounded border border-transparent hover:border-blue-200 transition-all">
+                                    <input
+                                      type="checkbox"
+                                      checked={batchFormData.selectedTopicIds.includes(topic.id)}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setBatchFormData({
+                                            ...batchFormData,
+                                            selectedTopicIds: [...batchFormData.selectedTopicIds, topic.id],
+                                          });
+                                        } else {
+                                          setBatchFormData({
+                                            ...batchFormData,
+                                            selectedTopicIds: batchFormData.selectedTopicIds.filter(id => id !== topic.id),
+                                          });
+                                        }
+                                      }}
+                                      className="w-3.5 h-3.5 text-blue-600 border-gray-300 rounded focus:ring-blue-500 flex-shrink-0"
+                                    />
+                                    <span className="text-xs text-gray-700 flex-1 leading-tight truncate" title={topic.topicName}>{topic.topicName}</span>
+                                  </label>
+                                ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* Quantity Table by Level and Question Type (chung cho tất cả topics) */}
+                      {batchFormData.skillId > 0 && batchFormData.selectedTopicIds.length > 0 && (
+                        <>
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                              Số lượng câu hỏi (chung cho {batchFormData.selectedTopicIds.length} topic)
+                            </label>
+                            <div className="bg-blue-50 border border-blue-200 rounded-md p-2 mb-2">
+                              <p className="text-xs text-gray-600">
+                                <span className="font-medium">📋 {batchFormData.selectedTopicIds.length} topic:</span>{' '}
+                                {batchFormData.selectedTopicIds.map((topicId, idx) => {
+                                  const topic = topics.find((t: any) => t.id === topicId);
+                                  return (
+                                    <span key={topicId}>
+                                      {topic?.topicName || `Topic ${topicId}`}
+                                      {idx < batchFormData.selectedTopicIds.length - 1 ? ', ' : ''}
+                                    </span>
+                                  );
+                                })}
+                              </p>
+                            </div>
+                            <div className="border border-gray-300 rounded-md overflow-hidden">
+                              <table className="w-full border-collapse text-xs">
+                                <thead className="bg-gray-100">
+                                  <tr>
+                                    <th rowSpan={2} className="border border-gray-300 px-2 py-2 text-xs font-semibold text-gray-700 w-28">
+                                      Loại câu hỏi / Mức độ
+                                    </th>
+                                    {(() => {
+                                      const activeLevels = levels.filter(l => !l.isDeleted && l.isActive);
+                                      return activeLevels.map((level) => (
+                                        <th key={level.id} colSpan={2} className="border border-gray-300 px-2 py-1.5 text-xs font-semibold text-gray-700 text-center bg-blue-50">
+                                          {level.name}
+                                        </th>
+                                      ));
+                                    })()}
+                                  </tr>
+                                  <tr>
+                                    {(() => {
+                                      const activeLevels = levels.filter(l => !l.isDeleted && l.isActive);
+                                      const selectedSkill = skills.find((s: any) => s.id === batchFormData.skillId);
+                                      const isWritingSkill = selectedSkill?.name?.toLowerCase().includes('viết') || 
+                                                             selectedSkill?.name?.toLowerCase().includes('writing') || 
+                                                             batchFormData.skillId === 2;
+                                      
+                                      return activeLevels.flatMap((level) => {
+                                        if (isWritingSkill) {
+                                          return [
+                                            <th key={`${level.id}-tl`} className="border border-gray-300 px-1 py-1.5 text-xs font-medium text-gray-600 text-center bg-green-50">
+                                              TL
+                                            </th>,
+                                            <th key={`${level.id}-empty`} className="border border-gray-300 px-1 py-1.5 text-xs font-medium text-gray-400 text-center bg-gray-100">
+                                              -
+                                            </th>
+                                          ];
+                                        }
+                                        return [
+                                          <th key={`${level.id}-tn`} className="border border-gray-300 px-1 py-1.5 text-xs font-medium text-gray-600 text-center bg-yellow-50">
+                                            TN
+                                          </th>,
+                                          <th key={`${level.id}-tl`} className="border border-gray-300 px-1 py-1.5 text-xs font-medium text-gray-600 text-center bg-green-50">
+                                            TL
+                                          </th>
+                                        ];
+                                      });
+                                    })()}
+                                  </tr>
+                                </thead>
+                                <tbody>
+                                  {(() => {
+                                    const selectedSkill = skills.find((s: any) => s.id === batchFormData.skillId);
+                                    const isWritingSkill = selectedSkill?.name?.toLowerCase().includes('viết') || 
+                                                           selectedSkill?.name?.toLowerCase().includes('writing') || 
+                                                           batchFormData.skillId === 2;
+
+                                    const activeLevels = levels.filter(l => !l.isDeleted && l.isActive);
+
+                                    // Nếu là kỹ năng Viết, chỉ có 1 row (Tự luận)
+                                    // Nếu không, có 2 rows (Trắc nghiệm và Tự luận)
+                                    const rows = [];
+                                    
+                                    if (isWritingSkill) {
+                                      // Chỉ Tự luận
+                                      const essayQuestionType = questionTypes.find(
+                                        (qt: any) =>
+                                          qt.isActive &&
+                                          !qt.isDeleted &&
+                                          ((qt.displayName || qt.name).toLowerCase().includes('tự luận') ||
+                                           (qt.displayName || qt.name).toLowerCase().includes('tu luan') ||
+                                           (qt.displayName || qt.name).toLowerCase().includes('essay'))
+                                      );
+                                      
+                                      if (essayQuestionType) {
+                                        rows.push(
+                                          <tr key="essay" className="hover:bg-gray-50">
+                                            <td className="border border-gray-300 px-2 py-2 text-xs font-medium text-gray-700 bg-gray-50">
+                                              {essayQuestionType.displayName || essayQuestionType.name}
+                                            </td>
+                                            {activeLevels.flatMap((level) => {
+                                              const key = `${level.id}-${essayQuestionType.id}`;
+                                              return [
+                                                <td key={`${level.id}-tl`} className="border border-gray-300 px-0.5 py-0.5 bg-white">
+                                                  <Input
+                                                    type="number"
+                                                    min={0}
+                                                    value={batchFormData.quantities[key] || ''}
+                                                    onChange={(e) => {
+                                                      const value = e.target.value === '' ? 0 : Number(e.target.value);
+                                                      setBatchFormData({
+                                                        ...batchFormData,
+                                                        quantities: {
+                                                          ...batchFormData.quantities,
+                                                          [key]: value >= 0 ? value : 0,
+                                                        },
+                                                      });
+                                                    }}
+                                                    className="w-full text-xs text-center py-1 px-0.5 border-gray-300 focus:ring-1 focus:ring-blue-500 rounded"
+                                                    placeholder="0"
+                                                  />
+                                                </td>,
+                                                <td key={`${level.id}-empty`} className="border border-gray-300 px-0.5 py-0.5 bg-gray-100">
+                                                  <div className="text-center text-gray-400 text-xs">-</div>
+                                                </td>
+                                              ];
+                                            })}
+                                          </tr>
+                                        );
+                                      }
+                                    } else {
+                                      // Trắc nghiệm và Tự luận
+                                      const multipleChoiceType = questionTypes.find(
+                                        (qt: any) =>
+                                          qt.isActive &&
+                                          !qt.isDeleted &&
+                                          ((qt.displayName || qt.name).toLowerCase().includes('trắc nghiệm') ||
+                                           (qt.displayName || qt.name).toLowerCase().includes('trac nghiem') ||
+                                           (qt.displayName || qt.name).toLowerCase().includes('multiple'))
+                                      );
+                                      
+                                      const essayQuestionType = questionTypes.find(
+                                        (qt: any) =>
+                                          qt.isActive &&
+                                          !qt.isDeleted &&
+                                          ((qt.displayName || qt.name).toLowerCase().includes('tự luận') ||
+                                           (qt.displayName || qt.name).toLowerCase().includes('tu luan') ||
+                                           (qt.displayName || qt.name).toLowerCase().includes('essay'))
+                                      );
+
+                                      // Tạo 1 row cho tất cả
+                                      rows.push(
+                                        <tr key="all-types" className="hover:bg-gray-50">
+                                          <td className="border border-gray-300 px-2 py-2 text-xs font-medium text-gray-700 bg-gray-50">
+                                            Câu hỏi
+                                          </td>
+                                          {activeLevels.flatMap((level) => {
+                                            const mcKey = multipleChoiceType ? `${level.id}-${multipleChoiceType.id}` : '';
+                                            const essayKey = essayQuestionType ? `${level.id}-${essayQuestionType.id}` : '';
+                                            
+                                            return [
+                                              <td key={`${level.id}-tn`} className="border border-gray-300 px-0.5 py-0.5 bg-white">
+                                                <Input
+                                                  type="number"
+                                                  min={0}
+                                                  value={batchFormData.quantities[mcKey] || ''}
+                                                  onChange={(e) => {
+                                                    if (!multipleChoiceType) return;
+                                                    const value = e.target.value === '' ? 0 : Number(e.target.value);
+                                                    setBatchFormData({
+                                                      ...batchFormData,
+                                                      quantities: {
+                                                        ...batchFormData.quantities,
+                                                        [mcKey]: value >= 0 ? value : 0,
+                                                      },
+                                                    });
+                                                  }}
+                                                  className="w-full text-xs text-center py-1 px-0.5 border-gray-300 focus:ring-1 focus:ring-blue-500 rounded"
+                                                  placeholder="0"
+                                                />
+                                              </td>,
+                                              <td key={`${level.id}-tl`} className="border border-gray-300 px-0.5 py-0.5 bg-white">
+                                                <Input
+                                                  type="number"
+                                                  min={0}
+                                                  value={batchFormData.quantities[essayKey] || ''}
+                                                  onChange={(e) => {
+                                                    if (!essayQuestionType) return;
+                                                    const value = e.target.value === '' ? 0 : Number(e.target.value);
+                                                    setBatchFormData({
+                                                      ...batchFormData,
+                                                      quantities: {
+                                                        ...batchFormData.quantities,
+                                                        [essayKey]: value >= 0 ? value : 0,
+                                                      },
+                                                    });
+                                                  }}
+                                                  className="w-full text-xs text-center py-1 px-0.5 border-gray-300 focus:ring-1 focus:ring-blue-500 rounded"
+                                                  placeholder="0"
+                                                />
+                                              </td>
+                                            ];
+                                          })}
+                                        </tr>
+                                      );
+                                    }
+                                    
+                                    return rows;
+                                  })()}
+                                </tbody>
+                              </table>
+                            </div>
+                          </div>
+
+                          {/* Summary */}
+                          <div className="bg-blue-50 border border-blue-200 rounded-md p-2">
+                            <p className="text-xs text-gray-700">
+                              <span className="font-semibold text-blue-700">Tổng số chi tiết sẽ tạo:</span>{' '}
+                              {(() => {
+                                const selectedSkill = skills.find((s: any) => s.id === batchFormData.skillId);
+                                const isWritingSkill = selectedSkill?.name?.toLowerCase().includes('viết') || 
+                                                       selectedSkill?.name?.toLowerCase().includes('writing') || 
+                                                       batchFormData.skillId === 2;
+
+                                let availableQuestionTypes = questionTypes.filter((qt: any) => qt.isActive && !qt.isDeleted);
+                                if (isWritingSkill) {
+                                  availableQuestionTypes = questionTypes.filter(
+                                    (qt: any) =>
+                                      qt.isActive &&
+                                      !qt.isDeleted &&
+                                      ((qt.displayName || qt.name).toLowerCase().includes('tự luận') ||
+                                       (qt.displayName || qt.name).toLowerCase().includes('tu luan') ||
+                                       (qt.displayName || qt.name).toLowerCase().includes('essay'))
+                                  );
+                                }
+
+                                let totalDetails = 0;
+                                let totalQuestions = 0;
+                                const activeLevels = levels.filter(l => !l.isDeleted && l.isActive);
+                                
+                                for (const level of activeLevels) {
+                                  for (const questionType of availableQuestionTypes) {
+                                    const key = `${level.id}-${questionType.id}`;
+                                    const quantity = batchFormData.quantities[key] || 0;
+                                    if (quantity > 0) {
+                                      totalDetails++;
+                                      totalQuestions += quantity;
+                                    }
+                                  }
+                                }
+
+                                return (
+                                  <>
+                                    Tổng số chi tiết: {totalDetails} bản ghi (mỗi chi tiết chứa {batchFormData.selectedTopicIds.length} topic),
+                                    {' '}Tổng số câu hỏi: {totalQuestions}
+                                  </>
+                                );
+                              })()}
+                            </p>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  ) : (
+                    /* Simple Form for Edit */
+                    <div className="px-4 py-3 space-y-3">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1.5">
+                        Chủ đề <span className="text-red-500">*</span> (Chọn nhiều)
                       </label>
-                      <select
-                        value={(formData as any).topicId}
-                        onChange={(e) => setFormData({ ...formData, topicId: Number(e.target.value) })}
-                        className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        required
-                      >
-                        <option value={0}>Chọn chủ đề</option>
-                        {topics
-                          .filter((t: any) => Number(t.gradeId) === Number(matrix?.gradeId))
-                          .map((topic: any) => (
-                            <option key={topic.id} value={topic.id}>
-                              {topic.topicName || topic.name}
-                            </option>
-                        ))}
-                      </select>
+                      <div className="border border-gray-300 rounded-lg p-2.5 max-h-40 overflow-y-auto bg-gray-50">
+                        {topics.filter((t: any) => Number(t.gradeId) === Number(matrix?.gradeId)).length === 0 ? (
+                          <p className="text-sm text-gray-500">Không có chủ đề nào</p>
+                        ) : (
+                          <div className="grid grid-cols-2 gap-2">
+                            {topics
+                              .filter((t: any) => Number(t.gradeId) === Number(matrix?.gradeId))
+                              .map((topic: any) => (
+                                <label key={topic.id} className="flex items-center space-x-2 cursor-pointer hover:bg-white p-2 rounded-md border border-transparent hover:border-gray-200 transition-colors">
+                                  <input
+                                    type="checkbox"
+                                    checked={formData.topicIds.includes(topic.id)}
+                                    onChange={(e) => {
+                                      if (e.target.checked) {
+                                        setFormData({
+                                          ...formData,
+                                          topicIds: [...formData.topicIds, topic.id],
+                                        });
+                                      } else {
+                                        setFormData({
+                                          ...formData,
+                                          topicIds: formData.topicIds.filter(id => id !== topic.id),
+                                        });
+                                      }
+                                    }}
+                                    className="w-4 h-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500"
+                                  />
+                                  <span className="text-sm text-gray-700 flex-1">{topic.topicName}</span>
+                                </label>
+                              ))}
+                          </div>
+                        )}
+                      </div>
                     </div>
 
+                    <div className="grid grid-cols-2 gap-3">
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Kỹ năng <span className="text-red-500">*</span>
@@ -941,15 +1510,17 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                         required
                       />
                     </div>
+                    </div>
                   </div>
-
+                  )}
+                  
                   {/* Footer */}
-                  <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 flex justify-end gap-2">
-                    <Button variant="ghost" onClick={() => setIsFormOpen(false)} disabled={submitting} size="sm">
+                  <div className="bg-gray-50 px-4 py-3 border-t border-gray-200 flex justify-end gap-2 sticky bottom-0">
+                    <Button variant="ghost" onClick={() => setIsFormOpen(false)} disabled={submitting} size="sm" className="px-4">
                       Hủy
                     </Button>
-                    <Button type="submit" disabled={submitting} size="sm">
-                      {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Tạo' : 'Lưu'}
+                    <Button type="submit" disabled={submitting} size="sm" className="px-6">
+                      {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Tạo chi tiết' : 'Lưu'}
                     </Button>
                   </div>
                 </form>
