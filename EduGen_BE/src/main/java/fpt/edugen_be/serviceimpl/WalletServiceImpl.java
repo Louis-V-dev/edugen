@@ -49,7 +49,7 @@ public class WalletServiceImpl implements WalletService {
     @Override
     public UserWalletResponse earnPoints(UUID userId, BigDecimal points, String description) {
         // Chỉ cho phép học sinh earn points
-        Account account = accountRepository.findByIdWithRole(userId)
+        Account account = accountRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
         
         // Fetch role để tránh LazyInitializationException
@@ -108,7 +108,7 @@ public class WalletServiceImpl implements WalletService {
     @Override
     public UserWalletResponse exchangePointsForTokens(UUID userId, ExchangePointsRequest request) {
         // Chỉ cho phép học sinh exchange points
-        Account account = accountRepository.findByIdWithRole(userId)
+        Account account = accountRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
         
         // Fetch role để tránh LazyInitializationException
@@ -268,7 +268,7 @@ public class WalletServiceImpl implements WalletService {
     @Override
     public UserWalletResponse purchaseTokens(UUID userId, Integer tokens, String description) {
         // Chỉ cho phép giáo viên mua token
-        Account account = accountRepository.findByIdWithRole(userId)
+        Account account = accountRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
         
         // Fetch role để tránh LazyInitializationException

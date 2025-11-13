@@ -99,7 +99,7 @@ public class DataSample implements CommandLineRunner {
                     .password(passwordEncoder.encode(adminPassword))
                     .role(roleAdmin)
                     .build();
-            if (accountRepository.findByUsername(adminUsername) == null) {
+            if (accountRepository.findByUsername(adminUsername).isEmpty()) {
                 log.info("Admin account created");
                 accountRepository.save(account);
             }

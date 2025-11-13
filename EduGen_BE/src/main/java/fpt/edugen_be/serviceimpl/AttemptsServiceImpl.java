@@ -139,7 +139,7 @@ public class AttemptsServiceImpl implements AttemptsService {
             if (score != null && attempt.getExam() != null && attempt.getExam().getTotalPoints() != null) {
                 UUID userId = attempt.getUser().getId();
                 // Fetch user với role để tránh LazyInitializationException
-                Account user = accountRepository.findByIdWithRole(userId)
+                Account user = accountRepository.findById(userId)
                     .orElse(null);
                 
                 if (user != null && user.getRole() != null && "STUDENT".equals(user.getRole().getRoleName())) {

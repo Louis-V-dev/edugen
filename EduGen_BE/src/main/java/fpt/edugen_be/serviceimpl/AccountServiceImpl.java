@@ -91,14 +91,14 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     public List<AccountResponse> findAllTeachers() {
-        return accountRepository.findAllByRoleName(RoleEnum.TEACHER.name()).stream()
+        return accountRepository.findByRoleRoleNameAndDeletedFalse(RoleEnum.TEACHER.name()).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Override
     public List<AccountResponse> findAllStudents() {
-        return accountRepository.findAllByRoleName(RoleEnum.STUDENT.name()).stream()
+        return accountRepository.findByRoleRoleNameAndDeletedFalse(RoleEnum.STUDENT.name()).stream()
                 .map(this::toResponse)
                 .toList();
     }

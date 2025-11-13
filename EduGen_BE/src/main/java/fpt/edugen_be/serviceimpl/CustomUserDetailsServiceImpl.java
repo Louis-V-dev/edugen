@@ -22,11 +22,8 @@ public class CustomUserDetailsServiceImpl implements UserDetailsService {
     @Override
     @Transactional
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        Account account = accountRepository.findByUsername(username);
-
-        if(account == null) {
-            throw new UsernameNotFoundException("User not found with username: " + username);
-        }
+        Account account = accountRepository.findByUsername(username)
+                .orElseThrow(() -> new UsernameNotFoundException("User not found with username: " + username));
 
         // Check if account is deleted
         if(account.isDeleted()) {
