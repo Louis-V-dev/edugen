@@ -5,6 +5,7 @@ import { store } from './store'
 import { useAuthStore } from './store/useAuthStore'
 import { apiClient } from './services/api'
 import './styles/tailwind.css'
+import './index.css'
 import App from './App.tsx'
 
 // Initialize axios header from persisted auth state
