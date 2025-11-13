@@ -124,9 +124,9 @@ public class DataSample implements CommandLineRunner {
                           "logoUrl": null,
                           "navLinks": [
                             { "text": "Trang chủ", "url": "/" },
-                            { "text": "Giáo án", "url": "/lesson-plans" },
-                            { "text": "Câu hỏi", "url": "/questions" },
-                            { "text": "Tài liệu", "url": "/resources" }
+                            { "text": "Dashboard", "url": "/dashboard" },
+                            { "text": "Lớp học của tôi", "url": "/my-courses" },
+                            { "text": "Tất cả lớp học", "url": "/courses" }
                           ]
                         }
                         """.trim())

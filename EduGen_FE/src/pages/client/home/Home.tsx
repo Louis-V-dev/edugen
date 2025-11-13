@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
@@ -17,12 +17,7 @@ import type {
   StatContent,
   TestimonialContent,
   FeaturesSection,
-  ClassroomResponse,
-  ClassroomSummaryResponse,
 } from '../../../types';
-import { useStudentClassrooms } from '../../../hooks/useClassrooms';
-import { useAuthStore } from '../../../store/useAuthStore';
-import { notify } from '../../../components/common/Toast';
 
 const iconMap: Record<string, React.ReactElement> = {
   'FileText': <FileText className="h-8 w-8 text-primary-600" />,
@@ -93,34 +88,10 @@ export const HomePage: React.FC = () => {
   const [testimonials, setTestimonials] = useState<TestimonialContent[]>([]);
   const [cta, setCta] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [joinPassword, setJoinPassword] = useState('');
-  const [selectedClass, setSelectedClass] = useState<ClassroomSummaryResponse | null>(null);
-  const [showJoinModal, setShowJoinModal] = useState(false);
-
-  const {
-    joinedClassrooms,
-    searchResults,
-    loading,
-    error,
-    fetchJoined,
-    search,
-    join,
-    clearError,
-  } = useStudentClassrooms();
-
-  const { user, isAuthenticated } = useAuthStore();
-  const isStudent = useMemo(() => isAuthenticated && user?.role === 'STUDENT', [isAuthenticated, user]);
 
   useEffect(() => {
     loadSettings();
   }, []);
-
-  useEffect(() => {
-    if (isStudent) {
-      fetchJoined().catch((err) => console.error('Failed to load joined classrooms', err));
-    }
-  }, [fetchJoined, isStudent]);
 
   const loadSettings = async () => {
     setIsLoading(true);
@@ -186,110 +157,6 @@ export const HomePage: React.FC = () => {
     }
   };
 
-  const handleSearch = async (event: React.FormEvent) => {
-    event.preventDefault();
-    await search(searchTerm);
-  };
-
-  const handleOpenJoin = (classroom: ClassroomSummaryResponse) => {
-    setSelectedClass(classroom);
-    setJoinPassword('');
-    setShowJoinModal(true);
-  };
-
-  const handleJoin = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!selectedClass) return;
-    if (!joinPassword.trim()) {
-      notify.error('Vui lòng nhập mật khẩu lớp học');
-      return;
-    }
-    try {
-      await join(selectedClass.id, { password: joinPassword.trim() });
-      notify.success(`Đã tham gia lớp ${selectedClass.name}`);
-      setShowJoinModal(false);
-      setSelectedClass(null);
-      setJoinPassword('');
-    } catch (err) {
-      console.error('Join classroom failed', err);
-    }
-  };
-
-  const renderJoinedClasses = (classes: ClassroomResponse[]) => {
-    if (classes.length === 0) {
-      return (
-        <Card className="p-6">
-          <p className="text-gray-600 text-sm">
-            Bạn chưa tham gia lớp học nào. Tìm kiếm lớp bằng tên và nhập mật khẩu do giáo viên cung cấp.
-          </p>
-        </Card>
-      );
-    }
-
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {classes.map((classroom) => (
-          <Card key={classroom.id} className="p-5 space-y-2">
-            <h3 className="text-lg font-semibold text-gray-900">{classroom.name}</h3>
-            <p className="text-sm text-gray-600">
-              Khối lớp: {classroom.gradeName ?? 'Chưa phân loại'}
-            </p>
-            <p className="text-sm text-gray-600">
-              Sĩ số: {classroom.studentsCount ?? 0}
-              {classroom.maxStudents ? ` / ${classroom.maxStudents}` : ''}
-            </p>
-            <p className="text-xs text-gray-500">
-              Bạn đã tham gia lớp học này.
-            </p>
-          </Card>
-        ))}
-      </div>
-    );
-  };
-
-  const renderSearchResults = (classes: ClassroomSummaryResponse[]) => {
-    if (classes.length === 0) {
-      return (
-        <div className="text-sm text-gray-500">
-          Không tìm thấy lớp phù hợp. Hãy thử từ khóa khác.
-        </div>
-      );
-    }
-
-    return (
-      <div className="space-y-3">
-        {classes.map((classroom) => {
-          const hasJoined = joinedClassrooms.some((joined) => joined.id === classroom.id);
-          return (
-            <Card key={classroom.id} className="p-4 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-              <div>
-                <h3 className="text-lg font-semibold text-gray-900">{classroom.name}</h3>
-                <p className="text-sm text-gray-600">
-                  Giáo viên: {classroom.teacherName ?? 'Đang cập nhật'}
-                </p>
-                <p className="text-sm text-gray-600">
-                  Khối lớp: {classroom.gradeName ?? 'Chưa phân loại'}
-                </p>
-                <p className="text-sm text-gray-600">
-                  Sĩ số: {classroom.studentsCount ?? 0}
-                  {classroom.maxStudents ? ` / ${classroom.maxStudents}` : ''}
-                </p>
-              </div>
-              <div>
-                <Button
-                  onClick={() => handleOpenJoin(classroom)}
-                  disabled={hasJoined}
-                  className="w-full md:w-auto"
-                >
-                  {hasJoined ? 'Đã tham gia' : 'Tham gia lớp'}
-                </Button>
-              </div>
-            </Card>
-          );
-        })}
-      </div>
-    );
-  };
 
   if (isLoading) {
     return (
@@ -328,119 +195,6 @@ export const HomePage: React.FC = () => {
           </div>
         </div>
       </section>
-
-      {/* Student Classroom Section */}
-      {isStudent && (
-        <section className="py-16 bg-white">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-12">
-            <div className="bg-gray-50 border border-gray-200 rounded-2xl p-6 md:p-8 shadow-sm">
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-6">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-900">Tìm kiếm lớp học</h2>
-                  <p className="text-sm text-gray-600 mt-2">
-                    Nhập tên lớp do giáo viên cung cấp, sau đó nhập mật khẩu để tham gia.
-                  </p>
-                </div>
-                <form onSubmit={handleSearch} className="flex flex-col sm:flex-row gap-3 w-full md:w-auto">
-                  <input
-                    type="text"
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="Nhập tên lớp học..."
-                    className="flex-1 px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500"
-                  />
-                  <Button type="submit" disabled={loading}>
-                    {loading ? 'Đang tìm...' : 'Tìm kiếm'}
-                  </Button>
-                </form>
-              </div>
-              {error && (
-                <div className="mt-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex justify-between">
-                  <span>{error}</span>
-                  <Button variant="ghost" onClick={clearError} className="text-sm">
-                    Đóng
-                  </Button>
-                </div>
-              )}
-              {searchTerm && (
-                <div className="mt-6">
-                  <h3 className="text-lg font-semibold text-gray-900 mb-3">Kết quả tìm kiếm</h3>
-                  {loading ? (
-                    <div className="text-gray-500 text-sm">Đang tải kết quả...</div>
-                  ) : (
-                    renderSearchResults(searchResults)
-                  )}
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h2 className="text-2xl font-bold text-gray-900">Lớp học của bạn</h2>
-                <Button variant="outline" onClick={() => fetchJoined()}>
-                  Làm mới
-                </Button>
-              </div>
-              {loading && joinedClassrooms.length === 0 ? (
-                <div className="bg-white border border-gray-200 rounded-xl p-6 text-center text-gray-500">
-                  Đang tải lớp học đã tham gia...
-                </div>
-              ) : (
-                renderJoinedClasses(joinedClassrooms)
-              )}
-            </div>
-          </div>
-        </section>
-      )}
-
-      {/* Join Modal */}
-      {showJoinModal && selectedClass && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-40">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full">
-            <form onSubmit={handleJoin}>
-              <div className="px-6 py-4 border-b border-gray-200">
-                <h2 className="text-lg font-semibold text-gray-900">
-                  Tham gia lớp {selectedClass.name}
-                </h2>
-              </div>
-              <div className="px-6 py-4 space-y-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Mật khẩu lớp học
-                  </label>
-                  <input
-                    type="password"
-                    value={joinPassword}
-                    onChange={(event) => setJoinPassword(event.target.value)}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
-                    required
-                    minLength={6}
-                  />
-                  <p className="text-xs text-gray-500 mt-1">
-                    Vui lòng nhập mật khẩu do giáo viên cung cấp để tham gia lớp.
-                  </p>
-                </div>
-              </div>
-              <div className="px-6 py-4 border-t border-gray-200 flex justify-end gap-3">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => {
-                    setShowJoinModal(false);
-                    setSelectedClass(null);
-                    setJoinPassword('');
-                  }}
-                >
-                  Hủy
-                </Button>
-                <Button type="submit" disabled={loading}>
-                  {loading ? 'Đang xử lý...' : 'Tham gia lớp'}
-                </Button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       {/* Stats Section */}
       <section className="py-16 bg-white">
