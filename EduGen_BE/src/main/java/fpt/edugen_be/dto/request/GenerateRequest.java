@@ -7,8 +7,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class GenerateRequest {
-    private int grade;
-    private String topic;
+    private Long gradeId;
+    private Long lessonId;
     private String difficulty;
     private int count;
     private QuestionTypeEnums questionType;

@@ -1,17 +1,23 @@
 package fpt.edugen_be.serviceimpl;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import fpt.edugen_be.config.GeminiConfig;
+import org.springframework.ai.chat.client.ChatClient;
 import fpt.edugen_be.constant.GeminiConstant;
 import fpt.edugen_be.dto.request.GenerateRequest;
 import fpt.edugen_be.dto.request.option.CreationOptionRequest;
 import fpt.edugen_be.dto.request.question.CreationQuestionRequest;
+import fpt.edugen_be.dto.response.gemini.GeminiOptionResponse;
+import fpt.edugen_be.dto.response.gemini.GeminiQuestionResponse;
 import fpt.edugen_be.entity.Level;
 import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.service.GeminiService;
+import fpt.edugen_be.service.GradeService;
+import fpt.edugen_be.service.LessonService;
 import fpt.edugen_be.service.LevelService;
 import fpt.edugen_be.service.QuestionService;
 import jakarta.transaction.Transactional;
@@ -20,7 +26,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 
 @Service
@@ -30,23 +38,35 @@ import java.util.concurrent.atomic.AtomicInteger;
 public class GeminiServiceImpl implements GeminiService {
 
     private final ObjectMapper objectMapper = new ObjectMapper();
-    private final GeminiConfig geminiConfig;
+    private final ChatClient.Builder chatClientBuilder;
     private final QuestionService questionService;
     private final LevelService levelService;
+    private final GradeService gradeService;
+    private final LessonService lessonService;
 
     @Override
     public void generateAndSaveQuestion(GenerateRequest generateRequest) {
+        // Validate và lấy Grade từ gradeId qua service
+        var gradeResponse = gradeService.getById(generateRequest.getGradeId());
+        
+        // Validate và lấy Lesson từ lessonId qua service
+        var lessonResponse = lessonService.getById(generateRequest.getLessonId());
+        
+        // Lấy Level từ difficulty
         Level level = levelService.findLevelByName(generateRequest.getDifficulty());
-
         if (level == null) {
             throw new IllegalArgumentException(
                     GeminiConstant.MESSAGE_LEVEL_NOT_FOUND.formatted(generateRequest.getDifficulty())
             );
         }
 
+        // Lấy grade level (int) và lesson name (topic) từ DTO responses
+        int gradeLevel = gradeResponse.getGradeLevel();
+        String topic = lessonResponse.getLessonName();
+
         AtomicInteger successCount = new AtomicInteger(0);
         for (int i = 1; i <= generateRequest.getCount(); i++) {
-            boolean success = retryGenerate(i, generateRequest.getGrade(), generateRequest.getTopic(), level.getId(), successCount, generateRequest);
+            boolean success = retryGenerate(i, gradeLevel, topic, level.getId(), successCount, generateRequest);
             if (!success) {
                 log.warn(GeminiConstant.LOG_WARN_SKIP_AFTER_RETRIES, i, GeminiConstant.MAX_RETRIES);
             }
@@ -58,164 +78,305 @@ public class GeminiServiceImpl implements GeminiService {
     private boolean retryGenerate(int index, int grade, String topic, Long levelId, AtomicInteger successCount, GenerateRequest generateRequest) {
         QuestionTypeEnums questionType = generateRequest.getQuestionType();
 
+        // Format prompt với grade được lặp lại 3 lần: 1 lần cho lớp, 2 lần cho format "(Khối X)"
         String prompt = (questionType == QuestionTypeEnums.ESSAY
                 ? GeminiConstant.PROMPT_ESSAY
                 : GeminiConstant.PROMPT_MULTIPLE_CHOICE)
-                .formatted(grade, topic, index);
+                .formatted(grade, topic, grade, grade, index, grade);
 
         for (int attempt = 1; attempt <= GeminiConstant.MAX_RETRIES; attempt++) {
             try {
-                String rawResponse = geminiConfig.generateContent(prompt);
-                log.debug("Gemini raw #{} (lần {}, loại {}): {}", index, attempt, questionType, rawResponse);
+                log.debug(GeminiConstant.LOG_DEBUG_START_GENERATE, index, attempt, GeminiConstant.MAX_RETRIES);
+                
+                ChatClient chatClient = chatClientBuilder.build();
+                String rawResponse = chatClient.prompt()
+                        .user(prompt)
+                        .call()
+                        .content();
+                
+                log.debug(GeminiConstant.LOG_DEBUG_RAW_RESPONSE, index, attempt, questionType, rawResponse);
 
-                CreationQuestionRequest request = parseAndBuildRequest(rawResponse, levelId, generateRequest);
-                questionService.addQuestion(request);
-                log.info(GeminiConstant.LOG_INFO_GENERATE_SUCCESS, index, grade, topic);
-                successCount.incrementAndGet();
-                return true;
+                // Parse và build request - chỉ tạo 1 câu hỏi từ response
+                CreationQuestionRequest request = parseAndBuildRequest(rawResponse, levelId, generateRequest, grade);
+                
+                log.debug(GeminiConstant.LOG_DEBUG_PARSE_SUCCESS, index, request.getQuestionText() != null ? request.getQuestionText().length() : 0);
+                
+                // Chỉ gọi addQuestion 1 lần
+                boolean added = questionService.addQuestion(request);
+                
+                if (added) {
+                    log.info(GeminiConstant.LOG_INFO_GENERATE_SUCCESS, index, grade, topic);
+                    successCount.incrementAndGet();
+                    return true; // Thoát ngay khi thành công, không retry nữa
+                } else {
+                    log.warn(GeminiConstant.LOG_WARN_ADD_QUESTION_FAILED, index);
+                }
             } catch (Exception e) {
                 log.warn(GeminiConstant.LOG_WARN_RETRY_FAILED, attempt, index, e.getMessage());
+                log.warn(GeminiConstant.LOG_WARN_EXCEPTION_DETAILS, e.getClass().getSimpleName(), e);
+                
                 if (attempt == GeminiConstant.MAX_RETRIES) {
                     log.error(GeminiConstant.LOG_ERROR_TOTAL_FAILURE, index, GeminiConstant.MAX_RETRIES, e);
                 }
+                
+                // Nếu không phải lần retry cuối, tiếp tục retry
+                // Nếu là lần cuối, return false
             }
         }
         return false;
     }
 
-    // GIỮ NGUYÊN @Override - KHÔNG ĐỘNG VÀO
     @Override
     public CreationQuestionRequest parseAndBuildRequest(String json, Long levelId) {
-        throw new UnsupportedOperationException("Use the overloaded method with GenerateRequest");
+        throw new UnsupportedOperationException(GeminiConstant.MESSAGE_UNSUPPORTED_OPERATION);
     }
 
-    // MỚI: method nội bộ, xử lý theo questionType
-    private CreationQuestionRequest parseAndBuildRequest(String json, Long levelId, GenerateRequest generateRequest) {
-        QuestionTypeEnums questionType = generateRequest.getQuestionType();
-        JsonNode root = parseJson(json, questionType);
 
-        String questionText = getText(root, "questionText", GeminiConstant.MESSAGE_EMPTY_QUESTION);
-        String explanationText = getText(root, "explanationText", GeminiConstant.MESSAGE_EMPTY_EXPLANATION);
+    private CreationQuestionRequest parseAndBuildRequest(String json, Long levelId, GenerateRequest generateRequest, int gradeLevel) {
+        QuestionTypeEnums questionType = generateRequest.getQuestionType();
+        
+        // Parse JSON thành DTO
+        GeminiQuestionResponse response = parseJsonResponse(json, questionType);
+        
+        // Đảm bảo questionText có format "(Khối X) " ở đầu
+        String questionText = response.getQuestionText().trim();
+        String gradePrefix = String.format(GeminiConstant.GRADE_PREFIX_FORMAT, gradeLevel);
+        if (!questionText.startsWith(GeminiConstant.GRADE_PREFIX_START)) {
+            // Nếu không có "(Khối", thêm vào đầu
+            questionText = gradePrefix + questionText;
+            log.debug(GeminiConstant.LOG_DEBUG_ADD_GRADE_PREFIX, gradeLevel);
+        } else if (!questionText.startsWith(gradePrefix)) {
+            // Nếu có "(Khối" nhưng không đúng số, thay thế
+            int startIdx = questionText.indexOf(GeminiConstant.GRADE_PREFIX_CLOSING_PARENTHESIS);
+            if (startIdx > 0) {
+                questionText = gradePrefix + questionText.substring(startIdx + 1).trim();
+                log.debug(GeminiConstant.LOG_DEBUG_FIX_GRADE_PREFIX, gradeLevel);
+            }
+        }
+        
+        // Build CreationQuestionRequest từ DTO
         List<CreationOptionRequest> options = new ArrayList<>();
-        if (questionType == QuestionTypeEnums.MULTIPLE_CHOICE) {
-            options = parseOptions(root.path("options"), explanationText);
+        if (questionType == QuestionTypeEnums.MULTIPLE_CHOICE && response.getOptions() != null) {
+            options = parseOptionsFromDto(response.getOptions(), response.getExplanationText());
         }
 
         return CreationQuestionRequest.builder()
                 .questionType(questionType.name())
                 .questionText(questionText)
-                .explanationText(explanationText)
+                .explanationText(response.getExplanationText().trim())
                 .imgUrl(null)
                 .levelId(levelId)
+                .gradeId(generateRequest.getGradeId()) // Set gradeId từ GenerateRequest (đã validate ở trên)
+                .lessonId(generateRequest.getLessonId()) // Set lessonId từ GenerateRequest (đã validate ở trên)
                 .creationOptionRequests(options)
                 .build();
     }
-
-    private JsonNode parseJson(String json, QuestionTypeEnums questionType) {
+    
+    // Parse JSON response từ Gemini và convert thành DTO
+    private GeminiQuestionResponse parseJsonResponse(String json, QuestionTypeEnums questionType) {
         try {
             String cleaned = cleanJsonResponse(json);
-            log.debug("JSON đã làm sạch: {}", cleaned);
+            log.debug(GeminiConstant.LOG_DEBUG_JSON_CLEANED, cleaned);
 
-            if (cleaned.isBlank()) throw new IllegalArgumentException(GeminiConstant.MESSAGE_JSON_EMPTY);
-
-            JsonNode node = objectMapper.readTree(cleaned);
-            log.debug("JSON parsed thành công: questionText={}, explanationText={}, có options={}",
-                    node.has("questionText"),
-                    node.has("explanationText"),
-                    node.has("options"));
-
-            // Log toàn bộ JSON để debug
-            log.debug("JSON Node content: {}", node.toString());
-
-            // Fix options nếu là object { "A": "...", "B": "..." }
-            JsonNode optionsNode = node.path("options");
-            if (optionsNode.isObject()) {
-                List<JsonNode> fixed = new ArrayList<>();
-                optionsNode.fields().forEachRemaining(entry -> {
-                    String key = entry.getKey();
-                    String value = entry.getValue().asText();
-                    JsonNode opt = objectMapper.createObjectNode()
-                            .put("text", key + ". " + value)
-                            .put("isCorrect", false);
-                    fixed.add(opt);
-                });
-                ((ObjectNode) node).set("options", objectMapper.valueToTree(fixed));
+            if (cleaned.isBlank()) {
+                throw new IllegalArgumentException(GeminiConstant.MESSAGE_JSON_EMPTY);
             }
 
-            // Validate theo loại
-            if (!node.has("questionText") || node.path("questionText").asText("").isBlank()) {
-                log.error("❌ JSON thiếu questionText hoặc rỗng. Node: {}", node);
-                throw new IllegalArgumentException("Gemini thiếu field 'questionText' trong JSON");
+            // Parse thành JsonNode để kiểm tra xem có phải array không
+            JsonNode rootNode = objectMapper.readTree(cleaned);
+            
+            // Nếu response là array, chỉ lấy phần tử đầu tiên
+            if (rootNode.isArray()) {
+                log.warn(GeminiConstant.LOG_WARN_ARRAY_RESPONSE, rootNode.size());
+                if (rootNode.isEmpty()) {
+                    throw new IllegalArgumentException(GeminiConstant.MESSAGE_EMPTY_ARRAY);
+                }
+                rootNode = rootNode.get(0);
             }
-            if (!node.has("explanationText") || node.path("explanationText").asText("").isBlank()) {
-                log.error("❌ JSON thiếu explanationText hoặc rỗng. Node: {}", node);
-                throw new IllegalArgumentException("Gemini thiếu field 'explanationText' trong JSON");
-            }
-            if (questionType == QuestionTypeEnums.MULTIPLE_CHOICE && !node.has("options")) {
-                log.error("❌ Trắc nghiệm thiếu options. Node: {}", node);
-                throw new IllegalArgumentException("Trắc nghiệm phải có field 'options'");
-            }
-            if (questionType == QuestionTypeEnums.MULTIPLE_CHOICE && !node.path("options").isArray()) {
-                log.error("❌ options không phải mảng. Node: {}", node);
-                throw new IllegalArgumentException("Field 'options' phải là mảng");
-            }
-
-            return node;
+            
+            // Fix options nếu cần
+            fixOptionsIfNeeded(rootNode);
+            
+            // Deserialize thành DTO
+            GeminiQuestionResponse response = objectMapper.treeToValue(rootNode, GeminiQuestionResponse.class);
+            validateResponse(response, questionType);
+            return response;
         } catch (JsonProcessingException e) {
             log.error(GeminiConstant.LOG_ERROR_PARSE_JSON, json);
             throw new IllegalArgumentException(GeminiConstant.MESSAGE_JSON_INVALID.formatted(e.getMessage()), e);
         }
     }
+    
+
+    private void validateResponse(GeminiQuestionResponse response, QuestionTypeEnums questionType) {
+        if (response.getQuestionText() == null || response.getQuestionText().isBlank()) {
+            throw new IllegalArgumentException(GeminiConstant.MESSAGE_EMPTY_QUESTION);
+        }
+        
+        if (response.getExplanationText() == null || response.getExplanationText().isBlank()) {
+            throw new IllegalArgumentException(GeminiConstant.MESSAGE_EMPTY_EXPLANATION);
+        }
+        
+        if (questionType == QuestionTypeEnums.MULTIPLE_CHOICE 
+                && (response.getOptions() == null || response.getOptions().isEmpty())) {
+            throw new IllegalArgumentException(GeminiConstant.MESSAGE_OPTIONS_EMPTY);
+        }
+    }
+
+    
+    // Fix options nếu là object { "A": "...", "B": "..." } thành array - sử dụng DTO
+    private void fixOptionsIfNeeded(JsonNode node) {
+        JsonNode optionsNode = node.get(GeminiConstant.JSON_FIELD_OPTIONS);
+        if (optionsNode != null && optionsNode.isObject() && !optionsNode.isEmpty()) {
+            try {
+                // Parse object thành Map<String, String>
+                Map<String, String> optionsMap = objectMapper.convertValue(
+                        optionsNode,
+                        new TypeReference<LinkedHashMap<String, String>>() {}
+                );
+                
+                // Convert Map thành List<GeminiOptionResponse> DTO
+                List<GeminiOptionResponse> optionsList = new ArrayList<>();
+                for (Map.Entry<String, String> entry : optionsMap.entrySet()) {
+                    String key = entry.getKey();
+                    String value = entry.getValue();
+                    GeminiOptionResponse option = GeminiOptionResponse.builder()
+                            .text(key + GeminiConstant.OPTION_SEPARATOR + value)
+                            .isCorrect(false)
+                            .build();
+                    optionsList.add(option);
+                }
+                
+                // Serialize List<GeminiOptionResponse> thành JsonNode array
+                ArrayNode arrayNode = objectMapper.valueToTree(optionsList);
+                ((ObjectNode) node).set(GeminiConstant.JSON_FIELD_OPTIONS, arrayNode);
+                log.debug(GeminiConstant.LOG_DEBUG_FIX_OPTIONS, optionsList.size());
+            } catch (Exception e) {
+                log.error(GeminiConstant.LOG_ERROR_FIX_OPTIONS, e.getMessage(), e);
+                throw new IllegalArgumentException(GeminiConstant.LOG_ERROR_CONVERT_OPTIONS, e);
+            }
+        }
+    }
+    
+
+    private List<CreationOptionRequest> parseOptionsFromDto(List<GeminiOptionResponse> options, String fullExplanation) {
+        if (options == null || options.isEmpty()) {
+            throw new IllegalArgumentException(GeminiConstant.MESSAGE_OPTIONS_EMPTY);
+        }
+
+        List<CreationOptionRequest> list = new ArrayList<>();
+        String correctReason = extractCorrectReason(fullExplanation);
+
+        for (GeminiOptionResponse opt : options) {
+            String text = opt.getText();
+            if (text == null || text.isBlank()) continue;
+
+            Boolean isCorrect = opt.getIsCorrect();
+            if (isCorrect == null) isCorrect = false;
+
+            String exp = isCorrect
+                    ? GeminiConstant.EXPLANATION_CORRECT_PREFIX + correctReason
+                    : GeminiConstant.EXPLANATION_WRONG_DEFAULT;
+
+            list.add(CreationOptionRequest.builder()
+                    .optionText(text.trim())
+                    .isCorrect(isCorrect)
+                    .explanationOption(exp)
+                    .build());
+        }
+
+        // Auto-correct nếu không có option nào đúng
+        if (list.stream().noneMatch(CreationOptionRequest::getIsCorrect) && !list.isEmpty()) {
+            CreationOptionRequest first = list.getFirst();
+            first.setIsCorrect(true);
+            first.setExplanationOption(GeminiConstant.EXPLANATION_AUTO_CORRECT);
+        }
+
+        return list;
+    }
+
 
     private String cleanJsonResponse(String raw) {
-        if (raw == null) return "";
-        String s = raw.trim();
+        if (raw == null || raw.isBlank()) return "";
         
-        // Xóa markdown code block
-        if (s.startsWith("```json")) s = s.substring(7);
-        else if (s.startsWith("```")) s = s.substring(3);
-        if (s.endsWith("```")) s = s.substring(0, s.length() - 3);
-        s = s.trim();
+        String s = removeMarkdownCodeBlocks(raw.trim());
+        s = fixUnclosedString(s);
+        s = fixUnclosedBrackets(s);
+        s = fixTrailingCommas(s);
         
-        // Fix string bị cắt ngang (thiếu dấu " đóng)
+        return s;
+    }
+
+    private String removeMarkdownCodeBlocks(String s) {
+        if (s.startsWith(GeminiConstant.MARKDOWN_JSON_START)) {
+            s = s.substring(GeminiConstant.MARKDOWN_JSON_START.length());
+        } else if (s.startsWith(GeminiConstant.MARKDOWN_CODE_START)) {
+            s = s.substring(GeminiConstant.MARKDOWN_CODE_START.length());
+        }
+        
+        if (s.endsWith(GeminiConstant.MARKDOWN_CODE_END)) {
+            s = s.substring(0, s.length() - GeminiConstant.MARKDOWN_CODE_END.length());
+        }
+        
+        return s.trim();
+    }
+
+    private String fixUnclosedString(String s) {
         int quoteCount = 0;
         int lastColon = -1;
+        
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
-            if (c == '"' && (i == 0 || s.charAt(i - 1) != '\\')) {
+            if (c == GeminiConstant.QUOTE_CHAR && (i == 0 || s.charAt(i - 1) != '\\')) {
                 quoteCount++;
             }
-            if (c == ':') lastColon = i;
+            if (c == GeminiConstant.COLON_CHAR) {
+                lastColon = i;
+            }
         }
         
         // Nếu có số lẻ dấu " → đang mở string chưa đóng
-        if (quoteCount % 2 != 0) {
-            // Nếu có dấu : gần đây → đang trong giá trị
-            if (lastColon > 0 && lastColon > s.lastIndexOf('"')) {
-                s += "\""; // Đóng string
-            }
+        if (quoteCount % 2 != 0 && lastColon > 0 && lastColon > s.lastIndexOf(GeminiConstant.QUOTE_CHAR)) {
+            s += GeminiConstant.QUOTE_CHAR;
         }
         
-        // Fix object/array chưa đóng
-        int open = count(s, '{');
-        int close = count(s, '}');
-        int ob = count(s, '[');
-        int cb = count(s, ']');
+        return s;
+    }
+
+    private String fixUnclosedBrackets(String s) {
+        int openBraces = count(s, GeminiConstant.BRACE_OPEN);
+        int closeBraces = count(s, GeminiConstant.BRACE_CLOSE);
+        int openBrackets = count(s, GeminiConstant.BRACKET_OPEN);
+        int closeBrackets = count(s, GeminiConstant.BRACKET_CLOSE);
         
-        // Đóng array trước, object sau
-        while (ob > cb) {
-            s += "]";
-            cb++;
+        int missingBrackets = openBrackets - closeBrackets;
+        int missingBraces = openBraces - closeBraces;
+        
+        if (missingBrackets == 0 && missingBraces == 0) {
+            return s;
         }
-        while (open > close) {
-            s += "}";
-            close++;
+        
+        // Đóng array trước, object sau - sử dụng StringBuilder để tránh string concatenation trong loop
+        int totalMissing = missingBrackets + missingBraces;
+        StringBuilder sb = new StringBuilder(s.length() + totalMissing);
+        sb.append(s);
+        for (int i = 0; i < missingBrackets; i++) {
+            sb.append(GeminiConstant.BRACKET_CLOSE);
+        }
+        for (int i = 0; i < missingBraces; i++) {
+            sb.append(GeminiConstant.BRACE_CLOSE);
         }
         
-        // Fix dấu phay thừa cuối cùng
-        if (s.endsWith(",]")) s = s.substring(0, s.length() - 2) + "]";
-        if (s.endsWith(",}")) s = s.substring(0, s.length() - 2) + "}";
-        
+        return sb.toString();
+    }
+
+    private String fixTrailingCommas(String s) {
+        if (s.endsWith(GeminiConstant.TRAILING_COMMA_ARRAY)) {
+            s = s.substring(0, s.length() - GeminiConstant.TRAILING_COMMA_ARRAY.length()) + GeminiConstant.BRACKET_CLOSE;
+        }
+        if (s.endsWith(GeminiConstant.TRAILING_COMMA_OBJECT)) {
+            s = s.substring(0, s.length() - GeminiConstant.TRAILING_COMMA_OBJECT.length()) + GeminiConstant.BRACE_CLOSE;
+        }
         return s;
     }
 
@@ -223,57 +384,11 @@ public class GeminiServiceImpl implements GeminiService {
         return (int) s.chars().filter(ch -> ch == c).count();
     }
 
-    private String getText(JsonNode node, String field, String msg) {
-        String text = node.path(field).asText("").trim();
-        if (text.isBlank()) throw new IllegalArgumentException(msg);
-        return text;
-    }
-
-    private List<CreationOptionRequest> parseOptions(JsonNode optionsNode, String fullExplanation) {
-        if (!optionsNode.isArray() || optionsNode.isEmpty()) {
-            throw new IllegalArgumentException(GeminiConstant.MESSAGE_OPTIONS_EMPTY);
-        }
-
-        List<CreationOptionRequest> list = new ArrayList<>();
-        String correctReason = extractCorrectReason(fullExplanation);
-
-        for (JsonNode opt : optionsNode) {
-            String text = opt.path("text").asText("").trim();
-            boolean isCorrect = opt.path("isCorrect").asBoolean();
-            if (text.isBlank()) continue;
-
-            String exp = isCorrect
-                    ? GeminiConstant.EXPLANATION_CORRECT_PREFIX + correctReason
-                    : GeminiConstant.EXPLANATION_WRONG_DEFAULT;
-
-            exp = truncate(exp, GeminiConstant.MAX_OPTION_EXPLANATION_LENGTH);
-
-            list.add(CreationOptionRequest.builder()
-                    .optionText(text)
-                    .isCorrect(isCorrect)
-                    .explanationOption(exp)
-                    .build());
-        }
-
-        if (list.stream().noneMatch(CreationOptionRequest::getIsCorrect) && !list.isEmpty()) {
-            list.get(0).setIsCorrect(true);
-            list.get(0).setExplanationOption(truncate(
-                    GeminiConstant.EXPLANATION_AUTO_CORRECT,
-                    GeminiConstant.MAX_OPTION_EXPLANATION_LENGTH
-            ));
-        }
-
-        return list;
-    }
 
     private String extractCorrectReason(String full) {
         if (full == null) return "";
-        int idx = full.toLowerCase().indexOf("sai vì");
+        int idx = full.toLowerCase().indexOf(GeminiConstant.EXPLANATION_WRONG_KEYWORD);
         return idx > 0 ? full.substring(0, idx).trim() : full;
     }
 
-    private String truncate(String text, int max) {
-        if (text == null) return "";
-        return text.length() > max ? text.substring(0, max - 3) + "..." : text;
-    }
 }

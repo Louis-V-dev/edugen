@@ -27,10 +27,10 @@ public class QuestionEntity extends BaseEntity {
     @Column(name = "question_type")
     QuestionTypeEnums questionType;
 
-    @Column(name = "question_text")
+    @Column(name = "question_text", columnDefinition = "TEXT")
     String questionText;
 
-    @Column(name = "explaination_text")
+    @Column(name = "explaination_text", columnDefinition = "TEXT")
     String explanationText;
 
     @Column(name = "img_url")

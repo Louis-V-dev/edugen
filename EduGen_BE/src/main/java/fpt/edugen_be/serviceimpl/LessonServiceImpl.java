@@ -53,6 +53,15 @@ public class LessonServiceImpl implements LessonService {
     }
 
     @Override
+    public Lesson getLessonEntityById(Long id) {
+        return lessonRepository.findById(id)
+                .orElseThrow(() -> {
+                    log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, id);
+                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
+                });
+    }
+
+    @Override
     public void create(LessonRequest request) {
         log.info(LessonConstant.LOG_INFO_CREATING_LESSON, request.getLessonName());
 
@@ -183,13 +192,6 @@ public class LessonServiceImpl implements LessonService {
         log.info(LessonConstant.LOG_SUCCESS_RESTORE_LESSON, id);
     }
 
-    private Lesson getLessonEntityById(Long id) {
-        return lessonRepository.findById(id)
-                .orElseThrow(() -> {
-                    log.warn(LessonConstant.LOG_FAILED_LESSON_NOT_FOUND, id);
-                    return new ResourceNotFoundException(LessonConstant.MESSAGE_FAILED_LESSON_NOT_FOUND);
-                });
-    }
 
     private LessonResponse toResponse(Lesson lesson) {
         return LessonResponse.builder()

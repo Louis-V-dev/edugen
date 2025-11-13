@@ -12,6 +12,8 @@ interface QuestionParams {
   keyword?: string;
   page?: number;
   size?: number;
+  questionType?: string;
+  levelId?: number;
 }
 
 export const useQuestions = () => {
@@ -42,6 +44,8 @@ export const useQuestions = () => {
         page: params?.page ?? page ?? 0,
         size: params?.size ?? size ?? 10,
         gradeId: gradeIdParam,
+        questionType: params?.questionType,
+        levelId: params?.levelId,
       };
       
       console.log('Fetching questions with params:', searchParams);

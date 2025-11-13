@@ -38,6 +38,15 @@ public class GradeServiceImpl implements GradeService {
     }
 
     @Override
+    public Grade getGradeEntityById(Long id) {
+        return gradeRepository.findById(id)
+                .orElseThrow(() -> {
+                    log.warn(GradeConstant.LOG_FAILED_GRADE_NOT_FOUND, id);
+                    return new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_INVALID_GRADE_NOT_FOUND);
+                });
+    }
+
+    @Override
     public void create(GradeRequest request) {
         log.info(GradeConstant.LOG_INFO_CREATING_GRADE, request.getGradeName());
 
@@ -83,13 +92,6 @@ public class GradeServiceImpl implements GradeService {
         log.info(GradeConstant.LOG_SUCCESS_RESTORE_GRADE, id);
     }
 
-    private Grade getGradeEntityById(Long id) {
-        return gradeRepository.findById(id)
-                .orElseThrow(() -> {
-                    log.warn(GradeConstant.LOG_FAILED_GRADE_NOT_FOUND, id);
-                    return new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_INVALID_GRADE_NOT_FOUND);
-                });
-    }
 
     private Grade toEntity(GradeRequest request) {
         return Grade.builder()

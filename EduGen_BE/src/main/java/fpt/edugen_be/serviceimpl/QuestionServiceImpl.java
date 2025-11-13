@@ -2,11 +2,14 @@ package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.base.PageResponse;
 import fpt.edugen_be.constant.QuestionConstant;
+import fpt.edugen_be.dto.request.option.UpdationOptionRequest;
 import fpt.edugen_be.dto.request.question.CreationQuestionRequest;
 import fpt.edugen_be.dto.request.question.UpdationQuestionRequest;
 import fpt.edugen_be.dto.response.OptionResponse;
 import fpt.edugen_be.dto.response.QuestionResponse;
 import fpt.edugen_be.dto.response.LevelResponse;
+import fpt.edugen_be.entity.Grade;
+import fpt.edugen_be.entity.Lesson;
 import fpt.edugen_be.entity.Level;
 import fpt.edugen_be.entity.OptionEntity;
 import fpt.edugen_be.entity.QuestionEntity;
@@ -19,22 +22,24 @@ import fpt.edugen_be.repository.OptionRepository;
 import fpt.edugen_be.repository.QuestionOptionRepository;
 import fpt.edugen_be.repository.QuestionRepository;
 import fpt.edugen_be.service.DashboardService;
+import fpt.edugen_be.service.GradeService;
+import fpt.edugen_be.service.LessonService;
 import fpt.edugen_be.service.LevelService;
 import fpt.edugen_be.service.QuestionService;
+import fpt.edugen_be.specification.QuestionSpecification;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
-import jakarta.persistence.criteria.JoinType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.ArrayList;
 import java.util.List;
-import java.util.stream.Collectors;
+import java.util.Objects;
+
 
 @Service
 @RequiredArgsConstructor
@@ -46,6 +51,9 @@ public class QuestionServiceImpl implements QuestionService {
     private final QuestionOptionRepository questionOptionRepository;
     private final LevelRepository levelRepository;
     private final LevelService levelService;
+    private final GradeService gradeService;
+    private final LessonService lessonService;
+
     
     @Lazy
     @Autowired
@@ -55,7 +63,7 @@ public class QuestionServiceImpl implements QuestionService {
     public QuestionResponse getQuestionById(Long id) {
         QuestionEntity questionEntity = getQuestion(id);
 
-        log.info(QuestionConstant.LOG_INFO_SHOWING_QUESTION + id);
+        log.info(QuestionConstant.LOG_INFO_SHOWING_QUESTION, id);
         return getQuestionResponse(questionEntity);
     }
 
@@ -72,47 +80,9 @@ public class QuestionServiceImpl implements QuestionService {
                                                           Long levelId,
                                                           String questionType,
                                                           Pageable pageable) {
-        Specification<QuestionEntity> spec = (root, query, cb) -> {
-            if (query != null) {
-                query.distinct(true);
-            }
-            return cb.isFalse(root.get("isDeleted"));
-        };
+        log.info(QuestionConstant.LOG_INFO_SEARCHING_QUESTIONS, keyword, gradeId, topicId, lessonId, levelId, questionType);
 
-        if (keyword != null && !keyword.isBlank()) {
-            String normalizedKeyword = "%" + keyword.trim().toLowerCase() + "%";
-            spec = spec.and((root, query, cb) ->
-                    cb.like(cb.lower(root.get("questionText")), normalizedKeyword));
-        }
-
-        if (gradeId != null) {
-            spec = spec.and((root, query, cb) ->
-                    cb.equal(root.join("grade", JoinType.LEFT).get("gradeId"), gradeId));
-        }
-
-        if (lessonId != null) {
-            spec = spec.and((root, query, cb) ->
-                    cb.equal(root.join("lesson", JoinType.LEFT).get("id"), lessonId));
-        }
-
-        if (topicId != null) {
-            spec = spec.and((root, query, cb) ->
-                    cb.equal(
-                            root.join("lesson", JoinType.LEFT)
-                                    .join("topic", JoinType.LEFT)
-                                    .get("id"),
-                            topicId));
-        }
-
-        if (levelId != null) {
-            spec = spec.and((root, query, cb) ->
-                    cb.equal(root.join("level").get("id"), levelId));
-        }
-
-        if (questionType != null && !questionType.isBlank()) {
-            QuestionTypeEnums type = validateQuestionType(questionType);
-            spec = spec.and((root, query, cb) -> cb.equal(root.get("questionType"), type));
-        }
+        Specification<QuestionEntity> spec = buildSearchSpecification(keyword, gradeId, topicId, lessonId, levelId, questionType);
 
         Page<QuestionEntity> questionPage = questionRepository.findAll(spec, pageable);
 
@@ -129,6 +99,50 @@ public class QuestionServiceImpl implements QuestionService {
                 .build();
     }
 
+    private Specification<QuestionEntity> buildSearchSpecification(String keyword,
+                                                                   Long gradeId,
+                                                                   Long topicId,
+                                                                   Long lessonId,
+                                                                   Long levelId,
+                                                                   String questionType) {
+        Specification<QuestionEntity> spec = QuestionSpecification.notDeleted();
+
+        Specification<QuestionEntity> keywordSpec = QuestionSpecification.hasKeyword(keyword);
+        if (keywordSpec != null) {
+            spec = spec.and(keywordSpec);
+        }
+
+        Specification<QuestionEntity> gradeSpec = QuestionSpecification.hasGradeId(gradeId);
+        if (gradeSpec != null) {
+            spec = spec.and(gradeSpec);
+        }
+
+        Specification<QuestionEntity> lessonSpec = QuestionSpecification.hasLessonId(lessonId);
+        if (lessonSpec != null) {
+            spec = spec.and(lessonSpec);
+        }
+
+        Specification<QuestionEntity> topicSpec = QuestionSpecification.hasTopicId(topicId);
+        if (topicSpec != null) {
+            spec = spec.and(topicSpec);
+        }
+
+        Specification<QuestionEntity> levelSpec = QuestionSpecification.hasLevelId(levelId);
+        if (levelSpec != null) {
+            spec = spec.and(levelSpec);
+        }
+
+        if (questionType != null && !questionType.isBlank()) {
+            QuestionTypeEnums type = validateQuestionType(questionType);
+            Specification<QuestionEntity> questionTypeSpec = QuestionSpecification.hasQuestionType(type);
+            if (questionTypeSpec != null) {
+                spec = spec.and(questionTypeSpec);
+            }
+        }
+
+        return spec;
+    }
+
     @Override
     public boolean addQuestion(CreationQuestionRequest creationQuestionRequest) {
         // Tạo QuestionEntity và set các field trực tiếp
@@ -143,6 +157,18 @@ public class QuestionServiceImpl implements QuestionService {
         questionEntity.setLevel(level);
         questionEntity.setQuestionType(validateQuestionType(creationQuestionRequest.getQuestionType()));
         
+        // Set grade nếu có gradeId
+        if (creationQuestionRequest.getGradeId() != null) {
+            Grade grade = gradeService.getGradeEntityById(creationQuestionRequest.getGradeId());
+            questionEntity.setGrade(grade);
+        }
+        
+        // Set lesson nếu có lessonId
+        if (creationQuestionRequest.getLessonId() != null) {
+            Lesson lesson = lessonService.getLessonEntityById(creationQuestionRequest.getLessonId());
+            questionEntity.setLesson(lesson);
+        }
+        
         // Set search field for searching - use questionText only
         String searchText = (creationQuestionRequest.getQuestionText() != null ? creationQuestionRequest.getQuestionText() : "");
         questionEntity.setSearch(searchText.trim().toLowerCase());
@@ -154,7 +180,7 @@ public class QuestionServiceImpl implements QuestionService {
         // Lưu question trước
         QuestionEntity savedQuestion = questionRepository.save(questionEntity);
         
-        log.info("Question created successfully with ID: " + savedQuestion.getQuestionId());
+        log.info(QuestionConstant.LOG_SUCCESS_CREATE_QUESTION, savedQuestion.getQuestionId());
 
         // Xử lý quan hệ n-n với Option: Tạo OptionEntity và QuestionOption
         if (creationQuestionRequest.getCreationOptionRequests() != null && 
@@ -168,7 +194,7 @@ public class QuestionServiceImpl implements QuestionService {
                 OptionEntity optionEntity = OptionEntity.builder()
                         .optionText(optionRequest.getOptionText())
                         .explanationOption(optionRequest.getExplanationOption())
-                        .isCorrect(optionRequest.getIsCorrect() != null ? optionRequest.getIsCorrect() : false)
+                        .isCorrect(Objects.requireNonNullElse(optionRequest.getIsCorrect(), false))
                         .orderIndex(orderIndex)
                         .build();
                 optionEntity.setDeleted(false);
@@ -200,82 +226,113 @@ public class QuestionServiceImpl implements QuestionService {
     public boolean updateQuestion(Long id, UpdationQuestionRequest updationQuestionRequest) {
         QuestionEntity questionEntity = getQuestion(id);
 
-        // Set các field trực tiếp từ request
-        questionEntity.setQuestionText(updationQuestionRequest.getQuestionText());
-        questionEntity.setExplanationText(updationQuestionRequest.getExplanationText());
-        questionEntity.setImgUrl(updationQuestionRequest.getImgUrl());
-
-        //Kiểm tra các thuộc tính quan trọng
-        Level level = findLevelById(updationQuestionRequest.getLevelId());
-        questionEntity.setLevel(level);
-        questionEntity.setQuestionType(validateQuestionType(updationQuestionRequest.getQuestionType()));
+        // Update basic fields
+        updateQuestionBasicFields(questionEntity, updationQuestionRequest);
         
-        // Set isDeleted và isActive nếu có
-        if (updationQuestionRequest.getIsDeleted() != null) {
-            questionEntity.setDeleted(updationQuestionRequest.getIsDeleted());
-        }
-        if (updationQuestionRequest.getIsActive() != null) {
-            questionEntity.setActive(updationQuestionRequest.getIsActive());
-        }
+        // Update relationships
+        updateQuestionGrade(questionEntity, updationQuestionRequest.getGradeId());
+        updateQuestionLesson(questionEntity, updationQuestionRequest.getLessonId());
+        updateQuestionStatus(questionEntity, updationQuestionRequest.getIsDeleted(), updationQuestionRequest.getIsActive());
         
-        // Update search field for searching - use questionText only
-        String searchText = (updationQuestionRequest.getQuestionText() != null ? updationQuestionRequest.getQuestionText() : "");
-        questionEntity.setSearch(searchText.trim().toLowerCase());
+        // Update search field
+        updateQuestionSearchField(questionEntity, updationQuestionRequest.getQuestionText());
 
         questionRepository.save(questionEntity);
-        
-        log.info("Question updated successfully with ID: " + id);
 
-        // Xử lý cập nhật quan hệ n-n với Option
-        if (updationQuestionRequest.getUpdationOptionRequests() != null) {
-            // Xóa các QuestionOption cũ
-            questionOptionRepository.deleteByQuestionQuestionId(id);
+        // Update options if provided
+        updateQuestionOptions(questionEntity, id, updationQuestionRequest.getUpdationOptionRequests());
 
-            // Thêm các option mới từ request
-            if (!updationQuestionRequest.getUpdationOptionRequests().isEmpty()) {
-                List<QuestionOption> questionOptions = new ArrayList<>();
-                int orderIndex = 0;
-                
-                for (var updOption : updationQuestionRequest.getUpdationOptionRequests()) {
-                    // Tạo hoặc cập nhật OptionEntity
-                    OptionEntity optionEntity = OptionEntity.builder()
-                            .optionText(updOption.getOptionText())
-                            .explanationOption(updOption.getExplanationOption())
-                            .isCorrect(updOption.getIsCorrect())
-                            .orderIndex(orderIndex)
-                            .build();
-                    // Set các field từ BaseEntity
-                    optionEntity.setDeleted(updOption.getIsDeleted() != null ? updOption.getIsDeleted() : false);
-                    optionEntity.setActive(updOption.getIsActive() != null ? updOption.getIsActive() : true);
-                    OptionEntity savedOption = optionRepository.save(optionEntity);
-
-                    // Tạo QuestionOption join entity
-                    QuestionOption questionOption = QuestionOption.builder()
-                            .question(questionEntity)
-                            .option(savedOption)
-                            .orderIndex(orderIndex)
-                            .build();
-                    questionOption.setDeleted(false);
-                    questionOption.setActive(true);
-                    
-                    questionOptions.add(questionOption);
-                    orderIndex++;
-                }
-                
-                questionOptionRepository.saveAll(questionOptions);
-            }
-        }
-
-        log.info(QuestionConstant.LOG_INFO_UPDATING_QUESTION + id);
+        log.info(QuestionConstant.LOG_SUCCESS_UPDATE_QUESTION, id);
         dashboardService.triggerDashboardUpdate();
         return true;
+    }
+
+    private void updateQuestionBasicFields(QuestionEntity questionEntity, UpdationQuestionRequest request) {
+        questionEntity.setQuestionText(request.getQuestionText());
+        questionEntity.setExplanationText(request.getExplanationText());
+        questionEntity.setImgUrl(request.getImgUrl());
+        
+        Level level = findLevelById(request.getLevelId());
+        questionEntity.setLevel(level);
+        questionEntity.setQuestionType(validateQuestionType(request.getQuestionType()));
+    }
+
+    private void updateQuestionGrade(QuestionEntity questionEntity, Long gradeId) {
+        Grade grade = gradeId != null ? gradeService.getGradeEntityById(gradeId) : null;
+        questionEntity.setGrade(grade);
+    }
+
+    private void updateQuestionLesson(QuestionEntity questionEntity, Long lessonId) {
+        Lesson lesson = lessonId != null ? lessonService.getLessonEntityById(lessonId) : null;
+        questionEntity.setLesson(lesson);
+    }
+
+    private void updateQuestionStatus(QuestionEntity questionEntity, Boolean isDeleted, Boolean isActive) {
+        if (isDeleted != null) {
+            questionEntity.setDeleted(isDeleted);
+        }
+        if (isActive != null) {
+            questionEntity.setActive(isActive);
+        }
+    }
+
+    private void updateQuestionSearchField(QuestionEntity questionEntity, String questionText) {
+        String searchText = Objects.requireNonNullElse(questionText, "");
+        questionEntity.setSearch(searchText.trim().toLowerCase());
+    }
+
+    private void updateQuestionOptions(QuestionEntity questionEntity, Long questionId, List<UpdationOptionRequest> updationOptionRequests) {
+        if (updationOptionRequests == null || updationOptionRequests.isEmpty()) {
+            return;
+        }
+
+        // Xóa các QuestionOption cũ
+        questionOptionRepository.deleteByQuestionQuestionId(questionId);
+
+        // Thêm các option mới từ request
+        List<QuestionOption> questionOptions = new ArrayList<>();
+        int orderIndex = 0;
+        
+        for (var updOption : updationOptionRequests) {
+            OptionEntity optionEntity = buildOptionEntity(updOption, orderIndex);
+            OptionEntity savedOption = optionRepository.save(optionEntity);
+
+            QuestionOption questionOption = buildQuestionOption(questionEntity, savedOption, orderIndex);
+            questionOptions.add(questionOption);
+            orderIndex++;
+        }
+        
+        questionOptionRepository.saveAll(questionOptions);
+    }
+
+    private OptionEntity buildOptionEntity(UpdationOptionRequest updOption, int orderIndex) {
+        OptionEntity optionEntity = OptionEntity.builder()
+                .optionText(updOption.getOptionText())
+                .explanationOption(updOption.getExplanationOption())
+                .isCorrect(updOption.getIsCorrect())
+                .orderIndex(orderIndex)
+                .build();
+        optionEntity.setDeleted(Objects.requireNonNullElse(updOption.getIsDeleted(), false));
+        optionEntity.setActive(Objects.requireNonNullElse(updOption.getIsActive(), true));
+        return optionEntity;
+    }
+
+    private QuestionOption buildQuestionOption(QuestionEntity questionEntity, OptionEntity optionEntity, int orderIndex) {
+        QuestionOption questionOption = QuestionOption.builder()
+                .question(questionEntity)
+                .option(optionEntity)
+                .orderIndex(orderIndex)
+                .build();
+        questionOption.setDeleted(false);
+        questionOption.setActive(true);
+        return questionOption;
     }
 
     @Override
     public boolean deleteQuestion(Long id) {
         QuestionEntity questionEntity = getQuestion(id);
         questionEntity.setDeleted(true);
-        log.info(QuestionConstant.LOG_INFO_DELETING_QUESTION + id);
+        log.info(QuestionConstant.LOG_INFO_DELETING_QUESTION, id);
         questionRepository.save(questionEntity);
         dashboardService.triggerDashboardUpdate();
         return true;
@@ -296,7 +353,7 @@ public class QuestionServiceImpl implements QuestionService {
             throw new ResourceNotFoundException(QuestionConstant.MESSAGE_FAILED_QUESTION_NOT_FOUND);
         }
         questionEntity.setDeleted(false);
-        log.info("Khôi phục câu hỏi: {}", id);
+        log.info(QuestionConstant.LOG_SUCCESS_RESTORE_QUESTION, id);
         questionRepository.save(questionEntity);
         dashboardService.triggerDashboardUpdate();
         return true;
@@ -305,7 +362,7 @@ public class QuestionServiceImpl implements QuestionService {
     private QuestionEntity getQuestion(Long id) {
         QuestionEntity questionEntity = questionRepository.findByQuestionIdAndIsDeletedFalse(id);
         if(questionEntity == null) {
-            log.warn(QuestionConstant.LOG_FAILED_QUESTION_NOT_FOUND + id);
+            log.warn(QuestionConstant.LOG_FAILED_QUESTION_NOT_FOUND, id);
             throw new ResourceNotFoundException(QuestionConstant.MESSAGE_FAILED_QUESTION_NOT_FOUND);
         }
         return questionEntity;
@@ -335,6 +392,18 @@ public class QuestionServiceImpl implements QuestionService {
             questionResponse.setLevel(levelResponse);
         }
 
+        // Map Grade entity sang gradeId và gradeName
+        if (questionEntity.getGrade() != null) {
+            questionResponse.setGradeId(questionEntity.getGrade().getGradeId());
+            questionResponse.setGradeName(questionEntity.getGrade().getGradeName());
+        }
+
+        // Map Lesson entity sang lessonId và lessonName
+        if (questionEntity.getLesson() != null) {
+            questionResponse.setLessonId(questionEntity.getLesson().getId());
+            questionResponse.setLessonName(questionEntity.getLesson().getLessonName());
+        }
+
         // Lấy options từ quan hệ n-n thông qua QuestionOption
         List<QuestionOption> questionOptions = questionOptionRepository
                 .findByQuestionQuestionId(questionEntity.getQuestionId());
@@ -348,7 +417,7 @@ public class QuestionServiceImpl implements QuestionService {
                 })
                 .map(QuestionOption::getOption)
                 .map(this::toOptionResponse)
-                .collect(Collectors.toList());
+                .toList();
         
         questionResponse.setOptions(optionResponses);
         return questionResponse;
@@ -373,23 +442,23 @@ public class QuestionServiceImpl implements QuestionService {
         try {
             return QuestionTypeEnums.valueOf(value.toUpperCase());
         } catch (IllegalArgumentException | NullPointerException e) {
-            log.warn(QuestionConstant.LOG_FAILED_INVALID_QUESTION_TYPE + value);
+            log.warn(QuestionConstant.LOG_FAILED_INVALID_QUESTION_TYPE, value);
             throw new EntityValidationException(QuestionConstant.MESSAGE_FAILED_INVALID_QUESTION_TYPE);
         }
     }
 
     private Level findLevelById(Long levelId) {
         if (levelId == null) {
-            throw new EntityValidationException("Level ID không được để trống");
+            throw new EntityValidationException(QuestionConstant.MESSAGE_FAILED_LEVEL_ID_EMPTY);
         }
         Level level = levelRepository.findById(levelId)
                 .orElseThrow(() -> {
-                    log.warn(QuestionConstant.LOG_FAILED_INVALID_LEVEL + levelId);
-                    return new EntityValidationException("Level không tồn tại với ID: " + levelId);
+                    log.warn(QuestionConstant.LOG_FAILED_INVALID_LEVEL, levelId);
+                    return new EntityValidationException(String.format(QuestionConstant.MESSAGE_FAILED_LEVEL_NOT_FOUND, levelId));
                 });
         
         if (level.isDeleted()) {
-            throw new EntityValidationException("Level đã bị xóa: " + levelId);
+            throw new EntityValidationException(String.format(QuestionConstant.MESSAGE_FAILED_LEVEL_DELETED, levelId));
         }
         
         return level;

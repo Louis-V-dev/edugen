@@ -36,13 +36,17 @@ spring:
         jdbc:
           time_zone: Asia/Ho_Chi_Minh
     defer-datasource-initialization: true
+  ai:
+    openai:
+      api-key: ${GEMINI_API_KEY}
+      chat:
+        base-url: https://generativelanguage.googleapis.com
+        completions-path: /v1beta/openai/chat/completions
+        options:
+          model: gemini-2.0-flash
+          temperature: 0.7
 
 gemini:
-  api-key: ${GEMINI_API_KEY}
-  model: gemini-2.5-flash
-  temperature: 0.7
-  max-output-tokens: 1024
-  top-p: 0.95
   retry-attempts: 10
   retry-delay-ms: 5000
   retry-multiplier: 2.0

@@ -18,6 +18,9 @@ public class QuestionConstant {
     public static final String MESSAGE_FAILED_CREATE_QUESTION = "Tạo câu hỏi thất bại";
     public static final String MESSAGE_FAILED_UPDATE_QUESTION = "Cập nhật câu hỏi thất bại";
     public static final String MESSAGE_FAILED_DELETE_QUESTION = "Xóa câu hỏi thất bại";
+    public static final String MESSAGE_FAILED_LEVEL_ID_EMPTY = "Level ID không được để trống";
+    public static final String MESSAGE_FAILED_LEVEL_NOT_FOUND = "Level không tồn tại với ID: %d";
+    public static final String MESSAGE_FAILED_LEVEL_DELETED = "Level đã bị xóa: %d";
 
     // Success Message
     public static final String MESSAGE_SUCCESS_CREATE_QUESTION = "Tạo câu hỏi thành công";
@@ -49,4 +52,6 @@ public class QuestionConstant {
     public static final String LOG_SUCCESS_DELETE_QUESTION = "Question deleted successfully: {}";
     public static final String LOG_SUCCESS_VALID_QUESTION_TYPE = "Valid question type: {}";
     public static final String LOG_SUCCESS_VALID_LEVEL = "Valid question level: {}";
+    public static final String LOG_SUCCESS_RESTORE_QUESTION = "Question restored successfully: {}";
+    public static final String LOG_INFO_SEARCHING_QUESTIONS = "Searching questions with keyword: {}, gradeId: {}, topicId: {}, lessonId: {}, levelId: {}, questionType: {}";
 }
