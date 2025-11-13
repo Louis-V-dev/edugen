@@ -89,6 +89,18 @@ export const walletService = {
     );
     return response;
   },
+
+  /**
+   * Teacher: Mua token AI
+   * POST /api/wallet/purchase-tokens
+   */
+  purchaseTokens: async (tokens: number, description?: string) => {
+    const response = await apiClient.post<ApiResponse<UserWallet>>(
+      `${API_BASE}/purchase-tokens`,
+      { tokens, description }
+    );
+    return response;
+  },
 };
 
 
