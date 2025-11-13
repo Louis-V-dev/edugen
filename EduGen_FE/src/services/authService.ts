@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../constants/apiConstants';
-import { LOGIN, REGISTER, LOGOUT } from '../constants/authConstant';
+import { AUTH_BASE_PATH, LOGIN, REGISTER, LOGOUT } from '../constants/authConstant';
 import type {
   LoginRequest,
   LoginResponse,
@@ -10,7 +10,7 @@ import type {
 import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
-const API_BASE = `${API_BASE_URL}/auth`;
+const API_BASE = `${API_BASE_URL}${AUTH_BASE_PATH}`;
 
 export const authService = {
   login: async (data: LoginRequest) => {

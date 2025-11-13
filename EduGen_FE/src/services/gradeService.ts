@@ -1,18 +1,18 @@
 import { API_BASE_URL } from '../constants/apiConstants';
-import { GRADES, RESTORE } from '../constants/gradeConstant';
-import type { GradeResponse } from '../types/grade';
+import {
+  GRADES,
+  RESTORE,
+  ERROR_LOAD_GRADE,
+  ERROR_CREATE_GRADE,
+  ERROR_UPDATE_GRADE,
+  ERROR_DELETE_GRADE,
+  ERROR_RESTORE_GRADE,
+} from '../constants/gradeConstant';
+import type { GradeResponse, GradeRequest } from '../types/grade';
 import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
 const API_BASE = `${API_BASE_URL}/${GRADES}`;
-
-export interface GradeRequest {
-  gradeName: string;
-  gradeLevel: number;
-  curriculumType: string;
-  description: string;
-  status: string;
-}
 
 export const gradeService = {
   /**
@@ -50,7 +50,7 @@ export const gradeService = {
       return response.data.data;
     }
     
-    throw new Error(response.data?.message || 'Không thể tải khối lớp');
+    throw new Error(response.data?.message || ERROR_LOAD_GRADE);
   },
 
   /**
@@ -69,7 +69,7 @@ export const gradeService = {
       return response.data.data;
     }
     
-    throw new Error(response.data?.message || 'Không thể tạo khối lớp');
+    throw new Error(response.data?.message || ERROR_CREATE_GRADE);
   },
 
   /**
@@ -88,7 +88,7 @@ export const gradeService = {
       return response.data.data;
     }
     
-    throw new Error(response.data?.message || 'Không thể cập nhật khối lớp');
+    throw new Error(response.data?.message || ERROR_UPDATE_GRADE);
   },
 
   /**
@@ -104,7 +104,7 @@ export const gradeService = {
     }
     
     if (!response.data?.success) {
-      throw new Error(response.data?.message || 'Không thể xóa khối lớp');
+      throw new Error(response.data?.message || ERROR_DELETE_GRADE);
     }
   },
 
@@ -124,7 +124,7 @@ export const gradeService = {
       return response.data.data;
     }
     
-    throw new Error(response.data?.message || 'Không thể khôi phục khối lớp');
+    throw new Error(response.data?.message || ERROR_RESTORE_GRADE);
   },
 };
 

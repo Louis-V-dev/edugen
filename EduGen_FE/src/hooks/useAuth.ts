@@ -11,7 +11,7 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || API_BASE_URL.replace('/a
 const GOOGLE_AUTH_URL = `${BACKEND_URL}/oauth2/authorization/google`;
 
 interface UseAuthOptions {
-  type?: 'admin' | 'client'; // Default: 'admin'
+  type?: 'admin' | 'client'; 
 }
 
 export function useAuth(options: UseAuthOptions = {}) {
@@ -28,13 +28,13 @@ export function useAuth(options: UseAuthOptions = {}) {
         notify.success(response?.data.message || 'Đăng nhập thành công');
 
         // Extract token from response
-        const { token, role } = response.data.data;
-        console.log('Tokens received:', { token, role });
+        const { token, refreshToken, role } = response.data.data;
+        console.log('Tokens received:', { token, refreshToken, role });
         
         // Save to Zustand store
         useAuthStore.getState().setAuth(
           token,
-          null, // refreshToken not provided in login response
+          refreshToken || null,
           {
             username: data.username,
             role: role || 'STUDENT',
@@ -52,7 +52,7 @@ export function useAuth(options: UseAuthOptions = {}) {
         notify.error(response?.data.message || 'Đăng nhập thất bại');
       }
     } catch (error: any) {
-      // Handle both AxiosError and direct error data from interceptor
+ 
       let errorMessage = 'Đăng nhập thất bại';
       
       if (error.response && error.response.data) {
@@ -62,7 +62,7 @@ export function useAuth(options: UseAuthOptions = {}) {
       }
       
       notify.error(errorMessage);
-      throw error; // Re-throw để component có thể xử lý
+      throw error; 
     } finally {
       setIsLoading(false);
     }
@@ -76,14 +76,14 @@ export function useAuth(options: UseAuthOptions = {}) {
       if (response?.data?.success === true && response.data.data) {
         notify.success(response?.data?.message || 'Đăng ký thành công');
 
-        // Extract token from response (register returns token + role)
-        const { token, role } = response.data.data;
-        console.log('Register response received:', { token, role });
+        // Extract token from response (register returns token + refreshToken + role)
+        const { token, refreshToken, role } = response.data.data;
+        console.log('Register response received:', { token, refreshToken, role });
         
         // Save to Zustand store
         useAuthStore.getState().setAuth(
           token,
-          null, // refreshToken not provided in register response
+          refreshToken || null,
           {
             username: data.username,
             email: data.email,
@@ -118,12 +118,11 @@ export function useAuth(options: UseAuthOptions = {}) {
   const logout = async () => {
     setIsLoading(true);
     try {
-      // Get user from store to get userId if needed
-      const user = useAuthStore.getState().user;
+      // Get token from store
       const token = useAuthStore.getState().token;
       
-      if (user?.id && token) {
-        // Call logout API if userId available
+      // Call logout API if token exists
+      if (token) {
         try {
           const logoutData: LogoutRequest = { token };
           const response = await authService.logout(logoutData);

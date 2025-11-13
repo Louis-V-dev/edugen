@@ -2,17 +2,15 @@ package fpt.edugen_be.controller;
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.AuthConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
-import fpt.edugen_be.dto.request.GenerateRequest;
 import fpt.edugen_be.dto.request.LoginRequest;
+import fpt.edugen_be.dto.request.LogoutRequest;
+import fpt.edugen_be.dto.request.RefreshTokenRequest;
 import fpt.edugen_be.dto.response.AuthResponseDTO;
 import fpt.edugen_be.service.AuthService;
-import fpt.edugen_be.service.GeminiService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,17 +23,6 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     private final AuthService authService;
-
-
-    private final GeminiService geminiService;
-
-    @PostMapping("/generate")
-    public ResponseEntity<ApiResponse<String>> generateQuestions(
-            @RequestBody GenerateRequest generateRequest) {
-            geminiService.generateAndSaveQuestion(generateRequest);
-            String message = String.format("Đã gửi yêu cầu tạo %d câu hỏi thành công!", generateRequest.getCount());
-            return ResponseEntity.ok(ApiResponse.success(message));
-    }
 
     @Operation(summary = "Đăng nhập người dùng", description = "Xác thực người dùng và trả về JWT token nếu thành công.")
     @PostMapping("/login")
@@ -56,5 +43,26 @@ public class AuthController {
                         .success(true)
                         .message(AuthConstant.MESSAGE_SUCCESS_REGISTER)
                         .build());
+    }
+
+    @Operation(summary = "Làm mới token", description = "Sử dụng refresh token để lấy access token mới.")
+    @PostMapping("/refresh")
+    public ResponseEntity<ApiResponse<AuthResponseDTO>> refreshToken(@RequestBody RefreshTokenRequest refreshTokenRequest) {
+        return ResponseEntity.ok(ApiResponse.<AuthResponseDTO>builder()
+                .data(authService.refreshToken(refreshTokenRequest))
+                .success(true)
+                .message(AuthConstant.MESSAGE_SUCCESS_REFRESH_TOKEN)
+                .build());
+    }
+
+    @Operation(summary = "Đăng xuất người dùng", description = "Đăng xuất người dùng hiện tại.")
+    @PostMapping("/logout")
+    public ResponseEntity<ApiResponse<String>> logout(@RequestBody LogoutRequest logoutRequest) {
+        authService.logout(logoutRequest);
+        return ResponseEntity.ok(ApiResponse.<String>builder()
+                .data(AuthConstant.MESSAGE_SUCCESS_LOGOUT)
+                .success(true)
+                .message(AuthConstant.MESSAGE_SUCCESS_LOGOUT)
+                .build());
     }
 }

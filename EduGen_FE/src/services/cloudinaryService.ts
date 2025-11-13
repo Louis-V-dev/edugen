@@ -3,7 +3,13 @@ import imageCompression from "browser-image-compression";
 import { apiClient } from "./api";
 import type { ApiResponse } from "../types";
 import { API_BASE_URL } from "../constants/apiConstants";
-
+import {
+  CLOUDINARY_BASE_PATH,
+  ERROR_UPLOAD_IMAGE,
+  ERROR_DELETE_IMAGE,
+  IMAGE_MAX_SIZE_MB,
+  IMAGE_MAX_WIDTH_OR_HEIGHT,
+} from "../constants/cloudinaryConstant";
 
 const CLOUDINARY_URL = import.meta.env.VITE_CLOUDINARY_URL;
 const CLOUDINARY_PRESET = import.meta.env.VITE_CLOUDINARY_PRESET;
@@ -17,8 +23,8 @@ export const CloudinaryService = {
     
     try {
       const compressedFile = await imageCompression(file, {
-        maxSizeMB: 1,
-        maxWidthOrHeight: 1024,
+        maxSizeMB: IMAGE_MAX_SIZE_MB,
+        maxWidthOrHeight: IMAGE_MAX_WIDTH_OR_HEIGHT,
         useWebWorker: true,
       });
 
@@ -35,13 +41,13 @@ export const CloudinaryService = {
     } catch (error: any) {
       console.error("Cloudinary upload failed:", error);
       console.error("Error response:", error.response?.data);
-      throw new Error(error.response?.data?.error?.message || "Tải ảnh lên thất bại");
+      throw new Error(error.response?.data?.error?.message || ERROR_UPLOAD_IMAGE);
     }
   },
 
   deleteImage: async (avatarUrl: string): Promise<ApiResponse<any>> => {
     try {
-      const response = await apiClient.delete(`${API_BASE_URL}/cloudinary`, {
+      const response = await apiClient.delete(`${API_BASE_URL}${CLOUDINARY_BASE_PATH}`, {
         data: { avatarUrl },
       });
 
@@ -50,7 +56,7 @@ export const CloudinaryService = {
       return response.data;
     } catch (error: any) {
       console.error("Delete image failed:", error);
-      throw error.response?.data || { message: "Lỗi xóa ảnh" };
+      throw error.response?.data || { message: ERROR_DELETE_IMAGE };
     }
   },
 };

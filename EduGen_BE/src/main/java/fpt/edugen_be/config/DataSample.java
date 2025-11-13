@@ -6,8 +6,8 @@ import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.enums.SkillEnums;
 import fpt.edugen_be.repository.*;
 import fpt.edugen_be.repository.SettingsRepository;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -17,49 +17,23 @@ import java.time.LocalDate;
 
 @Slf4j
 @Component
+@RequiredArgsConstructor
 public class DataSample implements CommandLineRunner {
 
-    @Autowired
-    private AccountRepository accountRepository;
-
-    @Autowired
-    private PasswordEncoder passwordEncoder;
-
-    @Autowired
-    private RoleRepository roleRepository;
-
-    @Autowired
-    private GradeRepository gradeRepository;
-
-    @Autowired
-    private LevelRepository levelRepository;
-
-    @Autowired
-    private LessonRepository lessonRepository;
-
-    @Autowired
-    private MatrixRepository matrixRepository;
-
-    @Autowired
-    private MatrixDetailRepository matrixDetailRepository;
-
-    @Autowired
-    private QuestionTypeRepository questionTypeRepository;
-
-    @Autowired
-    private CurriculumRepository curriculumRepository;
-
-    @Autowired
-    private CurriculumSemesterRepository curriculumSemesterRepository;
-
-    @Autowired
-    private SkillRepository skillRepository;
-
-    @Autowired
-    private TopicRepository topicRepository;
-
-    @Autowired
-    private SettingsRepository settingsRepository;
+    private final AccountRepository accountRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final RoleRepository roleRepository;
+    private final GradeRepository gradeRepository;
+    private final LevelRepository levelRepository;
+    private final LessonRepository lessonRepository;
+    private final MatrixRepository matrixRepository;
+    private final MatrixDetailRepository matrixDetailRepository;
+    private final QuestionTypeRepository questionTypeRepository;
+    private final CurriculumRepository curriculumRepository;
+    private final CurriculumSemesterRepository curriculumSemesterRepository;
+    private final SkillRepository skillRepository;
+    private final TopicRepository topicRepository;
+    private final SettingsRepository settingsRepository;
 
     @Value("${spring.security.user.password}")
     private String adminPassword;

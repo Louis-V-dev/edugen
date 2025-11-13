@@ -6,6 +6,7 @@ export interface LoginRequest {
 
 export interface LoginResponse {
   token: string;
+  refreshToken: string;
   role: string; // ADMIN, TEACHER, STUDENT
 }
 
@@ -18,6 +19,7 @@ export interface RegisterUserRequest {
 
 export interface RegisterUserResponse {
   token: string;
+  refreshToken: string;
   role: string; // ADMIN, TEACHER, STUDENT
 }
 

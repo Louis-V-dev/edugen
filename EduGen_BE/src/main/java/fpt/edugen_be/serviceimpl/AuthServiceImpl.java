@@ -1,9 +1,12 @@
 package fpt.edugen_be.serviceimpl;
 
+import fpt.edugen_be.constant.AccountConstant;
 import fpt.edugen_be.constant.AuthConstant;
 import fpt.edugen_be.constant.RoleConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.request.LoginRequest;
+import fpt.edugen_be.dto.request.LogoutRequest;
+import fpt.edugen_be.dto.request.RefreshTokenRequest;
 import fpt.edugen_be.dto.response.AuthResponseDTO;
 import fpt.edugen_be.entity.Account;
 import fpt.edugen_be.entity.Role;
@@ -63,9 +66,12 @@ public class AuthServiceImpl implements AuthService {
                 log.info(AuthConstant.LOG_INFO_USER_ROLE, role);
             }
 
+            String refreshToken = tokenProvider.generateRefreshToken(authentication);
+
             log.info(AuthConstant.LOG_SUCCESS_LOGIN, loginRequest.getUsername());
             return AuthResponseDTO.builder()
                     .token(token)
+                    .refreshToken(refreshToken)
                     .role(role)
                     .build();
         } catch (BadCredentialsException e) {
@@ -115,13 +121,64 @@ public class AuthServiceImpl implements AuthService {
 
         // Generate token
         String token = tokenProvider.generateTokenByAccount(savedAccount);
+        String refreshToken = tokenProvider.generateRefreshTokenByAccount(savedAccount);
         log.info(AuthConstant.LOG_INFO_TOKEN_GENERATED, savedAccount.getUsername());
 
         log.info(AuthConstant.LOG_SUCCESS_REGISTER, savedAccount.getUsername());
         return AuthResponseDTO.builder()
                 .token(token)
+                .refreshToken(refreshToken)
                 .role(savedAccount.getRole().getRoleName())
                 .build();
+    }
+
+    @Override
+    public AuthResponseDTO refreshToken(RefreshTokenRequest refreshTokenRequest) {
+        log.info(AuthConstant.LOG_INFO_ATTEMPTING_REFRESH);
+        
+        String refreshToken = refreshTokenRequest.getToken();
+        
+        // Validate refresh token
+        if (!tokenProvider.validateRefreshToken(refreshToken)) {
+            log.warn(AuthConstant.MESSAGE_FAILED_INVALID_REFRESH_TOKEN);
+            throw new BadCredentialsException(AuthConstant.MESSAGE_FAILED_INVALID_REFRESH_TOKEN);
+        }
+        
+        // Get username from refresh token
+        String username = tokenProvider.getUsernameFromJWT(refreshToken);
+        
+        // Load user details
+        Account account = accountRepository.findByUsername(username)
+                .orElseThrow(() -> new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND));
+        
+        // Generate new access token and refresh token
+        String newAccessToken = tokenProvider.generateTokenByAccount(account);
+        String newRefreshToken = tokenProvider.generateRefreshTokenByAccount(account);
+        
+        log.info(AuthConstant.LOG_SUCCESS_REFRESH_TOKEN, username);
+        
+        return AuthResponseDTO.builder()
+                .token(newAccessToken)
+                .refreshToken(newRefreshToken)
+                .role(account.getRole().getRoleName())
+                .build();
+    }
+
+    @Override
+    public void logout(LogoutRequest logoutRequest) {
+        String token = logoutRequest.getToken();
+        
+        // Validate token
+        if (!tokenProvider.validateToken(token)) {
+            log.warn(AuthConstant.LOG_FAILED_INVALID_TOKEN, token != null ? token.substring(0, Math.min(20, token.length())) : "null");
+            throw new BadCredentialsException(AuthConstant.MESSAGE_FAILED_INVALID_TOKEN);
+        }
+        
+        // Get username from token
+        String username = tokenProvider.getUsernameFromJWT(token);
+        log.info(AuthConstant.LOG_INFO_ATTEMPTING_LOGOUT, username);
+        
+        log.info(AuthConstant.LOG_SUCCESS_LOGOUT, username);
     }
 }
 

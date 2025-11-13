@@ -1,5 +1,6 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../constants/apiConstants';
+import { AUTH_BASE_PATH, REFRESH } from '../constants/authConstant';
 import { useAuthStore } from '../store/useAuthStore';
 
 export const apiClient = axios.create({
@@ -142,7 +143,7 @@ apiClient.interceptors.response.use(
 
       try {
         // Call refresh token endpoint
-        const response = await axios.post(`${API_BASE_URL}/auth/refresh`, {
+        const response = await axios.post(`${API_BASE_URL}${AUTH_BASE_PATH}/${REFRESH}`, {
           token: refreshToken
         });
 

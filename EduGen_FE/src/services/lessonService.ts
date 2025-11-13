@@ -1,5 +1,14 @@
 import { API_BASE_URL } from '../constants/apiConstants';
-import { LESSONS, RESTORE } from '../constants/lessonConstant';
+import {
+  LESSONS,
+  RESTORE,
+  ERROR_LOAD_LESSONS,
+  ERROR_LOAD_LESSON,
+  ERROR_CREATE_LESSON,
+  ERROR_UPDATE_LESSON,
+  ERROR_DELETE_LESSON,
+  ERROR_RESTORE_LESSON,
+} from '../constants/lessonConstant';
 import type { LessonResponse, LessonRequest, ApiResponse } from '../types';
 import { apiClient } from './api';
 
@@ -20,7 +29,7 @@ export const lessonService = {
 
     const apiResponse = response.data;
     if (!apiResponse?.success) {
-      throw new Error(apiResponse?.message || 'Không thể tải danh sách bài học');
+      throw new Error(apiResponse?.message || ERROR_LOAD_LESSONS);
     }
 
     return Array.isArray(apiResponse.data) ? apiResponse.data : [];
@@ -35,7 +44,7 @@ export const lessonService = {
 
     const apiResponse = response.data;
     if (!apiResponse?.success || !apiResponse.data) {
-      throw new Error(apiResponse?.message || 'Không thể tải thông tin bài học');
+      throw new Error(apiResponse?.message || ERROR_LOAD_LESSON);
     }
 
     return apiResponse.data;
@@ -50,7 +59,7 @@ export const lessonService = {
 
     const apiResponse = response.data;
     if (!apiResponse?.success) {
-      throw new Error(apiResponse?.message || 'Không thể tạo bài học');
+      throw new Error(apiResponse?.message || ERROR_CREATE_LESSON);
     }
   },
 
@@ -63,7 +72,7 @@ export const lessonService = {
 
     const apiResponse = response.data;
     if (!apiResponse?.success) {
-      throw new Error(apiResponse?.message || 'Không thể cập nhật bài học');
+      throw new Error(apiResponse?.message || ERROR_UPDATE_LESSON);
     }
   },
 
@@ -76,7 +85,7 @@ export const lessonService = {
 
     const apiResponse = response.data;
     if (!apiResponse?.success) {
-      throw new Error(apiResponse?.message || 'Không thể xóa bài học');
+      throw new Error(apiResponse?.message || ERROR_DELETE_LESSON);
     }
   },
 
@@ -89,7 +98,7 @@ export const lessonService = {
 
     const apiResponse = response.data;
     if (!apiResponse?.success) {
-      throw new Error(apiResponse?.message || 'Không thể khôi phục bài học');
+      throw new Error(apiResponse?.message || ERROR_RESTORE_LESSON);
     }
   },
 };

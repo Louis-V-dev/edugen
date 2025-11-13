@@ -1,5 +1,14 @@
 import { API_BASE_URL } from '../constants/apiConstants';
-import { CLASSROOMS, JOIN, SEARCH, STUDENT, STUDENTS, TEACHER } from '../constants/classroomConstant';
+import {
+  CLASSROOMS,
+  JOIN,
+  SEARCH,
+  STUDENT,
+  STUDENTS,
+  TEACHER,
+  ENROLLMENTS,
+  ERROR_REQUEST_FAILED,
+} from '../constants/classroomConstant';
 import type {
   ApiResponse,
   ClassroomAddStudentRequest,
@@ -17,7 +26,7 @@ const API_BASE = `${API_BASE_URL}/${CLASSROOMS}`;
 
 const ensureSuccess = <T>(response: ApiResponse<T>): T => {
   if (!response?.success) {
-    throw new Error(response?.message || 'Yêu cầu không thành công');
+    throw new Error(response?.message || ERROR_REQUEST_FAILED);
   }
   return response.data as T;
 };
@@ -69,7 +78,7 @@ export const classroomService = {
 
   getEnrollments: async (id: string): Promise<ClassEnrollmentResponse[]> => {
     const { data, status, statusText } = await apiClient.get<ApiResponse<ClassEnrollmentResponse[]>>(
-      `${API_BASE}/${id}/enrollments`,
+      `${API_BASE}/${id}/${ENROLLMENTS}`,
     );
     if (status >= 400) {
       throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
