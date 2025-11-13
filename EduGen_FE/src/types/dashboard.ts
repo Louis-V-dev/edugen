@@ -13,11 +13,16 @@ export interface DashboardStats {
   completionRate: number;
 }
 
-export interface RecentActivity {
-  id: string;
-  type: 'lesson_plan' | 'question' | 'user' | 'report';
-  title: string;
-  user: string;
-  time: string;
-  status: 'completed' | 'pending' | 'error';
+// Chart types
+export type ChartFilterType = 'DATE' | 'WEEK' | 'MONTH' | 'YEAR';
+
+export interface ChartDataPoint {
+  label: string;
+  value: number;
+}
+
+export interface TimeSeriesChartResponse {
+  filterType: ChartFilterType;
+  data: ChartDataPoint[];
+  total: number;
 }

@@ -100,7 +100,7 @@ public class DataSample implements CommandLineRunner {
                         .username("teacher1")
                         .password(passwordEncoder.encode("teacher123"))
                         .role(roleTeacher)
-                        .deleted(false)
+                        .isDeleted(false)
                         .build();
                 Account savedTeacher1 = accountRepository.save(teacher1);
                 try {
@@ -118,7 +118,7 @@ public class DataSample implements CommandLineRunner {
                         .username("teacher2")
                         .password(passwordEncoder.encode("teacher123"))
                         .role(roleTeacher)
-                        .deleted(false)
+                        .isDeleted(false)
                         .build();
                 Account savedTeacher2 = accountRepository.save(teacher2);
                 try {
@@ -140,7 +140,7 @@ public class DataSample implements CommandLineRunner {
                         .username("student1")
                         .password(passwordEncoder.encode("student123"))
                         .role(roleStudent)
-                        .deleted(false)
+                        .isDeleted(false)
                         .build();
                 Account savedStudent1 = accountRepository.save(student1);
                 // Học sinh không có wallet - wallet chỉ dành cho giáo viên
@@ -154,7 +154,7 @@ public class DataSample implements CommandLineRunner {
                         .username("student2")
                         .password(passwordEncoder.encode("student123"))
                         .role(roleStudent)
-                        .deleted(false)
+                        .isDeleted(false)
                         .build();
                 Account savedStudent2 = accountRepository.save(student2);
                 // Học sinh không có wallet - wallet chỉ dành cho giáo viên
@@ -168,7 +168,7 @@ public class DataSample implements CommandLineRunner {
                         .username("student3")
                         .password(passwordEncoder.encode("student123"))
                         .role(roleStudent)
-                        .deleted(false)
+                        .isDeleted(false)
                         .build();
                 Account savedStudent3 = accountRepository.save(student3);
                 // Học sinh không có wallet - wallet chỉ dành cho giáo viên

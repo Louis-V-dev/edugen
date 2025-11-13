@@ -1,7 +1,9 @@
 package fpt.edugen_be.entity;
 
+import fpt.edugen_be.base.BaseEntity;
 import jakarta.persistence.*;
 import lombok.*;
+import lombok.experimental.SuperBuilder;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -10,14 +12,14 @@ import java.util.List;
 @Table(name = "account")
 @Getter
 @Setter
-@Builder
+@SuperBuilder
 @AllArgsConstructor
 @NoArgsConstructor
-public class Account {
+public class Account extends BaseEntity {
 
-    @Column(name = "account_id")
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "account_id")
     private Long id;
 
     @Column(name = "username", nullable = false, unique = true, length = 50)
@@ -32,10 +34,6 @@ public class Account {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "role_id", nullable = false)
     private Role role;
-
-    @Column(name = "deleted", nullable = false, columnDefinition = "boolean default false")
-    @Builder.Default
-    private boolean deleted = false;
 
     @OneToMany(mappedBy = "user", fetch = FetchType.LAZY)
     @Builder.Default

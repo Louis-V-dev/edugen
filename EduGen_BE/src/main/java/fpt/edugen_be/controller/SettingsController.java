@@ -1,5 +1,4 @@
 package fpt.edugen_be.controller;
-
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.SettingsConstant;
 import fpt.edugen_be.dto.request.SettingsRequestDTO;
@@ -13,7 +12,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
 import java.util.Optional;
 
@@ -46,16 +44,12 @@ public class SettingsController {
     @Operation(summary = "Lấy thông tin settings theo section key")
     public ResponseEntity<ApiResponse<SettingsResponseDTO>> getSettingsBySectionKey(@PathVariable String sectionKey) {
         Optional<SettingsResponseDTO> settings = settingsService.getBySectionKey(sectionKey);
-        if (settings.isPresent()) {
-            return ResponseEntity.ok(ApiResponse.success(SettingsConstant.MESSAGE_SUCCESS_GET_SETTINGS, settings.get()));
-        } else {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.<SettingsResponseDTO>builder()
-                            .success(false)
-                            .message(SettingsConstant.MESSAGE_FAILED_SETTINGS_NOT_FOUND + ": " + sectionKey)
-                            .data(null)
-                            .build());
-        }
+        return settings.map(settingsResponseDTO -> ResponseEntity.ok(ApiResponse.success(SettingsConstant.MESSAGE_SUCCESS_GET_SETTINGS, settingsResponseDTO))).orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.<SettingsResponseDTO>builder()
+                        .success(false)
+                        .message(SettingsConstant.MESSAGE_FAILED_SETTINGS_NOT_FOUND + ": " + sectionKey)
+                        .data(null)
+                        .build()));
     }
 
     @PostMapping

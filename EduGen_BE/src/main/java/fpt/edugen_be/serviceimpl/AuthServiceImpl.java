@@ -113,7 +113,7 @@ public class AuthServiceImpl implements AuthService {
                 .password(passwordEncoder.encode(accountRequest.getPassword()))
                 .email(accountRequest.getEmail())
                 .role(studentRole)
-                .deleted(false)
+                .isDeleted(false)
                 .build();
 
         Account savedAccount = accountRepository.save(account);
