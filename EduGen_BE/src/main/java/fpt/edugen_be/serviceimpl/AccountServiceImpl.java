@@ -1,6 +1,7 @@
 package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.constant.AccountConstant;
+import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
@@ -154,12 +155,11 @@ public class AccountServiceImpl implements AccountService {
     public AccountResponse getCurrentAccount() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         
-        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails)) {
+        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails userDetails)) {
             log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
             throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
         }
 
-        CustomUserDetails userDetails = (CustomUserDetails) authentication.getPrincipal();
         Account account = userDetails.getAccount();
         
         if (account == null) {
