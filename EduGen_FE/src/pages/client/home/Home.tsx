@@ -11,6 +11,7 @@ import {
   Star
 } from 'lucide-react';
 import { settingsService } from '../../../services/settingsService';
+import { useAuthStore } from '../../../store/useAuthStore';
 import type {
   HeroContent,
   FeatureContent,
@@ -88,6 +89,8 @@ export const HomePage: React.FC = () => {
   const [testimonials, setTestimonials] = useState<TestimonialContent[]>([]);
   const [cta, setCta] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const token = useAuthStore((state) => state.token);
+  const isAuthenticated = !!token;
 
   useEffect(() => {
     loadSettings();
@@ -316,30 +319,32 @@ export const HomePage: React.FC = () => {
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="py-20 bg-primary-600">
-        <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
-            {cta?.title || 'Sẵn sàng bắt đầu?'}
-          </h2>
-          <p className="text-xl text-primary-100 mb-8">
-            {cta?.description || 'Tham gia cùng hàng trăm giáo viên đang sử dụng EduGen để nâng cao chất lượng giảng dạy'}
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Link to={cta?.primaryButtonUrl ?? '/register'}>
-              <Button size="lg" variant="secondary" className="text-lg px-8 py-4">
-                {cta?.primaryButtonText || 'Đăng ký ngay'}
-                <ArrowRight className="ml-2 h-5 w-5" />
-              </Button>
-            </Link>
-            <Link to={cta?.secondaryButtonUrl ?? '/contact'}>
-              <Button size="lg" variant="outline" className="text-lg px-8 py-4 border-white text-white hover:bg-white hover:text-primary-600">
-                {cta?.secondaryButtonText || 'Liên hệ tư vấn'}
-              </Button>
-            </Link>
+      {/* CTA Section - Chỉ hiển thị khi chưa đăng nhập */}
+      {!isAuthenticated && (
+        <section className="py-20 bg-primary-600">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+            <h2 className="text-3xl md:text-4xl font-bold text-white mb-4">
+              {cta?.title || 'Sẵn sàng bắt đầu?'}
+            </h2>
+            <p className="text-xl text-primary-100 mb-8">
+              {cta?.description || 'Tham gia cùng hàng trăm giáo viên đang sử dụng EduGen để nâng cao chất lượng giảng dạy'}
+            </p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link to={cta?.primaryButtonUrl ?? '/register'}>
+                <Button size="lg" variant="secondary" className="text-lg px-8 py-4">
+                  {cta?.primaryButtonText || 'Đăng ký ngay'}
+                  <ArrowRight className="ml-2 h-5 w-5" />
+                </Button>
+              </Link>
+              <Link to={cta?.secondaryButtonUrl ?? '/contact'}>
+                <Button size="lg" variant="outline" className="text-lg px-8 py-4 border-white text-white hover:bg-white hover:text-primary-600">
+                  {cta?.secondaryButtonText || 'Liên hệ tư vấn'}
+                </Button>
+              </Link>
+            </div>
           </div>
-        </div>
-      </section>
+        </section>
+      )}
     </div>
   );
 };
