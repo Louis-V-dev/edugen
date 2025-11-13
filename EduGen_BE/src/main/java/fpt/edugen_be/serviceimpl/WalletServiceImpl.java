@@ -1,7 +1,6 @@
 package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.constant.WalletConstant;
-import fpt.edugen_be.dto.request.ExchangePointsRequest;
 import fpt.edugen_be.dto.response.UserWalletResponse;
 import fpt.edugen_be.dto.response.WalletTransactionResponse;
 import fpt.edugen_be.entity.Account;
@@ -23,7 +22,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -41,135 +39,22 @@ public class WalletServiceImpl implements WalletService {
     @Override
     @Transactional
     public UserWalletResponse getWallet(UUID userId) {
+        // Kiểm tra role - chỉ TEACHER và ADMIN mới có wallet
+        Account account = accountRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+        
+        if (account.getRole() == null) {
+            throw new IllegalArgumentException("User không có role");
+        }
+        
+        String roleName = account.getRole().getRoleName();
+        if ("STUDENT".equals(roleName)) {
+            throw new IllegalArgumentException("Học sinh không có wallet. Wallet chỉ dành cho giáo viên và admin.");
+        }
+        
         // Tự động tạo wallet nếu chưa có
         UserWallet wallet = getOrCreateWallet(userId);
         return toResponse(wallet);
-    }
-
-    @Override
-    public UserWalletResponse earnPoints(UUID userId, BigDecimal points, String description) {
-        // Chỉ cho phép học sinh earn points
-        Account account = accountRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
-        
-        // Fetch role để tránh LazyInitializationException
-        if (account.getRole() == null) {
-            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_STUDENT_CAN_EARN_POINTS);
-        }
-        
-        String roleName = account.getRole().getRoleName();
-        if (!"STUDENT".equals(roleName)) {
-            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_STUDENT_CAN_EARN_POINTS);
-        }
-        
-        UserWallet wallet = getOrCreateWallet(userId);
-        
-        wallet.setPoints(wallet.getPoints().add(points));
-        UserWallet saved = userWalletRepository.save(wallet);
-        
-        createTransaction(userId, WalletConstant.TRANSACTION_TYPE_EARN_POINTS, points, 0,
-            description != null ? description : WalletConstant.DEFAULT_DESCRIPTION_EARN_POINTS);
-        
-        log.info(WalletConstant.LOG_INFO_EARNED_POINTS, userId, points);
-        return toResponse(saved);
-    }
-
-    @Override
-    public BigDecimal calculatePointsByScoreLevel(Double score, Integer totalPoints) {
-        if (score == null || totalPoints == null || totalPoints <= 0) {
-            return WalletConstant.POINTS_LEVEL_0;
-        }
-        
-        // Tính phần trăm điểm đạt được
-        BigDecimal scoreDecimal = BigDecimal.valueOf(score);
-        BigDecimal totalPointsDecimal = BigDecimal.valueOf(totalPoints);
-        BigDecimal percentage = scoreDecimal
-            .divide(totalPointsDecimal, 4, RoundingMode.HALF_UP)
-            .multiply(BigDecimal.valueOf(100));
-        
-        // Áp dụng ngưỡng theo mức độ
-        if (percentage.compareTo(WalletConstant.THRESHOLD_NO_POINTS) < 0) {
-            // Dưới 50 điểm: không tích điểm
-            return WalletConstant.POINTS_LEVEL_0;
-        } else if (percentage.compareTo(WalletConstant.THRESHOLD_LEVEL_1) >= 0 
-                && percentage.compareTo(WalletConstant.THRESHOLD_LEVEL_2) < 0) {
-            // 50-70 điểm: tích 10 điểm
-            return WalletConstant.POINTS_LEVEL_1;
-        } else if (percentage.compareTo(WalletConstant.THRESHOLD_LEVEL_2) >= 0 
-                && percentage.compareTo(WalletConstant.THRESHOLD_LEVEL_3) < 0) {
-            // 70-85 điểm: tích 20 điểm
-            return WalletConstant.POINTS_LEVEL_2;
-        } else {
-            // 85-100 điểm: tích 30 điểm
-            return WalletConstant.POINTS_LEVEL_3;
-        }
-    }
-
-    @Override
-    public UserWalletResponse exchangePointsForTokens(UUID userId, ExchangePointsRequest request) {
-        // Chỉ cho phép học sinh exchange points
-        Account account = accountRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
-        
-        // Fetch role để tránh LazyInitializationException
-        if (account.getRole() == null) {
-            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_STUDENT_CAN_EXCHANGE);
-        }
-        
-        String roleName = account.getRole().getRoleName();
-        if (!"STUDENT".equals(roleName)) {
-            throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_STUDENT_CAN_EXCHANGE);
-        }
-        
-        BigDecimal pointsToExchange = request.getPoints();
-        
-        // Validate minimum points required
-        if (pointsToExchange.compareTo(WalletConstant.POINTS_REQUIRED_PER_EXCHANGE) < 0) {
-            throw new IllegalArgumentException(
-                String.format(WalletConstant.MESSAGE_FAILED_MINIMUM_POINTS_REQUIRED, 
-                    WalletConstant.POINTS_REQUIRED_PER_EXCHANGE)
-            );
-        }
-        
-        // Tính số token nhận được theo tỉ lệ 10 points = 1 token (làm tròn xuống)
-        // Ví dụ: 185 points -> 18 token, dư 5 points trả lại
-        BigDecimal tokensDecimal = pointsToExchange
-            .divide(WalletConstant.POINTS_REQUIRED_PER_EXCHANGE, 0, RoundingMode.DOWN);
-        int tokensReceived = tokensDecimal.intValue();
-        
-        if (tokensReceived <= 0) {
-            throw new IllegalArgumentException(
-                String.format(WalletConstant.MESSAGE_FAILED_MINIMUM_POINTS_REQUIRED, 
-                    WalletConstant.POINTS_REQUIRED_PER_EXCHANGE)
-            );
-        }
-        
-        // Get or create wallet (consistent with other methods)
-        UserWallet wallet = getOrCreateWallet(userId);
-        BigDecimal currentPoints = wallet.getPoints();
-        // Validate sufficient points
-        if (currentPoints.compareTo(pointsToExchange) < 0) {
-            log.warn("Insufficient points - User: {}, Requested: {}, Available: {}", 
-                userId, pointsToExchange, currentPoints);
-            throw new IllegalArgumentException(
-                String.format(WalletConstant.MESSAGE_FAILED_INSUFFICIENT_POINTS, 
-                    pointsToExchange, currentPoints)
-            );
-        }
-        
-        // Update wallet: subtract ONLY exchanged points and add tokens, keep remainder
-        BigDecimal pointsExchanged = BigDecimal.valueOf(tokensReceived).multiply(WalletConstant.POINTS_REQUIRED_PER_EXCHANGE);
-        wallet.setPoints(currentPoints.subtract(pointsExchanged));
-        wallet.setAiTokens(wallet.getAiTokens() + tokensReceived);
-        UserWallet saved = userWalletRepository.save(wallet);
-        
-        // Create transaction record
-        createTransaction(userId, WalletConstant.TRANSACTION_TYPE_EXCHANGE_POINTS,
-            pointsExchanged.negate(), tokensReceived, 
-            String.format(WalletConstant.DESCRIPTION_EXCHANGE_FORMAT, pointsExchanged, tokensReceived));
-        
-        log.info(WalletConstant.LOG_INFO_EXCHANGED_POINTS, userId, pointsToExchange, tokensReceived);
-        return toResponse(saved);
     }
 
     @Override
@@ -239,6 +124,16 @@ public class WalletServiceImpl implements WalletService {
         Account user = accountRepository.findById(userId)
             .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
         
+        // Chỉ khởi tạo wallet cho TEACHER và ADMIN, không cho STUDENT
+        if (user.getRole() == null) {
+            throw new IllegalArgumentException("User không có role");
+        }
+        
+        String roleName = user.getRole().getRoleName();
+        if ("STUDENT".equals(roleName)) {
+            throw new IllegalArgumentException("Học sinh không có wallet. Wallet chỉ dành cho giáo viên và admin.");
+        }
+        
         UserWallet wallet = UserWallet.builder()
             .user(user)
             .points(BigDecimal.ZERO)
@@ -302,6 +197,19 @@ public class WalletServiceImpl implements WalletService {
 
     // Helper methods
     private UserWallet getOrCreateWallet(UUID userId) {
+        // Kiểm tra role trước khi tạo wallet
+        Account account = accountRepository.findById(userId)
+            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+        
+        if (account.getRole() == null) {
+            throw new IllegalArgumentException("User không có role");
+        }
+        
+        String roleName = account.getRole().getRoleName();
+        if ("STUDENT".equals(roleName)) {
+            throw new IllegalArgumentException("Học sinh không có wallet. Wallet chỉ dành cho giáo viên và admin.");
+        }
+        
         return userWalletRepository.findByUser_IdAndIsDeletedFalse(userId)
             .orElseGet(() -> {
                 // Nếu chưa có, tạo mới

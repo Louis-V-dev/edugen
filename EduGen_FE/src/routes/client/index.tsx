@@ -6,6 +6,7 @@ import { Profile } from "../../pages/client/profile/Profile";
 import { AllCourses } from "../../pages/client/courses/AllCourses";
 import { MyCourses } from "../../pages/client/courses/MyCourses";
 import { ClientDashboard } from "../../pages/client/dashboard/Dashboard";
+import { ClientWalletManagement } from "../../pages/client/wallet/ClientWalletManagement";
 
 export const ClientRoutes: RouteObject[] = [
     { path: "/", element: <HomePage /> },
@@ -15,5 +16,6 @@ export const ClientRoutes: RouteObject[] = [
     { path: "/courses", element: <AllCourses /> },
     { path: "/my-courses", element: <MyCourses /> },
     { path: "/dashboard", element: <ClientDashboard /> },
+    { path: "/wallet", element: <ClientWalletManagement /> },
     // Add more client routes here
 ];

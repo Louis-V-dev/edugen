@@ -3,7 +3,6 @@ package fpt.edugen_be.controller;
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.base.PageResponse;
 import fpt.edugen_be.constant.WalletConstant;
-import fpt.edugen_be.dto.request.ExchangePointsRequest;
 import fpt.edugen_be.dto.request.GrantTokensRequest;
 import fpt.edugen_be.dto.request.PurchaseTokensRequest;
 import fpt.edugen_be.dto.response.UserWalletResponse;
@@ -31,8 +30,8 @@ public class WalletController {
     private final WalletService walletService;
 
     @GetMapping("/me")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
-    @Operation(summary = "Lấy thông tin wallet của user hiện tại")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy thông tin wallet của user hiện tại (chỉ dành cho giáo viên và admin)")
     public ResponseEntity<ApiResponse<UserWalletResponse>> getMyWallet(@AuthenticationPrincipal CustomUserDetails userDetails) {
         UUID userId = userDetails.getAccount().getId();
         UserWalletResponse response = walletService.getWallet(userId);
@@ -47,21 +46,10 @@ public class WalletController {
         return ResponseEntity.ok(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_GET_WALLET, response));
     }
 
-    @PostMapping("/exchange")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
-    @Operation(summary = "Đổi điểm lấy token AI")
-    public ResponseEntity<ApiResponse<UserWalletResponse>> exchangePoints(
-            @AuthenticationPrincipal CustomUserDetails userDetails,
-            @Valid @RequestBody ExchangePointsRequest request) {
-        UUID userId = userDetails.getAccount().getId();
-        UserWalletResponse response = walletService.exchangePointsForTokens(userId, request);
-        return ResponseEntity.status(HttpStatus.CREATED)
-            .body(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_EXCHANGE_POINTS, response));
-    }
 
     @GetMapping("/me/transactions")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
-    @Operation(summary = "Lấy lịch sử giao dịch của user hiện tại")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy lịch sử giao dịch của user hiện tại (chỉ dành cho giáo viên và admin)")
     public ResponseEntity<ApiResponse<PageResponse<WalletTransactionResponse>>> getMyTransactionHistory(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestParam(defaultValue = "0") int page,
@@ -82,16 +70,6 @@ public class WalletController {
         return ResponseEntity.ok(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_GET_TRANSACTIONS, pageResponse));
     }
 
-    @GetMapping("/check-tokens")
-    @PreAuthorize("hasRole('STUDENT')")
-    @Operation(summary = "Học sinh: Kiểm tra có đủ token không (của chính mình)")
-    public ResponseEntity<ApiResponse<Boolean>> checkTokens(
-            @AuthenticationPrincipal CustomUserDetails userDetails,
-            @RequestParam Integer requiredTokens) {
-        UUID userId = userDetails.getAccount().getId();
-        boolean hasEnough = walletService.hasEnoughTokens(userId, requiredTokens);
-        return ResponseEntity.ok(ApiResponse.success(WalletConstant.MESSAGE_SUCCESS_CHECK_TOKENS, hasEnough));
-    }
 
     @GetMapping("/{userId}/check-tokens")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")

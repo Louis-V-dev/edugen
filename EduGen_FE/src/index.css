@@ -28,4 +28,54 @@
   background: #64748b;
 }
 
+/* Animated Gradient Background */
+@keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+@-webkit-keyframes gradient-shift {
+  0% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+  100% {
+    background-position: 0% 50%;
+  }
+}
+
+.animated-gradient {
+  background: linear-gradient(-45deg, #ffffff, #f0fdf4, #dcfce7, #bbf7d0, #86efac, #4ade80, #86efac, #4ade80, #86efac, #bbf7d0, #dcfce7, #f0fdf4, #ffffff);
+  background-size: 400% 400%;
+  -webkit-animation: gradient-shift 15s ease infinite;
+  animation: gradient-shift 15s ease infinite;
+  min-height: 100vh;
+  width: 100%;
+  position: relative;
+}
+
+/* Hide scrollbar for auth pages */
+.auth-page {
+  overflow: hidden;
+}
+
+.auth-page-content {
+  overflow-y: auto;
+  scrollbar-width: none; /* Firefox */
+  -ms-overflow-style: none; /* IE and Edge */
+}
+
+.auth-page-content::-webkit-scrollbar {
+  display: none; /* Chrome, Safari, Opera */
+}
+
 /* Your existing global styles go here */

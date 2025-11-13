@@ -119,11 +119,15 @@ public class AuthServiceImpl implements AuthService {
         Account savedAccount = accountRepository.save(account);
         log.info(AuthConstant.LOG_SUCCESS_ACCOUNT_CREATED, savedAccount.getId());
 
-        try {
-            walletService.initializeWallet(savedAccount.getId());
-            log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
-        } catch (Exception e) {
-            log.error(WalletConstant.LOG_ERROR_INITIALIZE_WALLET, e.getMessage());
+        // Chỉ khởi tạo wallet cho giáo viên, không khởi tạo cho học sinh
+        // Wallet chỉ dành cho giáo viên để mua token AI
+        if (!"STUDENT".equals(savedAccount.getRole().getRoleName())) {
+            try {
+                walletService.initializeWallet(savedAccount.getId());
+                log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
+            } catch (Exception e) {
+                log.error(WalletConstant.LOG_ERROR_INITIALIZE_WALLET, e.getMessage());
+            }
         }
 
         // Trigger dashboard update after account creation

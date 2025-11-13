@@ -170,6 +170,31 @@ export const useWallet = () => {
     setPage(0);
   }, []);
 
+  const purchaseTokens = useCallback(async (tokens: number, description?: string) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await walletService.purchaseTokens(tokens, description);
+      if (response.data?.success && response.data.data) {
+        setWallet(response.data.data);
+        notify.success(response.data.message || 'Mua token thành công');
+        setIsLoading(false);
+        return { success: true, data: response.data.data as UserWallet };
+      }
+      const errorMessage = response.data?.message || 'Mua token thất bại';
+      setError(errorMessage);
+      setIsLoading(false);
+      notify.error(errorMessage);
+      return { success: false, error: errorMessage };
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.message || error.message || 'Mua token thất bại';
+      setError(errorMessage);
+      setIsLoading(false);
+      notify.error(errorMessage);
+      return { success: false, error: errorMessage };
+    }
+  }, []);
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -190,6 +215,7 @@ export const useWallet = () => {
     checkTokens,
     checkTokensForUser,
     grantTokensForUser,
+    purchaseTokens,
     changePage,
     changeSize,
     clearError,

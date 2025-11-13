@@ -6,6 +6,7 @@ import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.enums.SkillEnums;
 import fpt.edugen_be.repository.*;
 import fpt.edugen_be.repository.SettingsRepository;
+import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +35,7 @@ public class DataSample implements CommandLineRunner {
     private final SkillRepository skillRepository;
     private final TopicRepository topicRepository;
     private final SettingsRepository settingsRepository;
+    private final WalletService walletService;
 
     @Value("${spring.security.user.password}")
     private String adminPassword;
@@ -65,6 +67,7 @@ public class DataSample implements CommandLineRunner {
     }
 
     private void addAccount() {
+        // Tạo tài khoản Admin
         Role roleAdmin = roleRepository.findByRoleName(RoleEnum.ADMIN.name());
         if (roleAdmin != null) {
             Account account = Account
@@ -76,6 +79,92 @@ public class DataSample implements CommandLineRunner {
             if (accountRepository.findByUsername(adminUsername).isEmpty()) {
                 log.info("Admin account created");
                 accountRepository.save(account);
+            }
+        }
+
+        // Tạo tài khoản giáo viên mẫu
+        Role roleTeacher = roleRepository.findByRoleName(RoleEnum.TEACHER.name());
+        if (roleTeacher != null) {
+            // Giáo viên 1
+            if (accountRepository.findByUsername("teacher1").isEmpty()) {
+                Account teacher1 = Account.builder()
+                        .email("teacher1@gmail.com")
+                        .username("teacher1")
+                        .password(passwordEncoder.encode("teacher123"))
+                        .role(roleTeacher)
+                        .deleted(false)
+                        .build();
+                Account savedTeacher1 = accountRepository.save(teacher1);
+                try {
+                    walletService.initializeWallet(savedTeacher1.getId());
+                } catch (Exception e) {
+                    log.error("Failed to initialize wallet for teacher1: {}", e.getMessage());
+                }
+                log.info("Teacher account created: teacher1");
+            }
+
+            // Giáo viên 2
+            if (accountRepository.findByUsername("teacher2").isEmpty()) {
+                Account teacher2 = Account.builder()
+                        .email("teacher2@gmail.com")
+                        .username("teacher2")
+                        .password(passwordEncoder.encode("teacher123"))
+                        .role(roleTeacher)
+                        .deleted(false)
+                        .build();
+                Account savedTeacher2 = accountRepository.save(teacher2);
+                try {
+                    walletService.initializeWallet(savedTeacher2.getId());
+                } catch (Exception e) {
+                    log.error("Failed to initialize wallet for teacher2: {}", e.getMessage());
+                }
+                log.info("Teacher account created: teacher2");
+            }
+        }
+
+        // Tạo tài khoản học sinh mẫu
+        Role roleStudent = roleRepository.findByRoleName(RoleEnum.STUDENT.name());
+        if (roleStudent != null) {
+            // Học sinh 1
+            if (accountRepository.findByUsername("student1").isEmpty()) {
+                Account student1 = Account.builder()
+                        .email("student1@gmail.com")
+                        .username("student1")
+                        .password(passwordEncoder.encode("student123"))
+                        .role(roleStudent)
+                        .deleted(false)
+                        .build();
+                Account savedStudent1 = accountRepository.save(student1);
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
+                log.info("Student account created: student1");
+            }
+
+            // Học sinh 2
+            if (accountRepository.findByUsername("student2").isEmpty()) {
+                Account student2 = Account.builder()
+                        .email("student2@gmail.com")
+                        .username("student2")
+                        .password(passwordEncoder.encode("student123"))
+                        .role(roleStudent)
+                        .deleted(false)
+                        .build();
+                Account savedStudent2 = accountRepository.save(student2);
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
+                log.info("Student account created: student2");
+            }
+
+            // Học sinh 3
+            if (accountRepository.findByUsername("student3").isEmpty()) {
+                Account student3 = Account.builder()
+                        .email("student3@gmail.com")
+                        .username("student3")
+                        .password(passwordEncoder.encode("student123"))
+                        .role(roleStudent)
+                        .deleted(false)
+                        .build();
+                Account savedStudent3 = accountRepository.save(student3);
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
+                log.info("Student account created: student3");
             }
         }
     }
@@ -1269,7 +1358,7 @@ public class DataSample implements CommandLineRunner {
                 Matrix matrix = Matrix.builder()
                         .grade(grade10)
                         .name("Ma trận đề kiểm tra định kỳ môn Ngữ văn lớp 10 - Học kỳ 1")
-                        .totalQuestions(30)
+                        .totalQuestions(10)
                         .build();
                 matrix.setDeleted(false);
                 matrix.setActive(true);
@@ -1320,7 +1409,7 @@ public class DataSample implements CommandLineRunner {
                 return;
             }
 
-            // Lấy 4 topics đầu của học kỳ 1
+            // Lấy tất cả topics của học kỳ 1
             java.util.List<Topic> topics = topicRepository
                     .findByIsDeletedFalseAndCurriculumSemester_IdOrderByTopicOrder(semester1.getId());
 
@@ -1371,47 +1460,59 @@ public class DataSample implements CommandLineRunner {
                 return;
             }
 
-            // Tạo MatrixDetails cho 4 topics đầu (Học kỳ 1)
-            // Topic 1: Tạo lập thế giới (Thần thoại)
-            Topic topic1 = topics.get(0);
-            createMatrixDetail(matrix, topic1, docSkill, nhanBiet, tracNghiem, 4);
-            createMatrixDetail(matrix, topic1, docSkill, thongHieu, tracNghiem, 3);
-            createMatrixDetail(matrix, topic1, docSkill, thongHieu, tuLuan, 1);
-            createMatrixDetail(matrix, topic1, docSkill, vanDung, tuLuan, 1);
-            createMatrixDetail(matrix, topic1, docSkill, vanDungCao, tuLuan, 1);
+            // Lấy 4 topics đầu cho kĩ năng ĐỌC
+            // Topic 1: Thần thoại và sử thi
+            // Topic 2: Truyện
+            // Topic 3: Thơ trữ tình
+            // Topic 4: Sân khấu dân gian (chèo/tuồng)
+            Topic topic1 = topics.size() > 0 ? topics.get(0) : null;
+            Topic topic2 = topics.size() > 1 ? topics.get(1) : null;
+            Topic topic3 = topics.size() > 2 ? topics.get(2) : null;
+            Topic topic4 = topics.size() > 3 ? topics.get(3) : null;
 
-            // Topic 2: Sống cùng kỉ tíc của cộng đồng (Sử thi)
-            Topic topic2 = topics.get(1);
-            createMatrixDetail(matrix, topic2, docSkill, nhanBiet, tracNghiem, 3);
-            createMatrixDetail(matrix, topic2, docSkill, thongHieu, tracNghiem, 2);
+            // Lấy 2 topics cho kĩ năng VIẾT (nếu có thêm, không thì dùng lại)
+            Topic topic5 = topics.size() > 4 ? topics.get(4) : topic1;
+            Topic topic6 = topics.size() > 5 ? topics.get(5) : topic2;
 
-            // Topic 3: Giao cảm với thiên nhiên (Thơ)
-            Topic topic3 = topics.get(2);
-            createMatrixDetail(matrix, topic3, docSkill, nhanBiet, tracNghiem, 3);
-            createMatrixDetail(matrix, topic3, docSkill, thongHieu, tracNghiem, 2);
-            createMatrixDetail(matrix, topic3, docSkill, vanDung, tuLuan, 1);
+            java.util.List<Topic> docTopics = java.util.Arrays.asList(topic1, topic2, topic3, topic4);
+            java.util.List<Topic> vietTopics = java.util.Arrays.asList(topic5, topic6);
 
-            // Topic 4: Những di sản văn hóa
-            Topic topic4 = topics.get(3);
-            createMatrixDetail(matrix, topic4, docSkill, nhanBiet, tracNghiem, 2);
-            createMatrixDetail(matrix, topic4, docSkill, thongHieu, tracNghiem, 3);
+            // ========================================
+            // KĨ NĂNG ĐỌC - Tổng 70% (10 câu)
+            // ========================================
+            // Nhận biết TN: 4 câu (20%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, 4);
 
-            // Phần VIẾT (1 trong 4 đề tự chọn)
-            createMatrixDetail(matrix, topic1, vietSkill, thongHieu, tuLuan, 1);
-            createMatrixDetail(matrix, topic2, vietSkill, vanDung, tuLuan, 1);
-            createMatrixDetail(matrix, topic3, vietSkill, vanDung, tuLuan, 1);
-            createMatrixDetail(matrix, topic4, vietSkill, thongHieu, tuLuan, 1);
+            // Thông hiểu TN: 3 câu (15%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tracNghiem, 3);
 
-            log.info("Matrix details created successfully - Total: 16 details");
+            // Thông hiểu TL: 1 câu (25%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tuLuan, 1);
+
+            // Vận dụng TL: 1 câu (20%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDung, tuLuan, 0);
+
+            // Vận dụng cao TL: 1 câu (10%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDungCao, tuLuan, 1);
+
+            // ========================================
+            // KĨ NĂNG VIẾT - Tổng 30% (1 câu - chọn 1 trong nhiều đề)
+            // ========================================
+            // Thông hiểu TL: 1 câu (30%)
+            createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, thongHieu, tuLuan, 1);
+
+            log.info("Matrix details created successfully - Total: 6 details (grouped topics)");
+            log.info("Tỉ lệ %: Đọc (70%) - Nhận biết TN (20%), Thông hiểu TN (15%) + TL (25%), Vận dụng TL (0%), Vận dụng cao TL (10%)");
+            log.info("Tỉ lệ %: Viết (30%) - Thông hiểu TL (30%)");
         }
     }
 
-    private void createMatrixDetail(Matrix matrix, Topic topic, Skill skill,
-                                   Level level, QuestionType questionType,
-                                   int quantity) {
+    private void createMatrixDetailMultipleTopics(Matrix matrix, java.util.List<Topic> topics,
+                                                  Skill skill, Level level,
+                                                  QuestionType questionType, int quantity) {
         MatrixDetail detail = MatrixDetail.builder()
                 .matrix(matrix)
-                .topics(java.util.Arrays.asList(topic)) // Thay đổi từ .topic(topic) sang .topics(List)
+                .topics(new java.util.ArrayList<>(topics)) // Sử dụng ArrayList để có thể modify
                 .skill(skill)
                 .level(level)
                 .questionType(questionType)

@@ -1,22 +1,13 @@
 import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
-import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  TextField,
-  Button,
-  Alert,
-  CircularProgress,
-  Container,
-} from '@mui/material';
-import {
-  PersonAdd as RegisterIcon,
-} from '@mui/icons-material';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { UserPlus, BookOpen, Mail, Lock } from 'lucide-react';
+import { Button } from '../../../components/common/Button';
+import { Input } from '../../../components/common/Input';
+import { Card } from '../../../components/common/Card';
 import { useAuth } from '../../../hooks/useAuth';
 import type { RegisterUserRequest } from '../../../types/admin/auth';
+import { notify } from '../../../components/common/Toast';
 
 interface RegisterFormData {
   username: string;
@@ -26,7 +17,6 @@ interface RegisterFormData {
 }
 
 const ClientRegister: React.FC = () => {
-  const navigate = useNavigate();
   const { registerUser, isLoading } = useAuth({ type: 'client' });
   const [error, setError] = useState<string | null>(null);
 
@@ -53,426 +43,184 @@ const ClientRegister: React.FC = () => {
         username: data.username.trim(),
         email: data.email.trim(),
         password: data.password,
-       
       };
       
       await registerUser(registerData);
-
     } catch (err: any) {
       console.error('Error registering:', err);
-      // Error message đã được notify trong useAuth hook
       if (err.response?.data?.message) {
         setError(err.response.data.message);
+        notify.error(err.response.data.message);
       }
     }
   };
 
-  const handleLogin = () => {
-    navigate('/login');
-  };
-
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        width: '100vw',
-        background: `
-          linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-          url('/src/assets/background_login.jpg')
-        `,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        margin: 0,
-        padding: 0,
-        position: 'fixed',
-        top: 0,
-        left: 0
-      }}
-    >
-      <Container component="main" maxWidth="sm">
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center'
-          }}
-        >
-          {/* Logo/Brand Section */}
-          <Box sx={{ textAlign: 'center', mb: 2 }}>
-            <Typography 
-              variant="h4" 
-              component="h1"
-              sx={{ 
-                color: 'white',
-                fontWeight: 'bold',
-                mb: 1,
-                textShadow: '0 2px 4px rgba(0,0,0,0.5)'
+    <div className="h-screen animated-gradient flex items-center justify-center px-4 sm:px-6 lg:px-8 auth-page">
+      <div className="max-w-md w-full max-h-[95vh] flex flex-col">
+        {/* Logo/Brand Section */}
+        <div className="text-center mb-6 flex-shrink-0">
+          <Link to="/" className="inline-flex items-center justify-center mb-4 group">
+            <div className="flex items-center space-x-3 group-hover:scale-105 transition-transform duration-200">
+              <div className="p-2 bg-primary-600 rounded-xl shadow-lg">
+                <BookOpen className="h-8 w-8 text-white" />
+              </div>
+              <span className="text-3xl font-bold text-primary-600">EduGen</span>
+            </div>
+          </Link>
+          <h2 className="text-3xl font-bold text-gray-900 mb-1">Đăng ký tài khoản</h2>
+          <p className="text-sm text-gray-600">
+            Tạo tài khoản mới để bắt đầu sử dụng hệ thống
+          </p>
+        </div>
+
+        {/* Register Form Card */}
+        <Card className="p-6 shadow-xl border-0 flex-1 overflow-y-auto auth-page-content">
+          {error && (
+            <div className="mb-4 p-3 bg-red-50 border-l-4 border-red-500 rounded-lg">
+              <p className="text-xs text-red-800 font-medium">{error}</p>
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+            {/* Username */}
+            <Controller
+              name="username"
+              control={control}
+              rules={{ 
+                required: 'Vui lòng nhập tên đăng nhập',
+                minLength: {
+                  value: 3,
+                  message: 'Tên đăng nhập phải có ít nhất 3 ký tự'
+                }
               }}
-            >
-              EduGen System
-            </Typography>
-          </Box>
-
-          <Card 
-            sx={{ 
-              width: '100%', 
-              maxWidth: 400,
-              backgroundColor: 'rgba(0, 0, 0, 0.3)',
-              backdropFilter: 'blur(10px)',
-              borderRadius: 2,
-              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
-              border: '1px solid rgba(255, 255, 255, 0.1)'
-            }}
-          >
-            <CardContent sx={{ p: 1.5 }}>
-              {/* Header */}
-              <Box sx={{ textAlign: 'center', mb: 0.5 }}>
-                <Box
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 35,
-                    height: 35,
-                    borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #e91e63, #ff6b35)',
-                    mb: 0.3,
-                  }}
-                >
-                  <RegisterIcon sx={{ fontSize: 18, color: 'white' }} />
-                </Box>
-                <Typography 
-                  variant="subtitle1" 
-                  component="h2" 
-                  gutterBottom 
-                  sx={{ 
-                    fontWeight: 'bold', 
-                    color: 'white',
-                    textShadow: '0 2px 4px rgba(0,0,0,0.5)',
-                    fontSize: '1.1rem'
-                  }}
-                >
-                  Đăng ký tài khoản
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: '0.75rem' }}>
-                  Tạo tài khoản mới để sử dụng hệ thống
-                </Typography>
-              </Box>
-
-              {/* Error Alert */}
-              {error && (
-                <Alert 
-                  severity="error" 
-                  sx={{ 
-                    mb: 2,
-                    borderRadius: 2,
-                    backgroundColor: 'rgba(244, 67, 54, 0.2)',
-                    border: '1px solid rgba(244, 67, 54, 0.3)',
-                    color: 'white',
-                    '& .MuiAlert-icon': {
-                      color: '#ffcdd2'
-                    }
-                  }} 
-                  onClose={() => setError(null)}
-                >
-                  {error}
-                </Alert>
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  label="Tên đăng nhập"
+                  placeholder="Nhập tên đăng nhập"
+                  disabled={isLoading}
+                  error={errors.username?.message}
+                  leftIcon={<UserPlus className="h-5 w-5 text-gray-400" />}
+                />
               )}
+            />
 
-              {/* Form */}
-              <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ display: 'flex', flexDirection: 'column', gap: 0.8 }}>
-                {/* Username */}
-                <Controller
-                  name="username"
-                  control={control}
-                  rules={{ 
-                    required: 'Vui lòng nhập tên đăng nhập',
-                    minLength: {
-                      value: 3,
-                      message: 'Tên đăng nhập phải có ít nhất 3 ký tự'
-                    }
-                  }}
-                  render={({ field }) => (
-                    <TextField
-                      {...field}
-                      fullWidth
-                      required
-                      placeholder="Tên đăng nhập"
-                      disabled={isLoading}
-                      error={!!errors.username}
-                      helperText={errors.username?.message}
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 2,
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                          border: 'none',
-                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                          '&:hover': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                          },
-                          '&.Mui-focused': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                          },
-                          '& fieldset': {
-                            border: 'none'
-                          }
-                        },
-                        '& .MuiInputBase-input': {
-                          color: 'white',
-                          '&::placeholder': {
-                            color: 'rgba(255, 255, 255, 0.7)',
-                            opacity: 1
-                          }
-                        },
-                        '& .MuiFormHelperText-root': {
-                          color: 'rgba(255, 255, 255, 0.8)'
-                        }
-                      }}
-                    />
-                  )}
-                />
-
-                {/* Email */}
-                <Controller
-                  name="email"
-                  control={control}
-                  rules={{ 
-                    required: 'Vui lòng nhập email',
-                    pattern: {
-                      value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                      message: 'Email không hợp lệ'
-                    }
-                  }}
-                  render={({ field }) => (
-                    <TextField
-                      {...field}
-                      fullWidth
-                      type="email"
-                      required
-                      placeholder="Email"
-                      disabled={isLoading}
-                      error={!!errors.email}
-                      helperText={errors.email?.message}
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 2,
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                          border: 'none',
-                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                          '&:hover': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                          },
-                          '&.Mui-focused': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                          },
-                          '& fieldset': {
-                            border: 'none'
-                          }
-                        },
-                        '& .MuiInputBase-input': {
-                          color: 'white',
-                          '&::placeholder': {
-                            color: 'rgba(255, 255, 255, 0.7)',
-                            opacity: 1
-                          }
-                        },
-                        '& .MuiFormHelperText-root': {
-                          color: 'rgba(255, 255, 255, 0.8)'
-                        }
-                      }}
-                    />
-                  )}
-                />
-
-                {/* Password */}
-                <Controller
-                  name="password"
-                  control={control}
-                  rules={{ 
-                    required: 'Vui lòng nhập mật khẩu',
-                    minLength: {
-                      value: 6,
-                      message: 'Mật khẩu phải có ít nhất 6 ký tự'
-                    }
-                  }}
-                  render={({ field }) => (
-                    <TextField
-                      {...field}
-                      fullWidth
-                      type="password"
-                      required
-                      placeholder="Mật khẩu"
-                      disabled={isLoading}
-                      error={!!errors.password}
-                      helperText={errors.password?.message}
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 2,
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                          border: 'none',
-                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                          '&:hover': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                          },
-                          '&.Mui-focused': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                          },
-                          '& fieldset': {
-                            border: 'none'
-                          }
-                        },
-                        '& .MuiInputBase-input': {
-                          color: 'white',
-                          '&::placeholder': {
-                            color: 'rgba(255, 255, 255, 0.7)',
-                            opacity: 1
-                          }
-                        },
-                        '& .MuiFormHelperText-root': {
-                          color: 'rgba(255, 255, 255, 0.8)'
-                        }
-                      }}
-                    />
-                  )}
-                />
-
-                {/* Confirm Password */}
-                <Controller
-                  name="confirmPassword"
-                  control={control}
-                  rules={{ 
-                    required: 'Vui lòng xác nhận mật khẩu',
-                    validate: (value) => 
-                      value === password || 'Mật khẩu xác nhận không khớp'
-                  }}
-                  render={({ field }) => (
-                    <TextField
-                      {...field}
-                      fullWidth
-                      type="password"
-                      required
-                      placeholder="Xác nhận mật khẩu"
-                      disabled={isLoading}
-                      error={!!errors.confirmPassword}
-                      helperText={errors.confirmPassword?.message}
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 2,
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                          border: 'none',
-                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                          '&:hover': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                          },
-                          '&.Mui-focused': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                          },
-                          '& fieldset': {
-                            border: 'none'
-                          }
-                        },
-                        '& .MuiInputBase-input': {
-                          color: 'white',
-                          '&::placeholder': {
-                            color: 'rgba(255, 255, 255, 0.7)',
-                            opacity: 1
-                          }
-                        },
-                        '& .MuiFormHelperText-root': {
-                          color: 'rgba(255, 255, 255, 0.8)'
-                        }
-                      }}
-                    />
-                  )}
-                />
-
-                {/* Submit Button */}
-                <Button
-                  type="submit"
-                  fullWidth
-                  variant="contained"
-                  size="large"
+            {/* Email */}
+            <Controller
+              name="email"
+              control={control}
+              rules={{ 
+                required: 'Vui lòng nhập email',
+                pattern: {
+                  value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                  message: 'Email không hợp lệ'
+                }
+              }}
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  type="email"
+                  label="Email"
+                  placeholder="Nhập email của bạn"
                   disabled={isLoading}
-                  startIcon={isLoading ? <CircularProgress size={20} /> : <RegisterIcon />}
-                  sx={{
-                    py: 0.6,
-                    fontSize: '0.85rem',
-                    fontWeight: 'bold',
-                    borderRadius: 2,
-                    textTransform: 'none',
-                    backgroundColor: (theme) => theme.palette.primary.main,
-                    boxShadow: (theme) => `0 4px 15px ${theme.palette.primary.main}4D`,
-                    '&:hover': {
-                      backgroundColor: (theme) => theme.palette.primary.dark || theme.palette.primary.main,
-                      boxShadow: (theme) => `0 6px 20px ${theme.palette.primary.main}66`
-                    },
-                    '&:disabled': {
-                      backgroundColor: '#ccc',
-                      boxShadow: 'none'
-                    }
-                  }}
-                >
-                  {isLoading ? 'Đang đăng ký...' : 'Đăng ký'}
-                </Button>
+                  error={errors.email?.message}
+                  leftIcon={<Mail className="h-5 w-5 text-gray-400" />}
+                />
+              )}
+            />
 
-                {/* Login Button */}
-                <Button
-                  fullWidth
-                  variant="outlined"
-                  onClick={handleLogin}
+            {/* Password */}
+            <Controller
+              name="password"
+              control={control}
+              rules={{ 
+                required: 'Vui lòng nhập mật khẩu',
+                minLength: {
+                  value: 6,
+                  message: 'Mật khẩu phải có ít nhất 6 ký tự'
+                }
+              }}
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  type="password"
+                  label="Mật khẩu"
+                  placeholder="Nhập mật khẩu"
                   disabled={isLoading}
-                  sx={{ 
-                    py: 0.6,
-                    fontSize: '0.85rem',
-                    fontWeight: 'bold',
-                    borderRadius: 2,
-                    textTransform: 'none',
-                    borderColor: 'rgba(255, 255, 255, 0.5)',
-                    color: 'white',
-                    '&:hover': {
-                      borderColor: 'white',
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)'
-                    },
-                    '&:disabled': {
-                      borderColor: 'rgba(255, 255, 255, 0.3)',
-                      color: 'rgba(255, 255, 255, 0.5)'
-                    }
-                  }}
-                >
-                  Đã có tài khoản? Đăng nhập
-                </Button>
-              </Box>
-            </CardContent>
-          </Card>
+                  error={errors.password?.message}
+                  leftIcon={<Lock className="h-5 w-5 text-gray-400" />}
+                />
+              )}
+            />
 
-          {/* Footer */}
-          <Typography 
-            variant="body2" 
-            align="center" 
-            sx={{ 
-              mt: 1, 
-              color: 'rgba(255, 255, 255, 0.7)',
-              fontSize: '0.7rem',
-              textShadow: '0 1px 2px rgba(0,0,0,0.5)'
-            }}
-          >
-            © 2025 EduGen System. All rights reserved | Design by SBA Education
-          </Typography>
-        </Box>
-      </Container>
-    </Box>
+            {/* Confirm Password */}
+            <Controller
+              name="confirmPassword"
+              control={control}
+              rules={{ 
+                required: 'Vui lòng xác nhận mật khẩu',
+                validate: (value) => 
+                  value === password || 'Mật khẩu xác nhận không khớp'
+              }}
+              render={({ field }) => (
+                <Input
+                  {...field}
+                  type="password"
+                  label="Xác nhận mật khẩu"
+                  placeholder="Nhập lại mật khẩu"
+                  disabled={isLoading}
+                  error={errors.confirmPassword?.message}
+                  leftIcon={<Lock className="h-5 w-5 text-gray-400" />}
+                />
+              )}
+            />
+
+            {/* Submit Button */}
+            <div className="pt-1">
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                className="w-full shadow-lg hover:shadow-xl transition-shadow"
+                loading={isLoading}
+              >
+                <UserPlus className="mr-2 h-5 w-5" />
+                Đăng ký
+              </Button>
+            </div>
+
+            {/* Divider */}
+            <div className="relative my-4">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-gray-200"></div>
+              </div>
+              <div className="relative flex justify-center text-sm">
+                <span className="px-4 bg-white text-gray-500">hoặc</span>
+              </div>
+            </div>
+
+            {/* Login Link */}
+            <div className="text-center pb-2">
+              <p className="text-sm text-gray-600">
+                Đã có tài khoản?{' '}
+                <Link 
+                  to="/login" 
+                  className="font-semibold text-primary-600 hover:text-primary-700 transition-colors underline-offset-4 hover:underline"
+                >
+                  Đăng nhập ngay
+                </Link>
+              </p>
+            </div>
+          </form>
+        </Card>
+
+        {/* Footer */}
+        <p className="text-center text-xs text-gray-400 mt-4 flex-shrink-0">
+          © 2025 EduGen System. All rights reserved | Design by SBA Education
+        </p>
+      </div>
+    </div>
   );
 };
 

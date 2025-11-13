@@ -1,4 +1,4 @@
-import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { Header } from './components/layout/Header';
 import { Footer } from './components/layout/Footer';
 import { AdminLayout } from './components/layout/AdminLayout';
@@ -36,6 +36,25 @@ const adminTheme = createTheme({
   },
 });
 
+const ClientLayout = () => {
+  const location = useLocation();
+  const hideHeaderFooter = location.pathname === '/login' || location.pathname === '/register';
+
+  return (
+    <div className="min-h-screen flex flex-col">
+      {!hideHeaderFooter && <Header />}
+      <main className="flex-1">
+        <Routes>
+          {ClientRoutes.map(({ path, element }) => (
+            <Route key={path} path={path} element={element} />
+          ))}
+        </Routes>
+      </main>
+      {!hideHeaderFooter && <Footer />}
+    </div>
+  );
+};
+
 function App() {
 
   return (
@@ -43,19 +62,7 @@ function App() {
       <BrowserRouter>
         <AuthProvider>
           <Routes>
-            <Route path="/*" element={
-              <div className="min-h-screen flex flex-col">
-                <Header />
-                <main className="flex-1">
-                  <Routes>
-                    {ClientRoutes.map(({ path, element }) => (
-                      <Route key={path} path={path} element={element} />
-                    ))}
-                  </Routes>
-                </main>
-                <Footer />
-              </div>
-            } />
+            <Route path="/*" element={<ClientLayout />} />
 
             <Route path="/admin/login" element={<LoginPage />} />
 

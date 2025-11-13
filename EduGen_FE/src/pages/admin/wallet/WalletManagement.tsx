@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { RefreshCcw, Coins, Zap } from 'lucide-react';
+import { RefreshCcw, Coins, Zap, ShoppingCart } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { useWallet } from '../../../hooks/useWallet';
+import { useAuthStore } from '../../../store/useAuthStore';
 import type { WalletTransaction } from '../../../types';
+import { notify } from '../../../components/common/Toast';
 
 export const WalletManagement = () => {
   const {
@@ -12,6 +14,7 @@ export const WalletManagement = () => {
     transactions,
     fetchMyWallet,
     exchangePoints,
+    purchaseTokens,
     fetchTransactionHistory,
     isLoading,
     error,
@@ -24,10 +27,18 @@ export const WalletManagement = () => {
     clearError,
   } = useWallet();
 
+  const userRole = useAuthStore((state) => state.user?.role);
+  const isStudent = userRole === 'STUDENT';
+  const isTeacher = userRole === 'TEACHER';
+
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExchangeModalOpen, setIsExchangeModalOpen] = useState(false);
+  const [isPurchaseModalOpen, setIsPurchaseModalOpen] = useState(false);
   const [exchangeAmount, setExchangeAmount] = useState('');
+  const [purchaseAmount, setPurchaseAmount] = useState('');
+  const [purchaseDescription, setPurchaseDescription] = useState('');
   const [isExchanging, setIsExchanging] = useState(false);
+  const [isPurchasing, setIsPurchasing] = useState(false);
 
   useEffect(() => {
     fetchMyWallet();
@@ -44,17 +55,17 @@ export const WalletManagement = () => {
   const handleExchange = async () => {
     const points = parseFloat(exchangeAmount);
     if (isNaN(points) || points <= 0) {
-      alert('Vui lòng nhập số điểm hợp lệ');
+      notify.error('Vui lòng nhập số điểm hợp lệ');
       return;
     }
 
     if (!wallet || wallet.points < points) {
-      alert('Không đủ điểm để đổi');
+      notify.error('Không đủ điểm để đổi');
       return;
     }
 
     if (points < 10) {
-      alert('Số điểm tối thiểu để đổi là 10 điểm');
+      notify.error('Số điểm tối thiểu để đổi là 10 điểm');
       return;
     }
 
@@ -72,6 +83,28 @@ export const WalletManagement = () => {
     }
   };
 
+  const handlePurchase = async () => {
+    const tokens = parseInt(purchaseAmount);
+    if (isNaN(tokens) || tokens <= 0) {
+      notify.error('Vui lòng nhập số token hợp lệ');
+      return;
+    }
+
+    setIsPurchasing(true);
+    try {
+      const response = await purchaseTokens(tokens, purchaseDescription || undefined);
+      if (response.success) {
+        setIsPurchaseModalOpen(false);
+        setPurchaseAmount('');
+        setPurchaseDescription('');
+        await fetchMyWallet();
+        await fetchTransactionHistory(page, size);
+      }
+    } finally {
+      setIsPurchasing(false);
+    }
+  };
+
   const getTransactionTypeLabel = (type: string) => {
     switch (type) {
       case 'EARN_POINTS':
@@ -82,6 +115,8 @@ export const WalletManagement = () => {
         return 'Sử dụng token';
       case 'GRANT_TOKENS':
         return 'Admin cấp token';
+      case 'PURCHASE_TOKENS':
+        return 'Mua token';
       default:
         return type;
     }
@@ -97,6 +132,8 @@ export const WalletManagement = () => {
         return 'text-purple-600 bg-purple-50';
       case 'GRANT_TOKENS':
         return 'text-orange-600 bg-orange-50';
+      case 'PURCHASE_TOKENS':
+        return 'text-indigo-600 bg-indigo-50';
       default:
         return 'text-gray-600 bg-gray-50';
     }
@@ -117,7 +154,7 @@ export const WalletManagement = () => {
       {/* Header */}
       <div className="flex justify-between items-center">
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Quản lý Wallet</h1>
+          <h1 className="text-3xl font-bold text-gray-900">Quản lý Ví</h1>
           <p className="mt-2 text-sm text-gray-600">
             Xem điểm tích lũy, token AI và lịch sử giao dịch
           </p>
@@ -145,21 +182,24 @@ export const WalletManagement = () => {
 
       {/* Wallet Info Cards */}
       {wallet && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <Card>
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="flex items-center gap-2 text-gray-600 mb-2">
-                  <Coins className="w-5 h-5" />
-                  <span className="text-sm font-medium">Điểm tích lũy</span>
+        <div className={`grid grid-cols-1 ${isStudent ? 'md:grid-cols-2' : 'md:grid-cols-1'} gap-6`}>
+          {/* Chỉ hiển thị điểm tích lũy cho học sinh */}
+          {isStudent && (
+            <Card>
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="flex items-center gap-2 text-gray-600 mb-2">
+                    <Coins className="w-5 h-5" />
+                    <span className="text-sm font-medium">Điểm tích lũy</span>
+                  </div>
+                  <p className="text-3xl font-bold text-gray-900">
+                    {wallet.points.toLocaleString('vi-VN')}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-1">điểm</p>
                 </div>
-                <p className="text-3xl font-bold text-gray-900">
-                  {wallet.points.toLocaleString('vi-VN')}
-                </p>
-                <p className="text-sm text-gray-500 mt-1">điểm</p>
               </div>
-            </div>
-          </Card>
+            </Card>
+          )}
 
           <Card>
             <div className="flex items-center justify-between">
@@ -178,8 +218,8 @@ export const WalletManagement = () => {
         </div>
       )}
 
-      {/* Exchange Points Button */}
-      {wallet && wallet.points >= 10 && (
+      {/* Exchange Points Button - Only for Students */}
+      {isStudent && wallet && wallet.points >= 10 && (
         <Card>
           <div className="flex items-center justify-between">
             <div>
@@ -193,6 +233,28 @@ export const WalletManagement = () => {
               onClick={() => setIsExchangeModalOpen(true)}
             >
               Đổi điểm
+            </Button>
+          </div>
+        </Card>
+      )}
+
+      {/* Purchase Tokens Button - Only for Teachers */}
+      {isTeacher && (
+        <Card>
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">Mua token AI</h3>
+              <p className="text-sm text-gray-600 mt-1">
+                Mua token AI để sử dụng các tính năng AI
+              </p>
+            </div>
+            <Button
+              variant="primary"
+              onClick={() => setIsPurchaseModalOpen(true)}
+              className="flex items-center gap-2"
+            >
+              <ShoppingCart className="w-4 h-4" />
+              Mua token
             </Button>
           </div>
         </Card>
@@ -246,6 +308,61 @@ export const WalletManagement = () => {
                   onClick={handleExchange}
                   loading={isExchanging}
                   disabled={!exchangeAmount || parseFloat(exchangeAmount) < 10}
+                >
+                  Xác nhận
+                </Button>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+
+      {/* Purchase Tokens Modal - Only for Teachers */}
+      {isPurchaseModalOpen && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <Card className="w-full max-w-md">
+            <h2 className="text-xl font-bold text-gray-900 mb-4">Mua token AI</h2>
+            <div className="space-y-4">
+              <div>
+                <p className="text-sm text-gray-600 mb-2">
+                  Token hiện có: <span className="font-semibold">{wallet?.aiTokens.toLocaleString('vi-VN')} token</span>
+                </p>
+                <p className="text-sm text-gray-600 mb-4">
+                  Nhập số lượng token bạn muốn mua
+                </p>
+              </div>
+              <Input
+                type="number"
+                label="Số token muốn mua"
+                placeholder="Nhập số token (tối thiểu 1)"
+                value={purchaseAmount}
+                onChange={(e) => setPurchaseAmount(e.target.value)}
+                min={1}
+              />
+              <Input
+                type="text"
+                label="Mô tả (tùy chọn)"
+                placeholder="Ví dụ: Mua token để tạo giáo án"
+                value={purchaseDescription}
+                onChange={(e) => setPurchaseDescription(e.target.value)}
+              />
+              <div className="flex gap-3 justify-end">
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setIsPurchaseModalOpen(false);
+                    setPurchaseAmount('');
+                    setPurchaseDescription('');
+                  }}
+                  disabled={isPurchasing}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={handlePurchase}
+                  loading={isPurchasing}
+                  disabled={!purchaseAmount || parseInt(purchaseAmount) < 1}
                 >
                   Xác nhận
                 </Button>

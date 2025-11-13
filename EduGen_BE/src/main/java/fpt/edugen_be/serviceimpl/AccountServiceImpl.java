@@ -1,7 +1,6 @@
 package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.constant.AccountConstant;
-import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
@@ -37,10 +36,10 @@ public class AccountServiceImpl implements AccountService {
     private final RoleService roleService;
     private final PasswordEncoder passwordEncoder;
     private final WalletService walletService;
-    
+
     @Lazy
     @Autowired
-    private DashboardService dashboardService;  
+    private DashboardService dashboardService;
 
     @Override
     public List<AccountResponse> getAll() {
@@ -148,6 +147,7 @@ public class AccountServiceImpl implements AccountService {
         return (int) allAccounts.stream()
                 .filter(account -> !account.isDeleted())
                 .count();
+        // Học sinh không có wallet - wallet chỉ dành cho giáo viên
     }
 
     @Override
