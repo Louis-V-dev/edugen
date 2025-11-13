@@ -5,6 +5,9 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
+import java.util.ArrayList;
+import java.util.List;
+
 @Entity
 @Table(name = "matrix_detail")
 @Getter
@@ -23,9 +26,14 @@ public class MatrixDetail extends BaseEntity {
     @JoinColumn(name = "matrix_id", nullable = false)
     private Matrix matrix;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "topic_id", nullable = false)
-    private Topic topic;
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "matrix_detail_topic",
+            joinColumns = @JoinColumn(name = "matrix_detail_id"),
+            inverseJoinColumns = @JoinColumn(name = "topic_id")
+    )
+    @Builder.Default
+    private List<Topic> topics = new ArrayList<>();
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "level_id", nullable = false)

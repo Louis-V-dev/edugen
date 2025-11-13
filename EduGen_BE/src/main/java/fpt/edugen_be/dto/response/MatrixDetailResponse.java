@@ -2,6 +2,8 @@ package fpt.edugen_be.dto.response;
 
 import lombok.*;
 
+import java.util.List;
+
 @Getter
 @Setter
 @Builder
@@ -11,8 +13,7 @@ public class MatrixDetailResponse {
     private Long id;
     private Long matrixId;
     private String matrixName;
-    private Long topicId;
-    private String topicName;
+    private List<TopicInfo> topics; // Thay đổi từ topicId/topicName sang danh sách topics
     private Long levelId;
     private String levelName;
     private Long questionTypeId;
@@ -20,6 +21,16 @@ public class MatrixDetailResponse {
     private Long skillId;
     private String skillName;
     private Integer quantity;
+
+    @Getter
+    @Setter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class TopicInfo {
+        private Long topicId;
+        private String topicName;
+    }
 }
 
 

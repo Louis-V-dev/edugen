@@ -4,7 +4,9 @@ import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.base.PageResponse;
 import fpt.edugen_be.constant.MatrixConstant;
 import fpt.edugen_be.dto.request.MatrixRequest;
+import fpt.edugen_be.dto.request.MatrixWithDetailsRequest;
 import fpt.edugen_be.dto.response.MatrixResponse;
+import fpt.edugen_be.dto.response.MatrixTableResponse;
 import fpt.edugen_be.service.MatrixService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -52,6 +54,18 @@ public class MatrixController {
                 .build());
     }
 
+    @GetMapping("/{id}/table")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy ma trận đề dạng bảng 2 chiều (đã format sẵn để hiển thị)")
+    public ResponseEntity<ApiResponse<MatrixTableResponse>> getMatrixTable(@PathVariable Long id) {
+        MatrixTableResponse matrixTable = matrixService.getMatrixTable(id);
+        return ResponseEntity.ok(ApiResponse.<MatrixTableResponse>builder()
+                .success(true)
+                .message("Lấy ma trận dạng bảng thành công")
+                .data(matrixTable)
+                .build());
+    }
+
     @GetMapping("/search")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tìm kiếm/lọc ma trận đề (hỗ trợ pagination và sorting)")
@@ -90,6 +104,20 @@ public class MatrixController {
                 .body(ApiResponse.<Void>builder()
                         .success(true)
                         .message(MatrixConstant.MESSAGE_SUCCESS_CREATE_MATRIX)
+                        .build());
+    }
+
+    @PostMapping("/with-details")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Tạo mới ma trận đề kèm tất cả chi tiết (tạo ma trận 2 chiều trong một lần)")
+    public ResponseEntity<ApiResponse<MatrixResponse>> createMatrixWithDetails(
+            @Valid @RequestBody MatrixWithDetailsRequest request) {
+        MatrixResponse matrix = matrixService.createWithDetails(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.<MatrixResponse>builder()
+                        .success(true)
+                        .message("Tạo ma trận đề kèm chi tiết thành công")
+                        .data(matrix)
                         .build());
     }
 
