@@ -1,4 +1,11 @@
 // Dashboard types
+export interface DashboardSummaryResponse {
+  totalLessonPlans: number;
+  totalQuestions: number;
+  activeUsers: number;
+  completionRate: number;
+}
+
 export interface DashboardStats {
   totalLessonPlans: number;
   totalQuestions: number;

@@ -17,4 +17,6 @@ public interface QuestionService {
     boolean updateQuestion(UUID id, UpdationQuestionRequest request);
     boolean deleteQuestion(UUID id);
     boolean restoreQuestion(UUID id);
+    
+    long getTotalQuestions();
 }

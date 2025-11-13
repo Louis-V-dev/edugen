@@ -19,9 +19,12 @@ import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.security.JwtTokenProvider;
 import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.service.AuthService;
+import fpt.edugen_be.service.DashboardService;
 import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -41,6 +44,10 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
     private final WalletService walletService;
+    
+    @Lazy
+    @Autowired
+    private DashboardService dashboardService;
 
     @Override
     public AuthResponseDTO login(LoginRequest loginRequest) {
@@ -118,6 +125,9 @@ public class AuthServiceImpl implements AuthService {
         } catch (Exception e) {
             log.error(WalletConstant.LOG_ERROR_INITIALIZE_WALLET, e.getMessage());
         }
+
+        // Trigger dashboard update after account creation
+        dashboardService.triggerDashboardUpdate();
 
         // Generate token
         String token = tokenProvider.generateTokenByAccount(savedAccount);

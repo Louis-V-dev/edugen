@@ -10,7 +10,6 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ClassroomAddStudentRequest {
-
     @NotBlank(message = "Email học sinh không được để trống")
     @Email(message = "Email không hợp lệ")
     private String email;

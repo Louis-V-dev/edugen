@@ -97,18 +97,35 @@ apiClient.interceptors.response.use(
     
     const originalRequest = error.config;
 
+    // Helper function to check if error is due to expired/invalid token
+    const isTokenExpiredError = (errorMessage: string): boolean => {
+      const lowerMessage = errorMessage.toLowerCase();
+      return (
+        lowerMessage.includes('token') ||
+        lowerMessage.includes('expired') ||
+        lowerMessage.includes('invalid') ||
+        lowerMessage.includes('jwt expired') ||
+        lowerMessage.includes('jwt')
+      );
+    };
+
+    // Helper function to clear auth and redirect to login
+    const clearAuthAndRedirect = () => {
+      useAuthStore.getState().clearAuth();
+      // Redirect to admin login if in admin area
+      if (window.location.pathname.startsWith('/admin')) {
+        window.location.href = '/admin/login';
+      } else {
+        window.location.href = '/client/login';
+      }
+    };
+
     // Handle 403 Forbidden - redirect to login if token is invalid
     if (error.response?.status === 403) {
-      const errorMessage = error.response?.data?.message || '';
+      const errorMessage = error.response?.data?.message || error.response?.data?.error || '';
       // Nếu là lỗi do token không hợp lệ hoặc hết hạn, redirect về login
-      if (errorMessage.includes('token') || errorMessage.includes('expired') || errorMessage.includes('invalid')) {
-        useAuthStore.getState().clearAuth();
-        // Redirect to admin login if in admin area
-        if (window.location.pathname.startsWith('/admin')) {
-          window.location.href = '/admin/login';
-        } else {
-          window.location.href = '/client/login';
-        }
+      if (isTokenExpiredError(errorMessage)) {
+        clearAuthAndRedirect();
         return Promise.reject(error);
       }
       // Nếu là lỗi do thiếu quyền, chỉ reject (không redirect)
@@ -117,6 +134,21 @@ apiClient.interceptors.response.use(
 
     // If error is 401 and we haven't tried to refresh yet
     if (error.response?.status === 401 && !originalRequest._retry) {
+      const errorMessage = error.response?.data?.message || error.response?.data?.error || '';
+      const refreshToken = useAuthStore.getState().refreshToken;
+      
+      // Kiểm tra nếu token đã expired hoặc invalid, clear auth ngay lập tức
+      if (isTokenExpiredError(errorMessage)) {
+        clearAuthAndRedirect();
+        return Promise.reject(error);
+      }
+
+      // Nếu không có refresh token, clear auth ngay (không thể refresh)
+      if (!refreshToken) {
+        clearAuthAndRedirect();
+        return Promise.reject(error);
+      }
+
       if (isRefreshing) {
         // Wait for the ongoing refresh to complete
         return new Promise((resolve, reject) => {
@@ -131,15 +163,6 @@ apiClient.interceptors.response.use(
 
       originalRequest._retry = true;
       isRefreshing = true;
-
-      const refreshToken = useAuthStore.getState().refreshToken;
-      
-      if (!refreshToken) {
-        // No refresh token available, logout
-        useAuthStore.getState().clearAuth();
-        window.location.href = '/client/login';
-        return Promise.reject(error);
-      }
 
       try {
         // Call refresh token endpoint
@@ -170,13 +193,12 @@ apiClient.interceptors.response.use(
         } else {
           throw new Error('Token refresh failed');
         }
-      } catch (refreshError) {
+      } catch (refreshError: any) {
         processQueue(refreshError, null);
         isRefreshing = false;
         
         // Refresh failed, logout
-        useAuthStore.getState().clearAuth();
-        window.location.href = '/client/login';
+        clearAuthAndRedirect();
         
         return Promise.reject(refreshError);
       }

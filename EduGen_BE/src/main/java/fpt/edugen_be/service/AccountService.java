@@ -27,4 +27,5 @@ public interface AccountService {
 
     AccountResponse getCurrentAccount();
 
+    int getActiveUsers();
 }

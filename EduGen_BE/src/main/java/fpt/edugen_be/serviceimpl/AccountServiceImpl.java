@@ -13,10 +13,13 @@ import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.service.AccountService;
+import fpt.edugen_be.service.DashboardService;
 import fpt.edugen_be.service.RoleService;
 import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -34,6 +37,10 @@ public class AccountServiceImpl implements AccountService {
     private final RoleService roleService;
     private final PasswordEncoder passwordEncoder;
     private final WalletService walletService;
+    
+    @Lazy
+    @Autowired
+    private DashboardService dashboardService;  
 
     @Override
     public List<AccountResponse> getAll() {
@@ -70,6 +77,7 @@ public class AccountServiceImpl implements AccountService {
         Account account = toEntity(request, role);
         accountRepository.save(account);
         log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
+        dashboardService.triggerDashboardUpdate();
     }
 
     @Override
@@ -79,6 +87,7 @@ public class AccountServiceImpl implements AccountService {
         Role role = roleService.findByRoleName(request.getRoleName());
         updateEntity(request, account, role);
         Account updatedAccount = accountRepository.save(account);
+        dashboardService.triggerDashboardUpdate();
         return toResponse(updatedAccount);
     }
 
@@ -87,6 +96,7 @@ public class AccountServiceImpl implements AccountService {
         Account account = getAccountEntityById(id);
         account.setDeleted(true);
         accountRepository.save(account);
+        dashboardService.triggerDashboardUpdate();
     }
 
     @Override
@@ -128,6 +138,16 @@ public class AccountServiceImpl implements AccountService {
         // Initialize wallet for student
         walletService.initializeWallet(savedAccount.getId());
         log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
+        dashboardService.triggerDashboardUpdate();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public int getActiveUsers() {
+        List<Account> allAccounts = accountRepository.findAll();
+        return (int) allAccounts.stream()
+                .filter(account -> !account.isDeleted())
+                .count();
     }
 
     @Override

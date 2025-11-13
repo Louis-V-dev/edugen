@@ -17,4 +17,8 @@ public interface LessonPlanService {
     void delete(Long id);
 
     LessonPlanResponse restore(Long id);
+
+    long getTotalLessonPlans();
+
+    double getCompletionRate(long totalLessonPlans);
 }

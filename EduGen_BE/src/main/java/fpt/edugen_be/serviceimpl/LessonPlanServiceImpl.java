@@ -16,9 +16,12 @@ import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LessonPlanRepository;
 import fpt.edugen_be.repository.LessonRepository;
 import fpt.edugen_be.specification.LessonPlanSpecification;
+import fpt.edugen_be.service.DashboardService;
 import fpt.edugen_be.service.LessonPlanService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -38,6 +41,10 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     private final GradeRepository gradeRepository;
     private final LessonRepository lessonRepository;
     private final LessonPlanMapper lessonPlanMapper;
+    
+    @Lazy
+    @Autowired
+    private DashboardService dashboardService;
 
     @Override
     public PaginatedResponse<LessonPlanResponse> search(int page, int limit, String grade, String status) {
@@ -93,6 +100,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         setEntityRelationships(lessonPlan, request);
         LessonPlan saved = lessonPlanRepository.save(lessonPlan);
         log.info(LessonPlanConstant.LOG_SUCCESS_CREATE_LESSON_PLAN, saved.getId());
+        dashboardService.triggerDashboardUpdate();
         return lessonPlanMapper.toResponse(saved);
     }
 
@@ -117,6 +125,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         setEntityRelationships(existing, request);
         LessonPlan updated = lessonPlanRepository.save(existing);
         log.info(LessonPlanConstant.LOG_SUCCESS_UPDATE_LESSON_PLAN, id);
+        dashboardService.triggerDashboardUpdate();
         return lessonPlanMapper.toResponse(updated);
     }
 
@@ -132,7 +141,29 @@ public class LessonPlanServiceImpl implements LessonPlanService {
             lessonPlan.setDeleted(true);
             lessonPlanRepository.save(lessonPlan);
             log.info(LessonPlanConstant.LOG_SUCCESS_DELETE_LESSON_PLAN, id);
+            dashboardService.triggerDashboardUpdate();
         }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long getTotalLessonPlans() {
+        return lessonPlanRepository.findAll().stream()
+                .filter(plan -> !plan.isDeleted())
+                .count();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public double getCompletionRate(long totalLessonPlans) {
+        if (totalLessonPlans == 0) {
+            return 0.0;
+        }
+        long publishedLessonPlans = lessonPlanRepository.findAll().stream()
+                .filter(plan -> !plan.isDeleted() && plan.getStatus() != null)
+                .filter(plan -> plan.getStatus() == LessonPlanStatus.PUBLISHED)
+                .count();
+        return (double) publishedLessonPlans / totalLessonPlans * 100;
     }
 
     @Override
@@ -150,6 +181,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         lessonPlan.setDeleted(false);
         LessonPlan restored = lessonPlanRepository.save(lessonPlan);
         log.info(LessonPlanConstant.LOG_SUCCESS_RESTORE_LESSON_PLAN, id);
+        dashboardService.triggerDashboardUpdate();
         return lessonPlanMapper.toResponse(restored);
     }
 

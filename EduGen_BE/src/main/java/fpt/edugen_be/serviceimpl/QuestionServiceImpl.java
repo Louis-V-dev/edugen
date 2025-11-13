@@ -18,31 +18,37 @@ import fpt.edugen_be.repository.LevelRepository;
 import fpt.edugen_be.repository.OptionRepository;
 import fpt.edugen_be.repository.QuestionOptionRepository;
 import fpt.edugen_be.repository.QuestionRepository;
+import fpt.edugen_be.service.DashboardService;
 import fpt.edugen_be.service.LevelService;
 import fpt.edugen_be.service.QuestionService;
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
-import lombok.experimental.FieldDefaults;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
-@AllArgsConstructor
+@RequiredArgsConstructor
 @Slf4j
-@FieldDefaults(level = AccessLevel.PRIVATE, makeFinal = true)
 public class QuestionServiceImpl implements QuestionService {
 
-    QuestionRepository questionRepository;
-    OptionRepository optionRepository;
-    QuestionOptionRepository questionOptionRepository;
-    LevelRepository levelRepository;
-    LevelService levelService;
+    private final QuestionRepository questionRepository;
+    private final OptionRepository optionRepository;
+    private final QuestionOptionRepository questionOptionRepository;
+    private final LevelRepository levelRepository;
+    private final LevelService levelService;
+    
+    @Lazy
+    @Autowired
+    private DashboardService dashboardService;       
 
     @Override
     public QuestionResponse getQuestionById(UUID id) {
@@ -138,6 +144,7 @@ public class QuestionServiceImpl implements QuestionService {
         }
 
         log.info(QuestionConstant.LOG_INFO_CREATING_QUESTION);
+        dashboardService.triggerDashboardUpdate();
         return true;
     }
 
@@ -212,6 +219,7 @@ public class QuestionServiceImpl implements QuestionService {
         }
 
         log.info(QuestionConstant.LOG_INFO_UPDATING_QUESTION + id);
+        dashboardService.triggerDashboardUpdate();
         return true;
     }
 
@@ -221,7 +229,16 @@ public class QuestionServiceImpl implements QuestionService {
         questionEntity.setDeleted(true);
         log.info(QuestionConstant.LOG_INFO_DELETING_QUESTION + id);
         questionRepository.save(questionEntity);
+        dashboardService.triggerDashboardUpdate();
         return true;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long getTotalQuestions() {
+        return questionRepository.findAll().stream()
+                .filter(question -> !question.isDeleted())
+                .count();
     }
 
     @Override
@@ -233,6 +250,7 @@ public class QuestionServiceImpl implements QuestionService {
         questionEntity.setDeleted(false);
         log.info("Khôi phục câu hỏi: {}", id);
         questionRepository.save(questionEntity);
+        dashboardService.triggerDashboardUpdate();
         return true;
     }
 

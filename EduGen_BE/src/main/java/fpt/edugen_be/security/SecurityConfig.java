@@ -1,6 +1,7 @@
 package fpt.edugen_be.security;
 
 import fpt.edugen_be.constant.ApiConstant;
+import fpt.edugen_be.constant.WebSocketConstant;
 import lombok.AllArgsConstructor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
@@ -60,12 +61,14 @@ public class SecurityConfig {
                 .authenticationProvider(authenticationProvider())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Chỉ cho phép public: auth và swagger
+                        // Chỉ cho phép public: auth, swagger và websocket
                         .requestMatchers(
                                 ApiConstant.API_AUTH,
                                 ApiConstant.SWAGGER_DOCS,
                                 ApiConstant.SWAGGER_UI,
-                                ApiConstant.SWAGGER_UI_HTML
+                                ApiConstant.SWAGGER_UI_HTML,
+                                WebSocketConstant.WEBSOCKET_ENDPOINT_PATH,
+                                WebSocketConstant.SOCKJS_ENDPOINT_PATH
                         ).permitAll()
                         // Tất cả các API khác đều yêu cầu authentication
                         .anyRequest().authenticated()

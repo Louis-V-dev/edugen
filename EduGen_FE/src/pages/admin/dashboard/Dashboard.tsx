@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Card } from '../../../components/common/Card';
 import { 
   BookOpen, 
@@ -10,38 +10,68 @@ import {
   CheckCircle,
   AlertCircle
 } from 'lucide-react';
+import { useDashboard } from '../../../hooks/useDashboard';
 
 export const Dashboard: React.FC = () => {
-  const stats = [
-    {
-      title: 'Tổng giáo án',
-      value: '1,234',
-      change: '+12%',
-      changeType: 'positive' as const,
-      icon: <BookOpen className="h-8 w-8 text-primary-600" />
-    },
-    {
-      title: 'Câu hỏi trong ngân hàng',
-      value: '15,678',
-      change: '+8%',
-      changeType: 'positive' as const,
-      icon: <HelpCircle className="h-8 w-8 text-blue-600" />
-    },
-    {
-      title: 'Người dùng hoạt động',
-      value: '456',
-      change: '+23%',
-      changeType: 'positive' as const,
-      icon: <Users className="h-8 w-8 text-green-600" />
-    },
-    {
-      title: 'Tỷ lệ hoàn thành',
-      value: '89%',
-      change: '+5%',
-      changeType: 'positive' as const,
-      icon: <TrendingUp className="h-8 w-8 text-purple-600" />
+  const { dashboardSummary, isLoading, error } = useDashboard();
+
+  const formatNumber = (num: number): string => {
+    return new Intl.NumberFormat('vi-VN').format(num);
+  };
+
+  const formatPercentage = (num: number): string => {
+    return `${num.toFixed(1)}%`;
+  };
+
+  const stats = useMemo(() => {
+    if (!dashboardSummary) {
+      return [
+        {
+          title: 'Tổng giáo án',
+          value: '0',
+          icon: <BookOpen className="h-8 w-8 text-primary-600" />
+        },
+        {
+          title: 'Câu hỏi trong ngân hàng',
+          value: '0',
+          icon: <HelpCircle className="h-8 w-8 text-blue-600" />
+        },
+        {
+          title: 'Người dùng hoạt động',
+          value: '0',
+          icon: <Users className="h-8 w-8 text-green-600" />
+        },
+        {
+          title: 'Tỷ lệ hoàn thành',
+          value: '0%',
+          icon: <TrendingUp className="h-8 w-8 text-purple-600" />
+        }
+      ];
     }
-  ];
+
+    return [
+      {
+        title: 'Tổng giáo án',
+        value: formatNumber(dashboardSummary.totalLessonPlans),
+        icon: <BookOpen className="h-8 w-8 text-primary-600" />
+      },
+      {
+        title: 'Câu hỏi trong ngân hàng',
+        value: formatNumber(dashboardSummary.totalQuestions),
+        icon: <HelpCircle className="h-8 w-8 text-blue-600" />
+      },
+      {
+        title: 'Người dùng hoạt động',
+        value: formatNumber(dashboardSummary.activeUsers),
+        icon: <Users className="h-8 w-8 text-green-600" />
+      },
+      {
+        title: 'Tỷ lệ hoàn thành',
+        value: formatPercentage(dashboardSummary.completionRate),
+        icon: <TrendingUp className="h-8 w-8 text-purple-600" />
+      }
+    ];
+  }, [dashboardSummary]);
 
   const recentActivities = [
     {
@@ -145,24 +175,46 @@ export const Dashboard: React.FC = () => {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-        {stats.map((stat, index) => (
-          <Card key={index} className="relative overflow-hidden">
-            <div className="flex items-center justify-between">
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-600 truncate">{stat.title}</p>
-                <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
-                <p className={`text-sm mt-1 ${
-                  stat.changeType === 'positive' ? 'text-green-600' : 'text-red-600'
-                }`}>
-                  {stat.change} so với tháng trước
-                </p>
+        {isLoading ? (
+          // Loading skeleton
+          Array.from({ length: 4 }).map((_, index) => (
+            <Card key={index} className="relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <div className="flex-1 min-w-0">
+                  <div className="h-4 bg-gray-200 rounded w-24 mb-2 animate-pulse"></div>
+                  <div className="h-8 bg-gray-200 rounded w-16 mb-2 animate-pulse"></div>
+                </div>
+                <div className="flex-shrink-0 ml-4">
+                  <div className="h-8 w-8 bg-gray-200 rounded animate-pulse"></div>
+                </div>
               </div>
-              <div className="flex-shrink-0 ml-4">
-                {stat.icon}
+            </Card>
+          ))
+        ) : error ? (
+          // Error state
+          <div className="col-span-4">
+            <Card>
+              <div className="text-center py-4">
+                <AlertCircle className="h-8 w-8 text-red-500 mx-auto mb-2" />
+                <p className="text-sm text-red-600">Lỗi khi tải dữ liệu dashboard: {error}</p>
               </div>
-            </div>
-          </Card>
-        ))}
+            </Card>
+          </div>
+        ) : (
+          stats.map((stat, index) => (
+            <Card key={index} className="relative overflow-hidden">
+              <div className="flex items-center justify-between">
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-600 truncate">{stat.title}</p>
+                  <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
+                </div>
+                <div className="flex-shrink-0 ml-4">
+                  {stat.icon}
+                </div>
+              </div>
+            </Card>
+          ))
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
