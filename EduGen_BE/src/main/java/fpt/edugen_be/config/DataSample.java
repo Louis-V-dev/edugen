@@ -1269,7 +1269,7 @@ public class DataSample implements CommandLineRunner {
                 Matrix matrix = Matrix.builder()
                         .grade(grade10)
                         .name("Ma trận đề kiểm tra định kỳ môn Ngữ văn lớp 10 - Học kỳ 1")
-                        .totalQuestions(30)
+                        .totalQuestions(10)
                         .build();
                 matrix.setDeleted(false);
                 matrix.setActive(true);
@@ -1320,7 +1320,7 @@ public class DataSample implements CommandLineRunner {
                 return;
             }
 
-            // Lấy 4 topics đầu của học kỳ 1
+            // Lấy tất cả topics của học kỳ 1
             java.util.List<Topic> topics = topicRepository
                     .findByIsDeletedFalseAndCurriculumSemester_IdOrderByTopicOrder(semester1.getId());
 
@@ -1371,47 +1371,59 @@ public class DataSample implements CommandLineRunner {
                 return;
             }
 
-            // Tạo MatrixDetails cho 4 topics đầu (Học kỳ 1)
-            // Topic 1: Tạo lập thế giới (Thần thoại)
-            Topic topic1 = topics.get(0);
-            createMatrixDetail(matrix, topic1, docSkill, nhanBiet, tracNghiem, 4);
-            createMatrixDetail(matrix, topic1, docSkill, thongHieu, tracNghiem, 3);
-            createMatrixDetail(matrix, topic1, docSkill, thongHieu, tuLuan, 1);
-            createMatrixDetail(matrix, topic1, docSkill, vanDung, tuLuan, 1);
-            createMatrixDetail(matrix, topic1, docSkill, vanDungCao, tuLuan, 1);
+            // Lấy 4 topics đầu cho kĩ năng ĐỌC
+            // Topic 1: Thần thoại và sử thi
+            // Topic 2: Truyện
+            // Topic 3: Thơ trữ tình
+            // Topic 4: Sân khấu dân gian (chèo/tuồng)
+            Topic topic1 = topics.size() > 0 ? topics.get(0) : null;
+            Topic topic2 = topics.size() > 1 ? topics.get(1) : null;
+            Topic topic3 = topics.size() > 2 ? topics.get(2) : null;
+            Topic topic4 = topics.size() > 3 ? topics.get(3) : null;
 
-            // Topic 2: Sống cùng kỉ tíc của cộng đồng (Sử thi)
-            Topic topic2 = topics.get(1);
-            createMatrixDetail(matrix, topic2, docSkill, nhanBiet, tracNghiem, 3);
-            createMatrixDetail(matrix, topic2, docSkill, thongHieu, tracNghiem, 2);
+            // Lấy 2 topics cho kĩ năng VIẾT (nếu có thêm, không thì dùng lại)
+            Topic topic5 = topics.size() > 4 ? topics.get(4) : topic1;
+            Topic topic6 = topics.size() > 5 ? topics.get(5) : topic2;
 
-            // Topic 3: Giao cảm với thiên nhiên (Thơ)
-            Topic topic3 = topics.get(2);
-            createMatrixDetail(matrix, topic3, docSkill, nhanBiet, tracNghiem, 3);
-            createMatrixDetail(matrix, topic3, docSkill, thongHieu, tracNghiem, 2);
-            createMatrixDetail(matrix, topic3, docSkill, vanDung, tuLuan, 1);
+            java.util.List<Topic> docTopics = java.util.Arrays.asList(topic1, topic2, topic3, topic4);
+            java.util.List<Topic> vietTopics = java.util.Arrays.asList(topic5, topic6);
 
-            // Topic 4: Những di sản văn hóa
-            Topic topic4 = topics.get(3);
-            createMatrixDetail(matrix, topic4, docSkill, nhanBiet, tracNghiem, 2);
-            createMatrixDetail(matrix, topic4, docSkill, thongHieu, tracNghiem, 3);
+            // ========================================
+            // KĨ NĂNG ĐỌC - Tổng 70% (10 câu)
+            // ========================================
+            // Nhận biết TN: 4 câu (20%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, 4);
 
-            // Phần VIẾT (1 trong 4 đề tự chọn)
-            createMatrixDetail(matrix, topic1, vietSkill, thongHieu, tuLuan, 1);
-            createMatrixDetail(matrix, topic2, vietSkill, vanDung, tuLuan, 1);
-            createMatrixDetail(matrix, topic3, vietSkill, vanDung, tuLuan, 1);
-            createMatrixDetail(matrix, topic4, vietSkill, thongHieu, tuLuan, 1);
+            // Thông hiểu TN: 3 câu (15%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tracNghiem, 3);
 
-            log.info("Matrix details created successfully - Total: 16 details");
+            // Thông hiểu TL: 1 câu (25%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tuLuan, 1);
+
+            // Vận dụng TL: 1 câu (20%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDung, tuLuan, 0);
+
+            // Vận dụng cao TL: 1 câu (10%)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDungCao, tuLuan, 1);
+
+            // ========================================
+            // KĨ NĂNG VIẾT - Tổng 30% (1 câu - chọn 1 trong nhiều đề)
+            // ========================================
+            // Thông hiểu TL: 1 câu (30%)
+            createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, thongHieu, tuLuan, 1);
+
+            log.info("Matrix details created successfully - Total: 6 details (grouped topics)");
+            log.info("Tỉ lệ %: Đọc (70%) - Nhận biết TN (20%), Thông hiểu TN (15%) + TL (25%), Vận dụng TL (0%), Vận dụng cao TL (10%)");
+            log.info("Tỉ lệ %: Viết (30%) - Thông hiểu TL (30%)");
         }
     }
 
-    private void createMatrixDetail(Matrix matrix, Topic topic, Skill skill,
-                                   Level level, QuestionType questionType,
-                                   int quantity) {
+    private void createMatrixDetailMultipleTopics(Matrix matrix, java.util.List<Topic> topics,
+                                                  Skill skill, Level level,
+                                                  QuestionType questionType, int quantity) {
         MatrixDetail detail = MatrixDetail.builder()
                 .matrix(matrix)
-                .topics(java.util.Arrays.asList(topic)) // Thay đổi từ .topic(topic) sang .topics(List)
+                .topics(new java.util.ArrayList<>(topics)) // Sử dụng ArrayList để có thể modify
                 .skill(skill)
                 .level(level)
                 .questionType(questionType)
