@@ -17,6 +17,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -70,11 +71,15 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
                     return new ResourceNotFoundException(MatrixConstant.MESSAGE_FAILED_MATRIX_NOT_FOUND);
                 });
 
-        Topic topic = topicRepository.findById(request.getTopicId())
-                .orElseThrow(() -> {
-                    log.warn(TopicConstant.LOG_FAILED_TOPIC_NOT_FOUND, request.getTopicId());
-                    return new ResourceNotFoundException(TopicConstant.MESSAGE_FAILED_TOPIC_NOT_FOUND);
-                });
+        // Validate và lấy danh sách topics
+        List<Topic> topics = request.getTopicIds().stream()
+                .map(topicId -> topicRepository.findById(topicId)
+                        .orElseThrow(() -> {
+                            log.warn(TopicConstant.LOG_FAILED_TOPIC_NOT_FOUND, topicId);
+                            return new ResourceNotFoundException(
+                                    String.format(TopicConstant.MESSAGE_FAILED_TOPIC_NOT_FOUND + " (ID: %d)", topicId));
+                        }))
+                .toList();
 
         Level level = levelRepository.findById(request.getLevelId())
                 .orElseThrow(() -> {
@@ -100,9 +105,10 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
                     });
         }
 
+        // Tạo MatrixDetail và gán trực tiếp danh sách topics
         MatrixDetail matrixDetail = MatrixDetail.builder()
                 .matrix(matrix)
-                .topic(topic)
+                .topics(topics)
                 .level(level)
                 .questionType(questionType)
                 .skill(skill)
@@ -129,13 +135,21 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
             matrixDetail.setMatrix(matrix);
         }
 
-        if (request.getTopicId() != null) {
-            Topic topic = topicRepository.findById(request.getTopicId())
-                    .orElseThrow(() -> {
-                        log.warn(TopicConstant.LOG_FAILED_TOPIC_NOT_FOUND, request.getTopicId());
-                        return new ResourceNotFoundException(TopicConstant.MESSAGE_FAILED_TOPIC_NOT_FOUND);
-                    });
-            matrixDetail.setTopic(topic);
+        // Cập nhật danh sách topics nếu có
+        if (request.getTopicIds() != null && !request.getTopicIds().isEmpty()) {
+            // Validate và lấy danh sách topics mới
+            List<Topic> topics = request.getTopicIds().stream()
+                    .map(topicId -> topicRepository.findById(topicId)
+                            .orElseThrow(() -> {
+                                log.warn(TopicConstant.LOG_FAILED_TOPIC_NOT_FOUND, topicId);
+                                return new ResourceNotFoundException(
+                                        String.format(TopicConstant.MESSAGE_FAILED_TOPIC_NOT_FOUND + " (ID: %d)", topicId));
+                            }))
+                    .collect(Collectors.toList());
+
+            // Clear old topics và add new topics để Hibernate có thể track changes
+            matrixDetail.getTopics().clear();
+            matrixDetail.getTopics().addAll(topics);
         }
 
         if (request.getLevelId() != null) {
@@ -235,12 +249,19 @@ public class MatrixDetailServiceImpl implements MatrixDetailService {
     }
 
     private MatrixDetailResponse toResponse(MatrixDetail matrixDetail) {
+        // Convert danh sách topics trực tiếp từ List<Topic>
+        List<MatrixDetailResponse.TopicInfo> topicInfos = matrixDetail.getTopics().stream()
+                .map(topic -> MatrixDetailResponse.TopicInfo.builder()
+                        .topicId(topic.getId())
+                        .topicName(topic.getTopicName())
+                        .build())
+                .toList();
+
         return MatrixDetailResponse.builder()
                 .id(matrixDetail.getId())
                 .matrixId(matrixDetail.getMatrix() != null ? matrixDetail.getMatrix().getId() : null)
                 .matrixName(matrixDetail.getMatrix() != null ? matrixDetail.getMatrix().getName() : null)
-                .topicId(matrixDetail.getTopic() != null ? matrixDetail.getTopic().getId() : null)
-                .topicName(matrixDetail.getTopic() != null ? matrixDetail.getTopic().getTopicName() : null)
+                .topics(topicInfos)
                 .levelId(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getId() : null)
                 .levelName(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getName() : null)
                 .questionTypeId(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getId() : null)

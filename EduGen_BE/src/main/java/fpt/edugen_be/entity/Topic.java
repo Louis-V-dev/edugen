@@ -43,7 +43,7 @@ public class Topic extends BaseEntity {
     @Builder.Default
     private List<Lesson> lessons = new ArrayList<>();
 
-    @OneToMany(mappedBy = "topic", fetch = FetchType.LAZY)
+    @ManyToMany(mappedBy = "topics", fetch = FetchType.LAZY)
     @Builder.Default
     private List<MatrixDetail> matrixDetails = new ArrayList<>();
 }

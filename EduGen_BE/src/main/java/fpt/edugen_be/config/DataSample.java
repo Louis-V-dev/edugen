@@ -1512,7 +1512,7 @@ public class DataSample implements CommandLineRunner {
                                    int quantity) {
         MatrixDetail detail = MatrixDetail.builder()
                 .matrix(matrix)
-                .topic(topic)
+                .topics(java.util.Arrays.asList(topic)) // Thay đổi từ .topic(topic) sang .topics(List)
                 .skill(skill)
                 .level(level)
                 .questionType(questionType)

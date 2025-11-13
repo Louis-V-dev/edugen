@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../constants/apiConstants';
 import { MATRICES, RESTORE } from '../constants/matrixConstant';
-import type { MatrixResponse, MatrixRequest, ApiResponse } from '../types';
+import type { MatrixResponse, MatrixRequest, ApiResponse, MatrixWithDetailsRequest, MatrixTableResponse } from '../types';
 import { apiClient } from './api';
 
 const API_BASE = `${API_BASE_URL}/${MATRICES}`;
@@ -103,6 +103,36 @@ export const matrixService = {
     }
 
     throw new Error(apiResponse?.message || 'Không thể tạo ma trận');
+  },
+
+  createMatrixWithDetails: async (data: MatrixWithDetailsRequest): Promise<MatrixResponse> => {
+    const response = await apiClient.post<ApiResponse<MatrixResponse>>(`${API_BASE}/with-details`, data);
+
+    if (response.status >= 400) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const apiResponse = response.data;
+    if (!apiResponse?.success || !apiResponse.data) {
+      throw new Error(apiResponse?.message || 'Không thể tạo ma trận kèm chi tiết');
+    }
+
+    return apiResponse.data;
+  },
+
+  getMatrixTable: async (id: number): Promise<MatrixTableResponse> => {
+    const response = await apiClient.get<ApiResponse<MatrixTableResponse>>(`${API_BASE}/${id}/table`);
+
+    if (response.status >= 400) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const apiResponse = response.data;
+    if (!apiResponse?.success || !apiResponse.data) {
+      throw new Error(apiResponse?.message || 'Không thể tải ma trận dạng bảng');
+    }
+
+    return apiResponse.data;
   },
 
   updateMatrix: async (id: number, data: MatrixRequest): Promise<MatrixResponse> => {

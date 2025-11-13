@@ -5,15 +5,27 @@ import fpt.edugen_be.constant.GradeConstant;
 import fpt.edugen_be.constant.MatrixConstant;
 import fpt.edugen_be.dto.request.MatrixPercentageRequest;
 import fpt.edugen_be.dto.request.MatrixRequest;
+import fpt.edugen_be.dto.request.MatrixWithDetailsRequest;
+import fpt.edugen_be.dto.response.MatrixDetailResponse;
 import fpt.edugen_be.dto.response.MatrixPercentageResponse;
 import fpt.edugen_be.dto.response.MatrixResponse;
+import fpt.edugen_be.dto.response.MatrixTableResponse;
 import fpt.edugen_be.entity.Grade;
+import fpt.edugen_be.entity.Level;
 import fpt.edugen_be.entity.Matrix;
+import fpt.edugen_be.entity.MatrixDetail;
 import fpt.edugen_be.entity.MatrixPercentage;
+import fpt.edugen_be.entity.QuestionType;
+import fpt.edugen_be.entity.Skill;
+import fpt.edugen_be.entity.Topic;
 import fpt.edugen_be.exception.EntityValidationException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.GradeRepository;
+import fpt.edugen_be.repository.LevelRepository;
 import fpt.edugen_be.repository.MatrixRepository;
+import fpt.edugen_be.repository.QuestionTypeRepository;
+import fpt.edugen_be.repository.SkillRepository;
+import fpt.edugen_be.repository.TopicRepository;
 import fpt.edugen_be.specification.MatrixSpecification;
 import fpt.edugen_be.service.MatrixService;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +35,10 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -32,6 +47,10 @@ public class MatrixServiceImpl implements MatrixService {
 
     private final MatrixRepository matrixRepository;
     private final GradeRepository gradeRepository;
+    private final TopicRepository topicRepository;
+    private final LevelRepository levelRepository;
+    private final QuestionTypeRepository questionTypeRepository;
+    private final SkillRepository skillRepository;
 
     @Override
     public List<MatrixResponse> getAll() {
@@ -172,6 +191,83 @@ public class MatrixServiceImpl implements MatrixService {
                 .build();
     }
 
+    @Override
+    public MatrixResponse createWithDetails(MatrixWithDetailsRequest request) {
+        log.info("Creating matrix with details: {}", request.getName());
+
+        // Validate grade
+        Grade grade = gradeRepository.findById(request.getGradeId())
+                .orElseThrow(() -> {
+                    log.warn(GradeConstant.LOG_FAILED_GRADE_NOT_FOUND, request.getGradeId());
+                    return new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_INVALID_GRADE_NOT_FOUND);
+                });
+
+        // Validate percentage nếu có
+        if (request.getPercentage() != null) {
+            validatePercentage(request.getPercentage());
+        }
+
+        // Tạo matrix entity
+        Matrix matrix = Matrix.builder()
+                .grade(grade)
+                .name(request.getName())
+                .totalQuestions(request.getTotalQuestions())
+                .percentage(request.getPercentage() != null ? toEntityPercentage(request.getPercentage()) : null)
+                .build();
+
+        // Tạo các matrix details
+        List<MatrixDetail> matrixDetails = request.getDetails().stream()
+                .map(detailRequest -> {
+                    // Validate và lấy topics
+                    List<Topic> topics = detailRequest.getTopicIds().stream()
+                            .map(topicId -> topicRepository.findById(topicId)
+                                    .orElseThrow(() -> new ResourceNotFoundException(
+                                            String.format("Không tìm thấy chủ đề với ID: %d", topicId))))
+                            .collect(Collectors.toList());
+
+                    // Validate và lấy level
+                    Level level = levelRepository.findById(detailRequest.getLevelId())
+                            .orElseThrow(() -> new ResourceNotFoundException(
+                                    String.format("Không tìm thấy mức độ với ID: %d", detailRequest.getLevelId())));
+
+                    // Lấy questionType nếu có
+                    QuestionType questionType = null;
+                    if (detailRequest.getQuestionTypeId() != null) {
+                        questionType = questionTypeRepository.findById(detailRequest.getQuestionTypeId())
+                                .orElseThrow(() -> new ResourceNotFoundException(
+                                        String.format("Không tìm thấy loại câu hỏi với ID: %d", detailRequest.getQuestionTypeId())));
+                    }
+
+                    // Lấy skill nếu có
+                    Skill skill = null;
+                    if (detailRequest.getSkillId() != null) {
+                        skill = skillRepository.findById(detailRequest.getSkillId())
+                                .orElseThrow(() -> new ResourceNotFoundException(
+                                        String.format("Không tìm thấy kỹ năng với ID: %d", detailRequest.getSkillId())));
+                    }
+
+                    // Tạo MatrixDetail
+                    return MatrixDetail.builder()
+                            .matrix(matrix)
+                            .topics(topics)
+                            .level(level)
+                            .questionType(questionType)
+                            .skill(skill)
+                            .quantity(detailRequest.getQuantity())
+                            .build();
+                })
+                .collect(Collectors.toList());
+
+        // Set details vào matrix
+        matrix.setDetails(matrixDetails);
+
+        // Lưu matrix (cascade sẽ tự động lưu details)
+        Matrix savedMatrix = matrixRepository.save(matrix);
+        log.info("Successfully created matrix with {} details. Matrix ID: {}", matrixDetails.size(), savedMatrix.getId());
+
+        return toResponseWithDetails(savedMatrix);
+    }
+
     private Matrix getMatrixEntityById(Long id) {
         return matrixRepository.findById(id)
                 .orElseThrow(() -> {
@@ -193,6 +289,56 @@ public class MatrixServiceImpl implements MatrixService {
                 .isActive(matrix.isActive())
                 .createdAt(matrix.getCreatedAt())
                 .updatedAt(matrix.getUpdatedAt())
+                .build();
+    }
+
+    /**
+     * Convert Matrix entity to Response kèm theo details
+     */
+    private MatrixResponse toResponseWithDetails(Matrix matrix) {
+        List<MatrixDetailResponse> detailResponses = matrix.getDetails().stream()
+                .filter(detail -> !detail.isDeleted())
+                .map(this::toMatrixDetailResponse)
+                .toList();
+
+        return MatrixResponse.builder()
+                .id(matrix.getId())
+                .gradeId(matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null)
+                .gradeName(matrix.getGrade() != null ? matrix.getGrade().getGradeName() : null)
+                .name(matrix.getName())
+                .totalQuestions(matrix.getTotalQuestions())
+                .percentage(matrix.getPercentage() != null ? toResponsePercentage(matrix.getPercentage()) : null)
+                .details(detailResponses)
+                .isDeleted(matrix.isDeleted())
+                .isActive(matrix.isActive())
+                .createdAt(matrix.getCreatedAt())
+                .updatedAt(matrix.getUpdatedAt())
+                .build();
+    }
+
+    /**
+     * Convert MatrixDetail entity to Response
+     */
+    private MatrixDetailResponse toMatrixDetailResponse(MatrixDetail matrixDetail) {
+        List<MatrixDetailResponse.TopicInfo> topicInfos = matrixDetail.getTopics().stream()
+                .map(topic -> MatrixDetailResponse.TopicInfo.builder()
+                        .topicId(topic.getId())
+                        .topicName(topic.getTopicName())
+                        .build())
+                .toList();
+
+        return MatrixDetailResponse.builder()
+                .id(matrixDetail.getId())
+                .matrixId(matrixDetail.getMatrix() != null ? matrixDetail.getMatrix().getId() : null)
+                .matrixName(matrixDetail.getMatrix() != null ? matrixDetail.getMatrix().getName() : null)
+                .topics(topicInfos)
+                .levelId(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getId() : null)
+                .levelName(matrixDetail.getLevel() != null ? matrixDetail.getLevel().getName() : null)
+                .questionTypeId(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getId() : null)
+                .questionTypeName(matrixDetail.getQuestionType() != null ? matrixDetail.getQuestionType().getDisplayName() : null)
+                .skillId(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getId() : null)
+                .skillName(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getDisplayName() : null)
+                .quantity(matrixDetail.getQuantity())
                 .build();
     }
 
@@ -276,6 +422,166 @@ public class MatrixServiceImpl implements MatrixService {
                 .percentageMultipleChoice(entity.getPercentageMultipleChoice())
                 .percentageEssay(entity.getPercentageEssay())
                 .totalScore(entity.getTotalScore())
+                .build();
+    }
+
+    @Override
+    public MatrixTableResponse getMatrixTable(Long matrixId) {
+        log.info("Getting matrix table for matrix ID: {}", matrixId);
+
+        Matrix matrix = getMatrixEntityById(matrixId);
+
+        // Lấy danh sách details đã được sắp xếp
+        List<MatrixDetail> details = matrix.getDetails().stream()
+                .filter(detail -> !detail.isDeleted())
+                .collect(Collectors.toList());
+
+        // Lấy danh sách levels duy nhất và sắp xếp theo order
+        List<MatrixTableResponse.LevelColumn> levels = details.stream()
+                .map(MatrixDetail::getLevel)
+                .distinct()
+                .sorted((l1, l2) -> Integer.compare(l1.getDisplayOrder(), l2.getDisplayOrder()))
+                .map(level -> MatrixTableResponse.LevelColumn.builder()
+                        .levelId(level.getId())
+                        .levelName(level.getName())
+                        .order(level.getDisplayOrder())
+                        .build())
+                .collect(Collectors.toList());
+
+        // Nhóm details theo skill
+        Map<Skill, List<MatrixDetail>> detailsBySkill = details.stream()
+                .collect(Collectors.groupingBy(MatrixDetail::getSkill));
+
+        // Tạo các hàng trong ma trận
+        List<MatrixTableResponse.MatrixRow> rows = new ArrayList<>();
+        int rowNumber = 1;
+
+        for (Map.Entry<Skill, List<MatrixDetail>> entry : detailsBySkill.entrySet()) {
+            Skill skill = entry.getKey();
+            List<MatrixDetail> skillDetails = entry.getValue();
+
+            // Lấy danh sách topics từ skill này
+            List<MatrixTableResponse.TopicInfo> topicInfos = skillDetails.stream()
+                    .flatMap(detail -> detail.getTopics().stream())
+                    .distinct()
+                    .map(topic -> MatrixTableResponse.TopicInfo.builder()
+                            .topicId(topic.getId())
+                            .topicName(topic.getTopicName())
+                            .build())
+                    .collect(Collectors.toList());
+
+            String topicsDescription = topicInfos.stream()
+                    .map(MatrixTableResponse.TopicInfo::getTopicName)
+                    .collect(Collectors.joining(", "));
+
+            // Tạo các ô cho hàng này
+            List<MatrixTableResponse.MatrixCell> cells = new ArrayList<>();
+
+            for (MatrixTableResponse.LevelColumn level : levels) {
+                // Tìm detail cho level này với questionType = TN (Trắc nghiệm)
+                MatrixDetail tnDetail = skillDetails.stream()
+                        .filter(d -> d.getLevel().getId().equals(level.getLevelId())
+                                && d.getQuestionType() != null
+                                && "MULTIPLE_CHOICE".equals(d.getQuestionType().getName()))
+                        .findFirst()
+                        .orElse(null);
+
+                cells.add(MatrixTableResponse.MatrixCell.builder()
+                        .levelId(level.getLevelId())
+                        .levelName(level.getLevelName())
+                        .questionTypeId(tnDetail != null && tnDetail.getQuestionType() != null ? tnDetail.getQuestionType().getId() : null)
+                        .questionTypeName("Trắc nghiệm")
+                        .questionTypeCode("TN")
+                        .quantity(tnDetail != null ? tnDetail.getQuantity() : 0)
+                        .matrixDetailId(tnDetail != null ? tnDetail.getId() : null)
+                        .build());
+
+                // Tìm detail cho level này với questionType = TL (Tự luận)
+                MatrixDetail tlDetail = skillDetails.stream()
+                        .filter(d -> d.getLevel().getId().equals(level.getLevelId())
+                                && d.getQuestionType() != null
+                                && "ESSAY".equals(d.getQuestionType().getName()))
+                        .findFirst()
+                        .orElse(null);
+
+                cells.add(MatrixTableResponse.MatrixCell.builder()
+                        .levelId(level.getLevelId())
+                        .levelName(level.getLevelName())
+                        .questionTypeId(tlDetail != null && tlDetail.getQuestionType() != null ? tlDetail.getQuestionType().getId() : null)
+                        .questionTypeName("Tự luận")
+                        .questionTypeCode("TL")
+                        .quantity(tlDetail != null ? tlDetail.getQuantity() : 0)
+                        .matrixDetailId(tlDetail != null ? tlDetail.getId() : null)
+                        .build());
+            }
+
+            // Tính tổng số câu hỏi của hàng
+            int rowTotal = cells.stream()
+                    .mapToInt(MatrixTableResponse.MatrixCell::getQuantity)
+                    .sum();
+
+            rows.add(MatrixTableResponse.MatrixRow.builder()
+                    .rowNumber(rowNumber++)
+                    .skillId(skill != null ? skill.getId() : null)
+                    .skillName(skill != null ? skill.getDisplayName() : null)
+                    .topics(topicInfos)
+                    .topicsDescription(topicsDescription)
+                    .cells(cells)
+                    .rowTotal(rowTotal)
+                    .build());
+        }
+
+        // Tạo dòng tổng cuối cùng
+        List<MatrixTableResponse.LevelSummary> levelSummaries = new ArrayList<>();
+        int grandTotal = 0;
+
+        for (MatrixTableResponse.LevelColumn level : levels) {
+            int tnCount = details.stream()
+                    .filter(d -> d.getLevel().getId().equals(level.getLevelId())
+                            && d.getQuestionType() != null
+                            && "MULTIPLE_CHOICE".equals(d.getQuestionType().getName()))
+                    .mapToInt(MatrixDetail::getQuantity)
+                    .sum();
+
+            int tlCount = details.stream()
+                    .filter(d -> d.getLevel().getId().equals(level.getLevelId())
+                            && d.getQuestionType() != null
+                            && "ESSAY".equals(d.getQuestionType().getName()))
+                    .mapToInt(MatrixDetail::getQuantity)
+                    .sum();
+
+            int levelTotal = tnCount + tlCount;
+            grandTotal += levelTotal;
+
+            double percentage = matrix.getTotalQuestions() != null && matrix.getTotalQuestions() > 0
+                    ? (levelTotal * 100.0 / matrix.getTotalQuestions())
+                    : 0.0;
+
+            levelSummaries.add(MatrixTableResponse.LevelSummary.builder()
+                    .levelId(level.getLevelId())
+                    .levelName(level.getLevelName())
+                    .multipleChoiceCount(tnCount)
+                    .essayCount(tlCount)
+                    .levelTotal(levelTotal)
+                    .percentage(percentage)
+                    .build());
+        }
+
+        MatrixTableResponse.MatrixSummaryRow summary = MatrixTableResponse.MatrixSummaryRow.builder()
+                .levelSummaries(levelSummaries)
+                .grandTotal(grandTotal)
+                .build();
+
+        return MatrixTableResponse.builder()
+                .matrixId(matrix.getId())
+                .matrixName(matrix.getName())
+                .gradeId(matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null)
+                .gradeName(matrix.getGrade() != null ? matrix.getGrade().getGradeName() : null)
+                .totalQuestions(matrix.getTotalQuestions())
+                .percentage(matrix.getPercentage() != null ? toResponsePercentage(matrix.getPercentage()) : null)
+                .levels(levels)
+                .rows(rows)
+                .summary(summary)
                 .build();
     }
 }
