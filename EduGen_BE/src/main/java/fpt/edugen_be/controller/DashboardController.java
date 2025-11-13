@@ -3,15 +3,22 @@ package fpt.edugen_be.controller;
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.DashboardConstant;
 import fpt.edugen_be.dto.response.dashboard.DashboardSummaryResponse;
+import fpt.edugen_be.dto.response.dashboard.TimeSeriesChartResponse;
+import fpt.edugen_be.enums.ChartFilterType;
 import fpt.edugen_be.service.DashboardService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDate;
 
 @RestController
 @Tag(name = DashboardConstant.SWAGGER_TAG_NAME, description = DashboardConstant.SWAGGER_TAG_DESCRIPTION)
@@ -27,6 +34,51 @@ public class DashboardController {
     public ResponseEntity<ApiResponse<DashboardSummaryResponse>> getDashboardSummary() {
         DashboardSummaryResponse summary = dashboardService.getDashboardSummary();
         return ResponseEntity.ok(ApiResponse.success(DashboardConstant.MESSAGE_SUCCESS_GET_DASHBOARD_SUMMARY, summary));
+    }
+
+    @GetMapping("/charts/lesson-plans")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy chart data cho giáo án")
+    public ResponseEntity<ApiResponse<TimeSeriesChartResponse>> getLessonPlansChart(
+            @Parameter(description = "Loại filter (DATE, WEEK, MONTH, YEAR)", example = "MONTH")
+            @RequestParam(defaultValue = "MONTH") ChartFilterType filterType,
+            @Parameter(description = "Ngày bắt đầu (yyyy-MM-dd)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "Ngày kết thúc (yyyy-MM-dd)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        TimeSeriesChartResponse chart = dashboardService.getLessonPlansChart(filterType, startDate, endDate);
+        return ResponseEntity.ok(ApiResponse.success("Lấy chart data giáo án thành công", chart));
+    }
+
+    @GetMapping("/charts/questions")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy chart data cho câu hỏi")
+    public ResponseEntity<ApiResponse<TimeSeriesChartResponse>> getQuestionsChart(
+            @Parameter(description = "Loại filter (DATE, WEEK, MONTH, YEAR)", example = "MONTH")
+            @RequestParam(defaultValue = "MONTH") ChartFilterType filterType,
+            @Parameter(description = "Ngày bắt đầu (yyyy-MM-dd)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "Ngày kết thúc (yyyy-MM-dd)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        TimeSeriesChartResponse chart = dashboardService.getQuestionsChart(filterType, startDate, endDate);
+        return ResponseEntity.ok(ApiResponse.success("Lấy chart data câu hỏi thành công", chart));
+    }
+
+    @GetMapping("/charts/users")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy chart data cho người dùng")
+    public ResponseEntity<ApiResponse<TimeSeriesChartResponse>> getUsersChart(
+            @Parameter(description = "Loại filter (DATE, WEEK, MONTH, YEAR)", example = "MONTH")
+            @RequestParam(defaultValue = "MONTH") ChartFilterType filterType,
+            @Parameter(description = "Ngày bắt đầu (yyyy-MM-dd)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "Ngày kết thúc (yyyy-MM-dd)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        TimeSeriesChartResponse chart = dashboardService.getUsersChart(filterType, startDate, endDate);
+        return ResponseEntity.ok(ApiResponse.success("Lấy chart data người dùng thành công", chart));
     }
 }
 

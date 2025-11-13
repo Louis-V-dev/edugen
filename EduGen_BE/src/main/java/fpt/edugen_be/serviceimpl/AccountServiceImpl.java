@@ -100,14 +100,14 @@ public class AccountServiceImpl implements AccountService {
 
     @Override
     public List<AccountResponse> findAllTeachers() {
-        return accountRepository.findByRoleRoleNameAndDeletedFalse(RoleEnum.TEACHER.name()).stream()
+        return accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.TEACHER.name()).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Override
     public List<AccountResponse> findAllStudents() {
-        return accountRepository.findByRoleRoleNameAndDeletedFalse(RoleEnum.STUDENT.name()).stream()
+        return accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.STUDENT.name()).stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -178,7 +178,7 @@ public class AccountServiceImpl implements AccountService {
                 .password(passwordEncoder.encode(request.getPassword()))
                 .email(request.getEmail())
                 .role(role)
-                .deleted(false)
+                .isDeleted(false)
                 .build();
     }
 
@@ -188,7 +188,7 @@ public class AccountServiceImpl implements AccountService {
                 .password(passwordEncoder.encode(request.getPassword()))
                 .email(request.getEmail())
                 .role(role)
-                .deleted(false)
+                .isDeleted(false)
                 .build();
     }
 
