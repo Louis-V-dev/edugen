@@ -25,11 +25,18 @@ export function useAuth(options: UseAuthOptions = {}) {
       const response = await authService.login(data);
       
       if (response?.data.success === true && response.data.data) {
-        notify.success(response?.data.message || 'Đăng nhập thành công');
-
         // Extract token from response
         const { token, refreshToken, role } = response.data.data;
         console.log('Tokens received:', { token, refreshToken, role });
+        
+        // Kiểm tra role nếu đăng nhập vào admin
+        if (type === 'admin' && role === 'STUDENT') {
+          notify.error('Học sinh không được phép truy cập trang admin');
+          setIsLoading(false);
+          return;
+        }
+        
+        notify.success(response?.data.message || 'Đăng nhập thành công');
         
         // Save to Zustand store
         useAuthStore.getState().setAuth(
@@ -45,7 +52,8 @@ export function useAuth(options: UseAuthOptions = {}) {
         if (type === 'admin') {
           navigate('/admin');
         } else {
-          navigate('/client');
+          // Redirect về trang chủ cho client
+          navigate('/');
         }
       } else {
         console.log('Login failed:', response?.data.message);
@@ -95,7 +103,8 @@ export function useAuth(options: UseAuthOptions = {}) {
         if (type === 'admin') {
           navigate('/admin');
         } else {
-          navigate('/client');
+          // Redirect về trang chủ cho client
+          navigate('/');
         }
       } else {
         notify.error(response?.data?.message || 'Đăng ký thất bại');
@@ -143,8 +152,13 @@ export function useAuth(options: UseAuthOptions = {}) {
       setIsLoading(false);
       
       // Redirect based on type
-      const loginPath = type === 'client' ? '/client/login' : '/admin/login';
-      navigate(loginPath);
+      if (type === 'client') {
+        // Redirect về trang chủ cho client
+        navigate('/');
+      } else {
+        // Redirect về trang login cho admin
+        navigate('/admin/login');
+      }
     }
   };
 

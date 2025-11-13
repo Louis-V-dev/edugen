@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Button } from '../common/Button';
-import { Menu, X, BookOpen, User, LogOut, ChevronDown } from 'lucide-react';
+import { Menu, X, BookOpen, User, LogOut, ChevronDown, Wallet } from 'lucide-react';
 import { settingsService } from '../../services/settingsService';
 import { useAuthStore } from '../../store/useAuthStore';
 import { accountService } from '../../services/accountService';
@@ -141,6 +141,16 @@ export const Header: React.FC = () => {
                           <User className="h-4 w-4 mr-3" />
                           <span>Xem hồ sơ</span>
                         </Link>
+                        {userInfo?.roleName !== 'STUDENT' && (
+                          <Link
+                            to="/wallet"
+                            onClick={() => setDropdownOpen(false)}
+                            className="flex items-center px-4 py-2 text-sm text-gray-700 hover:bg-gray-100"
+                          >
+                            <Wallet className="h-4 w-4 mr-3" />
+                            <span>Quản lý ví</span>
+                          </Link>
+                        )}
                         <button
                           onClick={() => {
                             setDropdownOpen(false);
@@ -202,6 +212,16 @@ export const Header: React.FC = () => {
                     <User className="h-5 w-5 text-gray-500 mr-2" />
                     <span className="text-sm">{displayName}</span>
                   </Link>
+                  {userInfo?.roleName !== 'STUDENT' && (
+                    <Link
+                      to="/wallet"
+                      onClick={() => setIsMenuOpen(false)}
+                      className="flex items-center px-3 py-2 text-gray-700 hover:text-primary-600 hover:bg-gray-50 rounded-md"
+                    >
+                      <Wallet className="h-5 w-5 text-gray-500 mr-2" />
+                      <span className="text-sm">Quản lý ví</span>
+                    </Link>
+                  )}
                   <button
                     onClick={() => {
                       setIsMenuOpen(false);

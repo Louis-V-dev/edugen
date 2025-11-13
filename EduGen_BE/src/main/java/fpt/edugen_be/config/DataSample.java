@@ -6,6 +6,7 @@ import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.enums.SkillEnums;
 import fpt.edugen_be.repository.*;
 import fpt.edugen_be.repository.SettingsRepository;
+import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -34,6 +35,7 @@ public class DataSample implements CommandLineRunner {
     private final SkillRepository skillRepository;
     private final TopicRepository topicRepository;
     private final SettingsRepository settingsRepository;
+    private final WalletService walletService;
 
     @Value("${spring.security.user.password}")
     private String adminPassword;
@@ -65,6 +67,7 @@ public class DataSample implements CommandLineRunner {
     }
 
     private void addAccount() {
+        // Tạo tài khoản Admin
         Role roleAdmin = roleRepository.findByRoleName(RoleEnum.ADMIN.name());
         if (roleAdmin != null) {
             Account account = Account
@@ -76,6 +79,92 @@ public class DataSample implements CommandLineRunner {
             if (accountRepository.findByUsername(adminUsername).isEmpty()) {
                 log.info("Admin account created");
                 accountRepository.save(account);
+            }
+        }
+
+        // Tạo tài khoản giáo viên mẫu
+        Role roleTeacher = roleRepository.findByRoleName(RoleEnum.TEACHER.name());
+        if (roleTeacher != null) {
+            // Giáo viên 1
+            if (accountRepository.findByUsername("teacher1").isEmpty()) {
+                Account teacher1 = Account.builder()
+                        .email("teacher1@gmail.com")
+                        .username("teacher1")
+                        .password(passwordEncoder.encode("teacher123"))
+                        .role(roleTeacher)
+                        .deleted(false)
+                        .build();
+                Account savedTeacher1 = accountRepository.save(teacher1);
+                try {
+                    walletService.initializeWallet(savedTeacher1.getId());
+                } catch (Exception e) {
+                    log.error("Failed to initialize wallet for teacher1: {}", e.getMessage());
+                }
+                log.info("Teacher account created: teacher1");
+            }
+
+            // Giáo viên 2
+            if (accountRepository.findByUsername("teacher2").isEmpty()) {
+                Account teacher2 = Account.builder()
+                        .email("teacher2@gmail.com")
+                        .username("teacher2")
+                        .password(passwordEncoder.encode("teacher123"))
+                        .role(roleTeacher)
+                        .deleted(false)
+                        .build();
+                Account savedTeacher2 = accountRepository.save(teacher2);
+                try {
+                    walletService.initializeWallet(savedTeacher2.getId());
+                } catch (Exception e) {
+                    log.error("Failed to initialize wallet for teacher2: {}", e.getMessage());
+                }
+                log.info("Teacher account created: teacher2");
+            }
+        }
+
+        // Tạo tài khoản học sinh mẫu
+        Role roleStudent = roleRepository.findByRoleName(RoleEnum.STUDENT.name());
+        if (roleStudent != null) {
+            // Học sinh 1
+            if (accountRepository.findByUsername("student1").isEmpty()) {
+                Account student1 = Account.builder()
+                        .email("student1@gmail.com")
+                        .username("student1")
+                        .password(passwordEncoder.encode("student123"))
+                        .role(roleStudent)
+                        .deleted(false)
+                        .build();
+                Account savedStudent1 = accountRepository.save(student1);
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
+                log.info("Student account created: student1");
+            }
+
+            // Học sinh 2
+            if (accountRepository.findByUsername("student2").isEmpty()) {
+                Account student2 = Account.builder()
+                        .email("student2@gmail.com")
+                        .username("student2")
+                        .password(passwordEncoder.encode("student123"))
+                        .role(roleStudent)
+                        .deleted(false)
+                        .build();
+                Account savedStudent2 = accountRepository.save(student2);
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
+                log.info("Student account created: student2");
+            }
+
+            // Học sinh 3
+            if (accountRepository.findByUsername("student3").isEmpty()) {
+                Account student3 = Account.builder()
+                        .email("student3@gmail.com")
+                        .username("student3")
+                        .password(passwordEncoder.encode("student123"))
+                        .role(roleStudent)
+                        .deleted(false)
+                        .build();
+                Account savedStudent3 = accountRepository.save(student3);
+                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
+                log.info("Student account created: student3");
             }
         }
     }
