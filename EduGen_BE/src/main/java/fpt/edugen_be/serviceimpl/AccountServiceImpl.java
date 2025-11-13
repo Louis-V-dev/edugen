@@ -1,7 +1,6 @@
 package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.constant.AccountConstant;
-import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
@@ -125,9 +124,7 @@ public class AccountServiceImpl implements AccountService {
         Account savedAccount = accountRepository.save(account);
         log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
         
-        // Initialize wallet for student
-        walletService.initializeWallet(savedAccount.getId());
-        log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
+        // Học sinh không có wallet - wallet chỉ dành cho giáo viên
     }
 
     @Override

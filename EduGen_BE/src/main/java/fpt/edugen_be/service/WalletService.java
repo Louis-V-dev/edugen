@@ -1,24 +1,17 @@
 package fpt.edugen_be.service;
 
-import fpt.edugen_be.dto.request.ExchangePointsRequest;
 import fpt.edugen_be.dto.response.UserWalletResponse;
 import fpt.edugen_be.dto.response.WalletTransactionResponse;
 import fpt.edugen_be.base.PageResponse;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
-import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
 
 public interface WalletService {
 
     UserWalletResponse getWallet(UUID userId);
-
-    UserWalletResponse earnPoints(UUID userId, BigDecimal points, String description);
-
-    BigDecimal calculatePointsByScoreLevel(Double score, Integer totalPoints);
-    UserWalletResponse exchangePointsForTokens(UUID userId, ExchangePointsRequest request);
 
     boolean useTokens(UUID userId, Integer tokensNeeded, String description);
 
