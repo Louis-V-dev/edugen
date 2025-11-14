@@ -61,14 +61,16 @@ public class SecurityConfig {
                 .authenticationProvider(authenticationProvider())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        // Chỉ cho phép public: auth, swagger và websocket
+                        // Chỉ cho phép public: auth, swagger, websocket và VNPay callback
                         .requestMatchers(
                                 ApiConstant.API_AUTH,
                                 ApiConstant.SWAGGER_DOCS,
                                 ApiConstant.SWAGGER_UI,
                                 ApiConstant.SWAGGER_UI_HTML,
                                 WebSocketConstant.WEBSOCKET_ENDPOINT_PATH,
-                                WebSocketConstant.SOCKJS_ENDPOINT_PATH
+                                WebSocketConstant.SOCKJS_ENDPOINT_PATH,
+                                "/api/wallet/payment-callback", // VNPay callback không cần authentication
+                                "/api/vnpay/**" // VNPay payment endpoints (không cần authentication)
                         ).permitAll()
                         // Tất cả các API khác đều yêu cầu authentication
                         .anyRequest().authenticated()

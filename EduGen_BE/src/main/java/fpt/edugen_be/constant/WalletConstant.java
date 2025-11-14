@@ -47,5 +47,8 @@ public class WalletConstant {
     public static final String LOG_INFO_INITIALIZED_WALLET = "Đã khởi tạo wallet cho user {}";
     public static final String LOG_ERROR_INITIALIZE_WALLET = "Lỗi khi khởi tạo wallet cho user: {}";
     public static final String LOG_WARN_INSUFFICIENT_TOKENS = "User {} không đủ token. Cần: {}, Có: {}";
+
+    // Token Pricing (Option 2: 1,500 VNĐ/token)
+    public static final int TOKEN_PRICE_VND = 1500; // Giá 1 token = 1,500 VNĐ
 }
 

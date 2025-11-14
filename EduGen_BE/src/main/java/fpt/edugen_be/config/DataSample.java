@@ -78,15 +78,26 @@ public class DataSample implements CommandLineRunner {
         // Tạo tài khoản Admin
         Role roleAdmin = roleRepository.findByRoleName(RoleEnum.ADMIN.name());
         if (roleAdmin != null) {
-            Account account = Account
-                    .builder().email("admin@gmail.com")
-                    .username(adminUsername)
-                    .password(passwordEncoder.encode(adminPassword))
-                    .role(roleAdmin)
-                    .build();
             if (accountRepository.findByUsername(adminUsername).isEmpty()) {
-                log.info("Admin account created");
+                Account account = Account
+                        .builder()
+                        .email("admin@gmail.com")
+                        .username(adminUsername)
+                        .password(passwordEncoder.encode(adminPassword))
+                        .role(roleAdmin)
+                        .isDeleted(false)
+                        .build();
                 accountRepository.save(account);
+                log.info("Admin account created: {}", adminUsername);
+            } else {
+                // Nếu admin account đã tồn tại nhưng bị deleted, restore nó
+                Account existingAdmin = accountRepository.findByUsername(adminUsername).orElse(null);
+                if (existingAdmin != null && existingAdmin.isDeleted()) {
+                    existingAdmin.setDeleted(false);
+                    existingAdmin.setPassword(passwordEncoder.encode(adminPassword)); // Update password
+                    accountRepository.save(existingAdmin);
+                    log.info("Admin account restored: {}", adminUsername);
+                }
             }
         }
 
@@ -109,6 +120,20 @@ public class DataSample implements CommandLineRunner {
                     log.error("Failed to initialize wallet for teacher1: {}", e.getMessage());
                 }
                 log.info("Teacher account created: teacher1");
+            } else {
+                // Nếu teacher1 account đã tồn tại nhưng bị deleted, restore nó
+                Account existingTeacher1 = accountRepository.findByUsername("teacher1").orElse(null);
+                if (existingTeacher1 != null && existingTeacher1.isDeleted()) {
+                    existingTeacher1.setDeleted(false);
+                    existingTeacher1.setPassword(passwordEncoder.encode("teacher123")); // Update password
+                    accountRepository.save(existingTeacher1);
+                    log.info("Teacher account restored: teacher1");
+                } else if (existingTeacher1 != null && !existingTeacher1.isDeleted()) {
+                    // Nếu account tồn tại và không bị deleted, vẫn update password để đảm bảo đúng
+                    existingTeacher1.setPassword(passwordEncoder.encode("teacher123"));
+                    accountRepository.save(existingTeacher1);
+                    log.info("Teacher account password updated: teacher1");
+                }
             }
 
             // Giáo viên 2
@@ -127,6 +152,20 @@ public class DataSample implements CommandLineRunner {
                     log.error("Failed to initialize wallet for teacher2: {}", e.getMessage());
                 }
                 log.info("Teacher account created: teacher2");
+            } else {
+                // Nếu teacher2 account đã tồn tại nhưng bị deleted, restore nó
+                Account existingTeacher2 = accountRepository.findByUsername("teacher2").orElse(null);
+                if (existingTeacher2 != null && existingTeacher2.isDeleted()) {
+                    existingTeacher2.setDeleted(false);
+                    existingTeacher2.setPassword(passwordEncoder.encode("teacher123")); // Update password
+                    accountRepository.save(existingTeacher2);
+                    log.info("Teacher account restored: teacher2");
+                } else if (existingTeacher2 != null && !existingTeacher2.isDeleted()) {
+                    // Nếu account tồn tại và không bị deleted, vẫn update password để đảm bảo đúng
+                    existingTeacher2.setPassword(passwordEncoder.encode("teacher123"));
+                    accountRepository.save(existingTeacher2);
+                    log.info("Teacher account password updated: teacher2");
+                }
             }
         }
 
