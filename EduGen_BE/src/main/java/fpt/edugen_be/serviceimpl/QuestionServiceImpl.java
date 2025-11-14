@@ -565,14 +565,10 @@ public class QuestionServiceImpl implements QuestionService {
             questionResponse.setLessonName(questionEntity.getLesson().getLessonName());
         }
 
-        // Map Skill entity sang skillId và skillName (lấy từ QuestionEntity trực tiếp hoặc từ Passage)
+        // Map Skill entity sang skillId và skillName (lấy từ QuestionEntity trực tiếp)
         if (questionEntity.getSkill() != null) {
             questionResponse.setSkillId(questionEntity.getSkill().getId());
             questionResponse.setSkillName(questionEntity.getSkill().getName());
-        } else if (questionEntity.getPassage() != null && questionEntity.getPassage().getSkill() != null) {
-            // Fallback: lấy từ Passage nếu QuestionEntity không có skill (cho backward compatibility)
-            questionResponse.setSkillId(questionEntity.getPassage().getSkill().getId());
-            questionResponse.setSkillName(questionEntity.getPassage().getSkill().getName());
         }
 
         // Map Passage entity sang passageId, passageTitle, passageContent
