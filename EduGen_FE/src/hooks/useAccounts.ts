@@ -35,18 +35,18 @@ export const useAccounts = () => {
     }
   }, []);
 
-  const createAccount = useCallback(async (data: AccountRequest): Promise<boolean> => {
+  const createAccount = useCallback(async (data: AccountRequest): Promise<void> => {
     setIsLoading(true);
     setError(null);
     try {
       await accountService.createAccount(data);
       await fetchAccounts();
-      return true;
     } catch (err) {
       console.error('Error creating account:', err);
       const message = err instanceof Error ? err.message : 'Không thể tạo tài khoản';
       setError(message);
-      return false;
+      // Throw error để component có thể catch và hiển thị
+      throw new Error(message);
     } finally {
       setIsLoading(false);
     }
@@ -85,6 +85,23 @@ export const useAccounts = () => {
     }
   }, [fetchAccounts]);
 
+  const restoreAccount = useCallback(async (id: string): Promise<AccountResponse | null> => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const restored = await accountService.restoreAccount(id);
+      await fetchAccounts();
+      return restored;
+    } catch (err) {
+      console.error('Error restoring account:', err);
+      const message = err instanceof Error ? err.message : 'Không thể khôi phục tài khoản';
+      setError(message);
+      return null;
+    } finally {
+      setIsLoading(false);
+    }
+  }, [fetchAccounts]);
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -98,6 +115,7 @@ export const useAccounts = () => {
     createAccount,
     updateAccount,
     deleteAccount,
+    restoreAccount,
     clearError,
   };
 };
@@ -157,18 +175,18 @@ export const useStudents = () => {
     }
   }, []);
 
-  const createStudent = useCallback(async (data: StudentRequest): Promise<boolean> => {
+  const createStudent = useCallback(async (data: StudentRequest): Promise<void> => {
     setIsLoading(true);
     setError(null);
     try {
       await accountService.createStudent(data);
       await fetchStudents();
-      return true;
     } catch (err) {
       console.error('Error creating student:', err);
       const message = err instanceof Error ? err.message : 'Không thể tạo tài khoản học sinh';
       setError(message);
-      return false;
+      // Throw error để component có thể catch và hiển thị
+      throw new Error(message);
     } finally {
       setIsLoading(false);
     }

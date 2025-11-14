@@ -59,6 +59,17 @@ export const accountService = {
     }
   },
 
+  restoreAccount: async (id: string): Promise<AccountResponse> => {
+    const response = await apiClient.put<ApiResponse<AccountResponse>>(`${API_BASE}/${id}/restore`, {});
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+    if (response.data?.success && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response.data?.message || 'Không thể khôi phục tài khoản');
+  },
+
   getAllTeachers: async (): Promise<AccountResponse[]> => {
     const response = await apiClient.get<ApiResponse<AccountResponse[]>>(`${API_BASE}/teachers`);
     if (response.status >= 400) {
