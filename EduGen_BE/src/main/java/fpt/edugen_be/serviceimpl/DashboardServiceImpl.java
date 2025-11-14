@@ -5,13 +5,33 @@ import fpt.edugen_be.dto.response.dashboard.ChartDataPoint;
 import fpt.edugen_be.dto.response.dashboard.DashboardSummaryResponse;
 import fpt.edugen_be.dto.response.dashboard.TimeSeriesChartResponse;
 import fpt.edugen_be.entity.Account;
+import fpt.edugen_be.entity.Classroom;
+import fpt.edugen_be.entity.Curriculum;
+import fpt.edugen_be.entity.Exam;
+import fpt.edugen_be.entity.Grade;
 import fpt.edugen_be.entity.LessonPlan;
+import fpt.edugen_be.entity.Matrix;
 import fpt.edugen_be.entity.QuestionEntity;
+import fpt.edugen_be.entity.Topic;
 import fpt.edugen_be.enums.ChartFilterType;
+import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.event.DashboardDataChangedEvent;
 import fpt.edugen_be.repository.AccountRepository;
+import fpt.edugen_be.repository.AttemptsRepository;
+import fpt.edugen_be.repository.ClassroomRepository;
+import fpt.edugen_be.repository.CurriculumRepository;
+import fpt.edugen_be.repository.ExamRepository;
+import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LessonPlanRepository;
+import fpt.edugen_be.repository.LessonRepository;
+import fpt.edugen_be.repository.MatrixDetailRepository;
+import fpt.edugen_be.repository.MatrixRepository;
+import fpt.edugen_be.repository.PassageRepository;
 import fpt.edugen_be.repository.QuestionRepository;
+import fpt.edugen_be.repository.StudentAnswerRepository;
+import fpt.edugen_be.repository.TopicRepository;
+import fpt.edugen_be.repository.WalletTransactionRepository;
+import fpt.edugen_be.repository.LevelRepository;
 import fpt.edugen_be.service.AccountService;
 import fpt.edugen_be.service.DashboardService;
 import fpt.edugen_be.service.LessonPlanService;
@@ -39,9 +59,24 @@ public class DashboardServiceImpl implements DashboardService {
     private final QuestionService questionService;
     private final AccountService accountService;
     private final ApplicationEventPublisher eventPublisher;
+    
+    // Repositories
     private final LessonPlanRepository lessonPlanRepository;
     private final QuestionRepository questionRepository;
     private final AccountRepository accountRepository;
+    private final GradeRepository gradeRepository;
+    private final TopicRepository topicRepository;
+    private final ClassroomRepository classroomRepository;
+    private final CurriculumRepository curriculumRepository;
+    private final LevelRepository levelRepository;
+    private final MatrixRepository matrixRepository;
+    private final MatrixDetailRepository matrixDetailRepository;
+    private final ExamRepository examRepository;
+    private final PassageRepository passageRepository;
+    private final LessonRepository lessonRepository;
+    private final WalletTransactionRepository walletTransactionRepository;
+    private final AttemptsRepository attemptsRepository;
+    private final StudentAnswerRepository studentAnswerRepository;
 
     @Override
     public void triggerDashboardUpdate() {
@@ -59,16 +94,79 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     private DashboardSummaryResponse buildDashboardSummary() {
+        // Existing statistics
         long totalLessonPlans = lessonPlanService.getTotalLessonPlans();
         long totalQuestions = questionService.getTotalQuestions();
         int activeUsers = accountService.getActiveUsers();
         double completionRate = lessonPlanService.getCompletionRate(totalLessonPlans);
+        
+        // Content Management Statistics
+        long totalGrades = gradeRepository.findAll().stream()
+                .filter(g -> !g.isDeleted())
+                .count();
+        long totalTopics = topicRepository.findAll().stream()
+                .filter(t -> !t.isDeleted())
+                .count();
+        long totalClassrooms = classroomRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .count();
+        long totalCurriculums = curriculumRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .count();
+        long totalLevels = levelRepository.findAll().stream()
+                .filter(l -> !l.isDeleted())
+                .count();
+        long totalMatrices = matrixRepository.findAll().stream()
+                .filter(m -> !m.isDeleted())
+                .count();
+        long totalMatrixDetails = matrixDetailRepository.findAll().stream()
+                .filter(md -> !md.isDeleted())
+                .count();
+        long totalExams = examRepository.findAll().stream()
+                .filter(e -> !e.isDeleted())
+                .count();
+        long totalPassages = passageRepository.findAll().stream()
+                .filter(p -> !p.isDeleted())
+                .count();
+        long totalLessons = lessonRepository.findAll().stream()
+                .filter(l -> !l.isDeleted())
+                .count();
+        
+        // User Management Statistics
+        long totalTeachers = accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.TEACHER.name()).size();
+        long totalStudents = accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.STUDENT.name()).size();
+        
+        // Transaction & Activity Statistics
+        long totalWalletTransactions = walletTransactionRepository.findAll().stream()
+                .filter(wt -> !wt.isDeleted())
+                .count();
+        long totalExamAttempts = attemptsRepository.findAll().stream()
+                .filter(a -> !a.isDeleted())
+                .count();
+        long totalStudentAnswers = studentAnswerRepository.findAll().stream()
+                .filter(sa -> !sa.isDeleted())
+                .count();
 
         return DashboardSummaryResponse.builder()
                 .totalLessonPlans(totalLessonPlans)
                 .totalQuestions(totalQuestions)
                 .activeUsers(activeUsers)
                 .completionRate(completionRate)
+                .totalGrades(totalGrades)
+                .totalTopics(totalTopics)
+                .totalClassrooms(totalClassrooms)
+                .totalCurriculums(totalCurriculums)
+                .totalLevels(totalLevels)
+                .totalMatrices(totalMatrices)
+                .totalMatrixDetails(totalMatrixDetails)
+                .totalExams(totalExams)
+                .totalPassages(totalPassages)
+                .totalLessons(totalLessons)
+                .totalTeachers(totalTeachers)
+                .totalStudents(totalStudents)
+                .totalWalletTransactions(totalWalletTransactions)
+                .totalExamAttempts(totalExamAttempts)
+                .totalStudentAnswers(totalStudentAnswers)
                 .build();
     }
 
@@ -148,6 +246,188 @@ public class DashboardServiceImpl implements DashboardService {
         // Group theo filter type
         List<ChartDataPoint> dataPoints = groupByFilterType(accounts, filterType, a -> a.getCreatedAt().toLocalDate());
 
+        long total = accounts.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getExamsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Exam> exams = examRepository.findAll().stream()
+                .filter(e -> !e.isDeleted())
+                .filter(e -> e.getCreatedAt() != null)
+                .filter(e -> !e.getCreatedAt().isBefore(startDateTime) && !e.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(exams, filterType, e -> e.getCreatedAt().toLocalDate());
+        long total = exams.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getClassroomsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Classroom> classrooms = classroomRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .filter(c -> c.getCreatedAt() != null)
+                .filter(c -> !c.getCreatedAt().isBefore(startDateTime) && !c.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(classrooms, filterType, c -> c.getCreatedAt().toLocalDate());
+        long total = classrooms.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getTopicsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Topic> topics = topicRepository.findAll().stream()
+                .filter(t -> !t.isDeleted())
+                .filter(t -> t.getCreatedAt() != null)
+                .filter(t -> !t.getCreatedAt().isBefore(startDateTime) && !t.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(topics, filterType, t -> t.getCreatedAt().toLocalDate());
+        long total = topics.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getGradesChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Grade> grades = gradeRepository.findAll().stream()
+                .filter(g -> !g.isDeleted())
+                .filter(g -> g.getCreatedAt() != null)
+                .filter(g -> !g.getCreatedAt().isBefore(startDateTime) && !g.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(grades, filterType, g -> g.getCreatedAt().toLocalDate());
+        long total = grades.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getCurriculumsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Curriculum> curriculums = curriculumRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .filter(c -> c.getCreatedAt() != null)
+                .filter(c -> !c.getCreatedAt().isBefore(startDateTime) && !c.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(curriculums, filterType, c -> c.getCreatedAt().toLocalDate());
+        long total = curriculums.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getMatricesChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Matrix> matrices = matrixRepository.findAll().stream()
+                .filter(m -> !m.isDeleted())
+                .filter(m -> m.getCreatedAt() != null)
+                .filter(m -> !m.getCreatedAt().isBefore(startDateTime) && !m.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(matrices, filterType, m -> m.getCreatedAt().toLocalDate());
+        long total = matrices.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getAccountsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Account> accounts = accountRepository.findAll().stream()
+                .filter(a -> !a.isDeleted())
+                .filter(a -> a.getCreatedAt() != null)
+                .filter(a -> !a.getCreatedAt().isBefore(startDateTime) && !a.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(accounts, filterType, a -> a.getCreatedAt().toLocalDate());
         long total = accounts.size();
 
         return TimeSeriesChartResponse.builder()

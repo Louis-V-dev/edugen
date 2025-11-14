@@ -10,9 +10,25 @@ public interface DashboardService {
     void triggerDashboardUpdate();
     DashboardSummaryResponse getDashboardSummary();
     
+    // Existing chart methods
     TimeSeriesChartResponse getLessonPlansChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
     
     TimeSeriesChartResponse getQuestionsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
     
     TimeSeriesChartResponse getUsersChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
+    
+    // New chart methods for additional entities
+    TimeSeriesChartResponse getExamsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
+    
+    TimeSeriesChartResponse getClassroomsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
+    
+    TimeSeriesChartResponse getTopicsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
+    
+    TimeSeriesChartResponse getGradesChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
+    
+    TimeSeriesChartResponse getCurriculumsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
+    
+    TimeSeriesChartResponse getMatricesChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
+    
+    TimeSeriesChartResponse getAccountsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
 }

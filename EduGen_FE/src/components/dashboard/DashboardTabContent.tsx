@@ -5,8 +5,10 @@ import { Chart } from './Chart';
 import { useDashboardChart } from '../../hooks/useDashboardChart';
 import type { ChartFilterType } from '../../types/dashboard';
 
+import type { ChartType } from '../../hooks/useDashboardChart';
+
 interface DashboardTabContentProps {
-  chartType: 'lesson-plans' | 'questions' | 'users';
+  chartType: ChartType;
   title: string;
   showFilter?: boolean;
   defaultFilter?: ChartFilterType;

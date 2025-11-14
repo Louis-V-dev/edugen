@@ -1,7 +1,7 @@
 import type { ApiResponse } from '../types/api';
 import type { DashboardSummaryResponse, TimeSeriesChartResponse, ChartFilterType } from '../types/dashboard';
 import { apiClient } from './api';
-import { DASHBOARD, SUMMARY, CHARTS, LESSON_PLANS, QUESTIONS, USERS } from '../constants/dashboardConstant';
+import { DASHBOARD, SUMMARY, CHARTS, LESSON_PLANS, QUESTIONS, USERS, EXAMS, CLASSROOMS, TOPICS, GRADES, CURRICULUMS, MATRICES, ACCOUNTS } from '../constants/dashboardConstant';
 
 export const dashboardService = {
   /**
@@ -155,6 +155,251 @@ export const dashboardService = {
       throw new Error('Failed to get users chart: Invalid response structure');
     } catch (error: any) {
       console.error(`❌ Error in getUsersChart:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy chart data cho đề thi
+   * GET /api/dashboard/charts/exams
+   */
+  getExamsChart: async (
+    filterType: ChartFilterType = 'MONTH',
+    startDate?: string,
+    endDate?: string
+  ): Promise<TimeSeriesChartResponse> => {
+    try {
+      const params = new URLSearchParams();
+      params.append('filterType', filterType);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+
+      const url = `/${DASHBOARD}/${CHARTS}/${EXAMS}?${params.toString()}`;
+      
+      const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        throw new Error(errorMessage);
+      }
+      
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+      
+      throw new Error('Failed to get exams chart: Invalid response structure');
+    } catch (error: any) {
+      console.error(`❌ Error in getExamsChart:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy chart data cho lớp học
+   * GET /api/dashboard/charts/classrooms
+   */
+  getClassroomsChart: async (
+    filterType: ChartFilterType = 'MONTH',
+    startDate?: string,
+    endDate?: string
+  ): Promise<TimeSeriesChartResponse> => {
+    try {
+      const params = new URLSearchParams();
+      params.append('filterType', filterType);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+
+      const url = `/${DASHBOARD}/${CHARTS}/${CLASSROOMS}?${params.toString()}`;
+      
+      const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        throw new Error(errorMessage);
+      }
+      
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+      
+      throw new Error('Failed to get classrooms chart: Invalid response structure');
+    } catch (error: any) {
+      console.error(`❌ Error in getClassroomsChart:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy chart data cho chủ đề
+   * GET /api/dashboard/charts/topics
+   */
+  getTopicsChart: async (
+    filterType: ChartFilterType = 'MONTH',
+    startDate?: string,
+    endDate?: string
+  ): Promise<TimeSeriesChartResponse> => {
+    try {
+      const params = new URLSearchParams();
+      params.append('filterType', filterType);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+
+      const url = `/${DASHBOARD}/${CHARTS}/${TOPICS}?${params.toString()}`;
+      
+      const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        throw new Error(errorMessage);
+      }
+      
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+      
+      throw new Error('Failed to get topics chart: Invalid response structure');
+    } catch (error: any) {
+      console.error(`❌ Error in getTopicsChart:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy chart data cho khối lớp
+   * GET /api/dashboard/charts/grades
+   */
+  getGradesChart: async (
+    filterType: ChartFilterType = 'MONTH',
+    startDate?: string,
+    endDate?: string
+  ): Promise<TimeSeriesChartResponse> => {
+    try {
+      const params = new URLSearchParams();
+      params.append('filterType', filterType);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+
+      const url = `/${DASHBOARD}/${CHARTS}/${GRADES}?${params.toString()}`;
+      
+      const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        throw new Error(errorMessage);
+      }
+      
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+      
+      throw new Error('Failed to get grades chart: Invalid response structure');
+    } catch (error: any) {
+      console.error(`❌ Error in getGradesChart:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy chart data cho khung chương trình
+   * GET /api/dashboard/charts/curriculums
+   */
+  getCurriculumsChart: async (
+    filterType: ChartFilterType = 'MONTH',
+    startDate?: string,
+    endDate?: string
+  ): Promise<TimeSeriesChartResponse> => {
+    try {
+      const params = new URLSearchParams();
+      params.append('filterType', filterType);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+
+      const url = `/${DASHBOARD}/${CHARTS}/${CURRICULUMS}?${params.toString()}`;
+      
+      const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        throw new Error(errorMessage);
+      }
+      
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+      
+      throw new Error('Failed to get curriculums chart: Invalid response structure');
+    } catch (error: any) {
+      console.error(`❌ Error in getCurriculumsChart:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy chart data cho ma trận
+   * GET /api/dashboard/charts/matrices
+   */
+  getMatricesChart: async (
+    filterType: ChartFilterType = 'MONTH',
+    startDate?: string,
+    endDate?: string
+  ): Promise<TimeSeriesChartResponse> => {
+    try {
+      const params = new URLSearchParams();
+      params.append('filterType', filterType);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+
+      const url = `/${DASHBOARD}/${CHARTS}/${MATRICES}?${params.toString()}`;
+      
+      const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        throw new Error(errorMessage);
+      }
+      
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+      
+      throw new Error('Failed to get matrices chart: Invalid response structure');
+    } catch (error: any) {
+      console.error(`❌ Error in getMatricesChart:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy chart data cho tài khoản
+   * GET /api/dashboard/charts/accounts
+   */
+  getAccountsChart: async (
+    filterType: ChartFilterType = 'MONTH',
+    startDate?: string,
+    endDate?: string
+  ): Promise<TimeSeriesChartResponse> => {
+    try {
+      const params = new URLSearchParams();
+      params.append('filterType', filterType);
+      if (startDate) params.append('startDate', startDate);
+      if (endDate) params.append('endDate', endDate);
+
+      const url = `/${DASHBOARD}/${CHARTS}/${ACCOUNTS}?${params.toString()}`;
+      
+      const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        throw new Error(errorMessage);
+      }
+      
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+      
+      throw new Error('Failed to get accounts chart: Invalid response structure');
+    } catch (error: any) {
+      console.error(`❌ Error in getAccountsChart:`, error);
       throw error;
     }
   },
