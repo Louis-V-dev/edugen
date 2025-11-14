@@ -4,6 +4,7 @@ import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.AccountConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
+import fpt.edugen_be.dto.request.UpdateEmailRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import fpt.edugen_be.service.AccountService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -106,6 +107,16 @@ public class AccountController {
     public ResponseEntity<ApiResponse<AccountResponse>> getCurrentAccount() {
         AccountResponse account = accountService.getCurrentAccount();
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_GET_ACCOUNT, account));
+    }
+
+    @PutMapping("/me/email")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Cập nhật email của tài khoản hiện tại", 
+               description = "Cập nhật email của user đang đăng nhập. Quyền truy cập: Tất cả user đã đăng nhập")
+    public ResponseEntity<ApiResponse<AccountResponse>> updateCurrentAccountEmail(
+            @Valid @RequestBody UpdateEmailRequest request) {
+        AccountResponse account = accountService.updateCurrentAccountEmail(request.getEmail());
+        return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_UPDATE_ACCOUNT, account));
     }
 
 }
