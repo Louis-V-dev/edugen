@@ -19,6 +19,7 @@ import { WalletManagement } from "../../pages/admin/wallet/WalletManagement";
 import { ExamManagement } from "../../pages/admin/exams/ExamManagement";
 import ExamCreatePage from "../../pages/admin/exams/ExamCreatePage";
 import { AdminWalletManagement } from "../../pages/admin/wallet/AdminWalletManagement";
+import { PassageManagement } from "../../pages/admin/passages/PassageManagement";
 
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
@@ -27,6 +28,7 @@ export const AdminRoutes: RouteObject[] = [
   { path: "lesson-plans", element: <LessonPlanManagement /> },
   { path: "topics", element: <TopicManagement /> },
   { path: "questions", element: <QuestionManagement /> },
+  { path: "passages", element: <PassageManagement /> },
   { path: "levels", element: <LevelManagement /> },
   { path: "matrices", element: <MatrixManagement /> },
   { path: "matrices/:matrixId", element: <MatrixDetailsPage /> },

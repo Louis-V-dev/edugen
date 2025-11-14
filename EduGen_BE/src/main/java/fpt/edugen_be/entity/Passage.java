@@ -27,7 +27,11 @@ public class Passage extends BaseEntity {
     String content;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "skill_id")
-    Skill skill;
+    @JoinColumn(name = "lesson_id", nullable = false)
+    Lesson lesson;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "grade_id", nullable = false)
+    Grade grade;
 }
 
