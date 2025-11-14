@@ -1,10 +1,10 @@
-import React, { useState, useEffect } from 'react';
-import { Outlet, Link, useLocation, useNavigate } from 'react-router-dom';
-import { 
-  LayoutDashboard, 
-  BookOpen, 
-  HelpCircle, 
-  Settings, 
+import React, { useState, useEffect } from "react";
+import { Outlet, Link, useLocation, useNavigate } from "react-router-dom";
+import {
+  LayoutDashboard,
+  BookOpen,
+  HelpCircle,
+  Settings,
   BarChart3,
   LogOut,
   Menu,
@@ -13,17 +13,17 @@ import {
   Layers,
   GraduationCap,
   UserCheck,
-  UserCog, 
+  UserCog,
   Grid2x2Icon,
   Wallet,
   ClipboardList,
   User as UserIcon,
   FolderTree,
-  Users
-} from 'lucide-react';
-import { useAuthStore } from '../../store/useAuthStore';
-import { accountService } from '../../services/accountService';
-import type { AccountResponse } from '../../types/account';
+  Users,
+} from "lucide-react";
+import { useAuthStore } from "../../store/useAuthStore";
+import { accountService } from "../../services/accountService";
+import type { AccountResponse } from "../../types/account";
 
 export const AdminLayout: React.FC = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -38,34 +38,34 @@ export const AdminLayout: React.FC = () => {
     const checkAuthentication = () => {
       const token = useAuthStore.getState().token;
       const user = useAuthStore.getState().user;
-      
+
       // Kiểm tra role ngay từ đầu nếu đã có trong store
-      if (user?.role === 'STUDENT') {
-        console.warn('⚠️ Student không được phép truy cập trang admin, redirecting...');
+      if (user?.role === "STUDENT") {
+        console.warn("⚠️ Student không được phép truy cập trang admin, redirecting...");
         useAuthStore.getState().clearAuth();
-        navigate('/', { replace: true });
+        navigate("/", { replace: true });
         return;
       }
-      
+
       if (!token) {
-        console.warn('⚠️ No access token found in AdminLayout, redirecting to login');
+        console.warn("⚠️ No access token found in AdminLayout, redirecting to login");
         // Lưu lại đường dẫn hiện tại để redirect về sau khi login
-        navigate('/admin/login', { 
+        navigate("/admin/login", {
           state: { from: location.pathname },
-          replace: true 
+          replace: true,
         });
         return;
       }
 
       // Kiểm tra token có hợp lệ không (basic check - chỉ kiểm tra format JWT)
       try {
-        const tokenParts = token.split('.');
+        const tokenParts = token.split(".");
         if (tokenParts.length !== 3) {
-          console.warn('⚠️ Invalid token format, redirecting to login');
+          console.warn("⚠️ Invalid token format, redirecting to login");
           useAuthStore.getState().clearAuth();
-          navigate('/admin/login', { 
+          navigate("/admin/login", {
             state: { from: location.pathname },
-            replace: true 
+            replace: true,
           });
           return;
         }
@@ -73,33 +73,33 @@ export const AdminLayout: React.FC = () => {
         // Token tồn tại và có format hợp lệ, cho phép render
         setIsCheckingAuth(false);
       } catch (error) {
-        console.error('Error validating token:', error);
+        console.error("Error validating token:", error);
         useAuthStore.getState().clearAuth();
-        navigate('/admin/login', { 
+        navigate("/admin/login", {
           state: { from: location.pathname },
-          replace: true 
+          replace: true,
         });
       }
     };
 
     checkAuthentication();
-    
+
     // Lắng nghe sự kiện storage để detect khi token bị xóa ở tab khác (Zustand persist uses 'auth-storage' key)
     const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === 'auth-storage' && !e.newValue) {
-        console.warn('⚠️ Token removed in another tab, redirecting to login');
+      if (e.key === "auth-storage" && !e.newValue) {
+        console.warn("⚠️ Token removed in another tab, redirecting to login");
         useAuthStore.getState().clearAuth();
-        navigate('/admin/login', { 
+        navigate("/admin/login", {
           state: { from: location.pathname },
-          replace: true 
+          replace: true,
         });
       }
     };
 
-    window.addEventListener('storage', handleStorageChange);
-    
+    window.addEventListener("storage", handleStorageChange);
+
     return () => {
-      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener("storage", handleStorageChange);
     };
   }, [navigate, location.pathname]);
 
@@ -111,7 +111,7 @@ export const AdminLayout: React.FC = () => {
         setUserInfo(account);
         // Update store with full user info
         if (account) {
-          const userRole = account.roleName || 'STUDENT';
+          const userRole = account.roleName || "STUDENT";
           useAuthStore.getState().setUser({
             id: account.id,
             username: account.username,
@@ -120,15 +120,15 @@ export const AdminLayout: React.FC = () => {
           });
 
           // Chặn học sinh truy cập trang admin
-          if (userRole === 'STUDENT') {
-            console.warn('⚠️ Student không được phép truy cập trang admin, redirecting...');
+          if (userRole === "STUDENT") {
+            console.warn("⚠️ Student không được phép truy cập trang admin, redirecting...");
             useAuthStore.getState().clearAuth();
-            navigate('/', { replace: true });
+            navigate("/", { replace: true });
             return;
           }
         }
       } catch (error) {
-        console.error('Failed to fetch user info:', error);
+        console.error("Failed to fetch user info:", error);
       }
     };
 
@@ -151,149 +151,142 @@ export const AdminLayout: React.FC = () => {
 
   const navigation = [
     {
-      name: 'Tổng quan',
-      href: '/admin',
+      name: "Tổng quan",
+      href: "/admin",
       icon: LayoutDashboard,
-      current: location.pathname === '/admin'
+      current: location.pathname === "/admin",
     },
     {
-      name: 'Quản lý khối lớp',
-      href: '/admin/grades',
+      name: "Quản lý khối lớp",
+      href: "/admin/grades",
       icon: GraduationCap,
-      current: location.pathname.startsWith('/admin/grades')
+      current: location.pathname.startsWith("/admin/grades"),
     },
     {
-      name: 'Quản lý khung chương trình',
-      href: '/admin/curriculum',
+      name: "Quản lý khung chương trình",
+      href: "/admin/curriculum",
       icon: BookOpen,
-      current: location.pathname.startsWith('/admin/curriculum')
+      current: location.pathname.startsWith("/admin/curriculum"),
     },
     {
-      name: 'Quản lý chủ đề',
-      href: '/admin/topics',
+      name: "Quản lý chủ đề",
+      href: "/admin/topics",
       icon: FolderTree,
-      current: location.pathname.startsWith('/admin/topics')
+      current: location.pathname.startsWith("/admin/topics"),
     },
     {
-      name: 'Quản lý lớp học',
-      href: '/admin/classrooms',
+      name: "Quản lý lớp học",
+      href: "/admin/classrooms",
       icon: Users,
-      current: location.pathname.startsWith('/admin/classrooms')
+      current: location.pathname.startsWith("/admin/classrooms"),
     },
     {
-      name: 'Quản lý giáo án',
-      href: '/admin/lesson-plans',
+      name: "Quản lý giáo án",
+      href: "/admin/lesson-plans",
       icon: BookOpen,
-      current: location.pathname.startsWith('/admin/lesson-plans')
+      current: location.pathname.startsWith("/admin/lesson-plans"),
     },
     {
-      name: 'Quản lý bài học',
-      href: '/admin/lessons',
-      icon: BookOpen,
-      current: location.pathname.startsWith('/admin/lessons')
-    },
-    {
-      name: 'Ngân hàng câu hỏi',
-      href: '/admin/questions',
+      name: "Ngân hàng câu hỏi",
+      href: "/admin/questions",
       icon: HelpCircle,
-      current: location.pathname.startsWith('/admin/questions')
+      current: location.pathname.startsWith("/admin/questions"),
     },
     {
-      name: 'Quản lý mức độ',
-      href: '/admin/levels',
+      name: "Quản lý mức độ",
+      href: "/admin/levels",
       icon: Layers,
-      current: location.pathname.startsWith('/admin/levels')
+      current: location.pathname.startsWith("/admin/levels"),
     },
     {
-      name: 'Quản lý tài khoản giáo viên',
-      href: '/admin/accounts/teachers',
+      name: "Quản lý tài khoản giáo viên",
+      href: "/admin/accounts/teachers",
       icon: UserCheck,
-      current: location.pathname.startsWith('/admin/accounts/teachers')
+      current: location.pathname.startsWith("/admin/accounts/teachers"),
     },
     {
-      name: 'Quản lý tài khoản học sinh',
-      href: '/admin/accounts/students',
+      name: "Quản lý tài khoản học sinh",
+      href: "/admin/accounts/students",
       icon: UserCog,
-      current: location.pathname.startsWith('/admin/accounts/students')
+      current: location.pathname.startsWith("/admin/accounts/students"),
     },
     {
-      name: 'Quản lý ma trận',
-      href: '/admin/matrices',
+      name: "Quản lý ma trận",
+      href: "/admin/matrices",
       icon: Grid2x2Icon,
-      current: location.pathname.startsWith('/admin/matrices')
+      current: location.pathname.startsWith("/admin/matrices"),
     },
     {
-      name: 'Quản lý ví',
-      href: '/admin/wallet',
+      name: "Quản lý ví",
+      href: "/admin/wallet",
       icon: Wallet,
-      current: location.pathname.startsWith('/admin/wallet')
+      current: location.pathname.startsWith("/admin/wallet"),
     },
     {
-      name: 'Quản lý đề thi',
-      href: '/admin/exams',
+      name: "Quản lý đề thi",
+      href: "/admin/exams",
       icon: ClipboardList,
-      current: location.pathname.startsWith('/admin/exams')
+      current: location.pathname.startsWith("/admin/exams"),
     },
     {
-      name: 'Báo cáo thống kê',
-      href: '/admin/reports',
+      name: "Báo cáo thống kê",
+      href: "/admin/reports",
       icon: BarChart3,
-      current: location.pathname.startsWith('/admin/reports')
+      current: location.pathname.startsWith("/admin/reports"),
     },
     {
-      name: 'Cài đặt',
-      href: '/admin/settings',
+      name: "Cài đặt",
+      href: "/admin/settings",
       icon: Settings,
-      current: location.pathname.startsWith('/admin/settings')
-    }
+      current: location.pathname.startsWith("/admin/settings"),
+    },
   ];
 
   const handleLogout = () => {
     // Clear auth from store
     useAuthStore.getState().clearAuth();
-    
+
     // Redirect to login page
-    window.location.href = '/admin/login';
+    window.location.href = "/admin/login";
   };
 
   const getInitials = (username: string | undefined): string => {
-    if (!username) return 'U';
+    if (!username) return "U";
     return username.charAt(0).toUpperCase();
   };
 
   const getRoleDisplayName = (roleName: string | null | undefined): string => {
     switch (roleName) {
-      case 'ADMIN':
-        return 'Admin';
-      case 'TEACHER':
-        return 'Giáo viên';
-      case 'STUDENT':
-        return 'Học sinh';
+      case "ADMIN":
+        return "Admin";
+      case "TEACHER":
+        return "Giáo viên";
+      case "STUDENT":
+        return "Học sinh";
       default:
-        return roleName || 'User';
+        return roleName || "User";
     }
   };
 
-  const displayName = userInfo?.username || useAuthStore.getState().user?.username || 'User';
-  const displayEmail = userInfo?.email || useAuthStore.getState().user?.email || '';
-  const displayRole = userInfo?.roleName || useAuthStore.getState().user?.role || '';
+  const displayName = userInfo?.username || useAuthStore.getState().user?.username || "User";
+  const displayEmail = userInfo?.email || useAuthStore.getState().user?.email || "";
+  const displayRole = userInfo?.roleName || useAuthStore.getState().user?.role || "";
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
-        <div 
-          className="fixed inset-0 z-40 lg:hidden"
-          onClick={() => setSidebarOpen(false)}
-        >
+        <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setSidebarOpen(false)}>
           <div className="absolute inset-0 bg-gray-600 opacity-75"></div>
         </div>
       )}
 
       {/* Sidebar */}
-      <div className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static ${
-        sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-      }`}>
+      <div
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-white shadow-lg transform transition-transform duration-300 ease-in-out lg:translate-x-0 lg:static ${
+          sidebarOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
         <div className="flex flex-col h-full">
           {/* Header */}
           <div className="flex items-center justify-between h-16 px-6 border-b border-gray-200 flex-shrink-0">
@@ -301,10 +294,7 @@ export const AdminLayout: React.FC = () => {
               <BookOpen className="h-8 w-8 text-primary-600" />
               <span className="text-xl font-bold text-gray-900">EduGen Admin</span>
             </div>
-            <button
-              className="lg:hidden"
-              onClick={() => setSidebarOpen(false)}
-            >
+            <button className="lg:hidden" onClick={() => setSidebarOpen(false)}>
               <X className="h-6 w-6 text-gray-500" />
             </button>
           </div>
@@ -321,8 +311,8 @@ export const AdminLayout: React.FC = () => {
                         to={item.href}
                         className={`flex items-center px-4 py-2.5 text-sm font-medium rounded-lg transition-colors duration-200 ${
                           item.current
-                            ? 'bg-primary-100 text-primary-700 border-r-2 border-primary-600'
-                            : 'text-gray-700 hover:bg-gray-100 hover:text-gray-900'
+                            ? "bg-primary-100 text-primary-700 border-r-2 border-primary-600"
+                            : "text-gray-700 hover:bg-gray-100 hover:text-gray-900"
                         }`}
                         onClick={() => setSidebarOpen(false)}
                       >
@@ -344,7 +334,7 @@ export const AdminLayout: React.FC = () => {
               </div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium text-gray-900 truncate">{displayName}</div>
-                <div className="text-xs text-gray-500 truncate">{displayEmail || 'Chưa cập nhật email'}</div>
+                <div className="text-xs text-gray-500 truncate">{displayEmail || "Chưa cập nhật email"}</div>
               </div>
             </div>
             <Link
@@ -371,21 +361,19 @@ export const AdminLayout: React.FC = () => {
         {/* Top bar */}
         <div className="flex-shrink-0 bg-white shadow-sm border-b border-gray-200">
           <div className="flex items-center justify-between h-16 px-4 sm:px-6 lg:px-8">
-            <button
-              className="lg:hidden"
-              onClick={() => setSidebarOpen(true)}
-            >
+            <button className="lg:hidden" onClick={() => setSidebarOpen(true)}>
               <Menu className="h-6 w-6 text-gray-500" />
             </button>
-            
+
             <div className="flex items-center space-x-4 ml-auto">
               <div className="hidden sm:block">
                 <div className="text-sm text-gray-500">
-                  Chào mừng trở lại, <span className="font-medium text-gray-900">{getRoleDisplayName(displayRole)}</span>
+                  Chào mừng trở lại,{" "}
+                  <span className="font-medium text-gray-900">{getRoleDisplayName(displayRole)}</span>
                 </div>
               </div>
               <div className="relative">
-                <button 
+                <button
                   onClick={() => setDropdownOpen(!dropdownOpen)}
                   className="flex items-center space-x-2 text-sm text-gray-700 hover:text-gray-900"
                 >
@@ -394,19 +382,16 @@ export const AdminLayout: React.FC = () => {
                   </div>
                   <ChevronDown className="h-4 w-4" />
                 </button>
-                
+
                 {/* Dropdown Menu */}
                 {dropdownOpen && (
                   <>
-                    <div 
-                      className="fixed inset-0 z-10" 
-                      onClick={() => setDropdownOpen(false)}
-                    ></div>
+                    <div className="fixed inset-0 z-10" onClick={() => setDropdownOpen(false)}></div>
                     <div className="absolute right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 z-20">
                       <div className="py-2">
                         <div className="px-4 py-3 border-b border-gray-200">
                           <p className="text-sm font-semibold text-gray-900">{displayName}</p>
-                          <p className="text-xs text-gray-500 truncate mt-1">{displayEmail || 'Chưa cập nhật email'}</p>
+                          <p className="text-xs text-gray-500 truncate mt-1">{displayEmail || "Chưa cập nhật email"}</p>
                         </div>
                         <Link
                           to="/admin/profile"
