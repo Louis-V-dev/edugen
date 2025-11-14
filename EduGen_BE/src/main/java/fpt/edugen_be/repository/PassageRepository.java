@@ -13,7 +13,5 @@ public interface PassageRepository extends JpaRepository<Passage, Long> {
     Optional<Passage> findByIdAndIsDeletedFalse(Long id);
 
     List<Passage> findByIsDeletedFalse();
-
-    List<Passage> findByIsDeletedFalseAndSkill_Id(Long skillId);
 }
 

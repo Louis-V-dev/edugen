@@ -18,8 +18,12 @@ public class PassageResponse implements Serializable {
 
     String content;
 
-    Long skillId;
+    Long gradeId;
 
-    String skillName;
+    String gradeName;
+
+    Long lessonId;
+
+    String lessonName;
 }
 

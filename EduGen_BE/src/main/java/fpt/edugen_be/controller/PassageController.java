@@ -26,10 +26,9 @@ public class PassageController {
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Lấy danh sách đoạn văn (có thể lọc theo skillId)")
-    public ResponseEntity<ApiResponse<List<PassageResponse>>> getPassages(
-            @RequestParam(value = "skillId", required = false) Long skillId) {
-        List<PassageResponse> passages = passageService.getAll(skillId);
+    @Operation(summary = "Lấy danh sách đoạn văn")
+    public ResponseEntity<ApiResponse<List<PassageResponse>>> getPassages() {
+        List<PassageResponse> passages = passageService.getAll();
         return ResponseEntity.ok(ApiResponse.<List<PassageResponse>>builder()
                 .success(true)
                 .message(PassageConstant.MESSAGE_SUCCESS_GET_ALL)

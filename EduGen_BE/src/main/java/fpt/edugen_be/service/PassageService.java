@@ -8,7 +8,7 @@ import java.util.List;
 
 public interface PassageService {
 
-    List<PassageResponse> getAll(Long skillId);
+    List<PassageResponse> getAll();
 
     PassageResponse getById(Long id);
 

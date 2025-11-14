@@ -2,12 +2,14 @@ package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.dto.request.passage.PassageRequest;
 import fpt.edugen_be.dto.response.PassageResponse;
+import fpt.edugen_be.entity.Grade;
+import fpt.edugen_be.entity.Lesson;
 import fpt.edugen_be.entity.Passage;
-import fpt.edugen_be.entity.Skill;
 import fpt.edugen_be.exception.EntityValidationException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
+import fpt.edugen_be.repository.GradeRepository;
+import fpt.edugen_be.repository.LessonRepository;
 import fpt.edugen_be.repository.PassageRepository;
-import fpt.edugen_be.repository.SkillRepository;
 import fpt.edugen_be.service.PassageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -23,14 +25,13 @@ import java.util.stream.Collectors;
 public class PassageServiceImpl implements PassageService {
 
     private final PassageRepository passageRepository;
-    private final SkillRepository skillRepository;
+    private final LessonRepository lessonRepository;
+    private final GradeRepository gradeRepository;
 
     @Override
     @Transactional(readOnly = true)
-    public List<PassageResponse> getAll(Long skillId) {
-        List<Passage> passages = skillId != null
-                ? passageRepository.findByIsDeletedFalseAndSkill_Id(skillId)
-                : passageRepository.findByIsDeletedFalse();
+    public List<PassageResponse> getAll() {
+        List<Passage> passages = passageRepository.findByIsDeletedFalse();
         return passages.stream()
                 .map(this::toResponse)
                 .collect(Collectors.toList());
@@ -46,13 +47,22 @@ public class PassageServiceImpl implements PassageService {
     @Override
     @Transactional
     public PassageResponse create(PassageRequest request) {
-        Skill skill = skillRepository.findByIdAndIsDeletedFalse(request.getSkillId())
-                .orElseThrow(() -> new EntityValidationException("Không tìm thấy kỹ năng với ID: " + request.getSkillId()));
+        Grade grade = gradeRepository.findById(request.getGradeId())
+                .orElseThrow(() -> new EntityValidationException("Không tìm thấy khối lớp với ID: " + request.getGradeId()));
+
+        Lesson lesson = lessonRepository.findById(request.getLessonId())
+                .orElseThrow(() -> new EntityValidationException("Không tìm thấy bài học với ID: " + request.getLessonId()));
+
+        // Validate that lesson belongs to the selected grade
+        if (!lesson.getGrade().getGradeId().equals(grade.getGradeId())) {
+            throw new EntityValidationException("Bài học không thuộc về khối lớp đã chọn");
+        }
 
         Passage passage = Passage.builder()
                 .title(request.getTitle())
                 .content(request.getContent())
-                .skill(skill)
+                .grade(grade)
+                .lesson(lesson)
                 .build();
         passage.setDeleted(false);
         passage.setActive(true);
@@ -75,10 +85,29 @@ public class PassageServiceImpl implements PassageService {
             passage.setContent(request.getContent());
         }
 
-        if (request.getSkillId() != null) {
-            Skill skill = skillRepository.findByIdAndIsDeletedFalse(request.getSkillId())
-                    .orElseThrow(() -> new EntityValidationException("Không tìm thấy kỹ năng với ID: " + request.getSkillId()));
-            passage.setSkill(skill);
+        if (request.getGradeId() != null) {
+            Grade grade = gradeRepository.findById(request.getGradeId())
+                    .orElseThrow(() -> new EntityValidationException("Không tìm thấy khối lớp với ID: " + request.getGradeId()));
+            passage.setGrade(grade);
+        }
+
+        if (request.getLessonId() != null) {
+            Lesson lesson = lessonRepository.findById(request.getLessonId())
+                    .orElseThrow(() -> new EntityValidationException("Không tìm thấy bài học với ID: " + request.getLessonId()));
+            
+            // Validate that lesson belongs to the selected grade (if grade is also being updated)
+            if (request.getGradeId() != null) {
+                if (!lesson.getGrade().getGradeId().equals(request.getGradeId())) {
+                    throw new EntityValidationException("Bài học không thuộc về khối lớp đã chọn");
+                }
+            } else if (passage.getGrade() != null) {
+                // If grade is not being updated, validate lesson belongs to current grade
+                if (!lesson.getGrade().getGradeId().equals(passage.getGrade().getGradeId())) {
+                    throw new EntityValidationException("Bài học không thuộc về khối lớp của bài đọc");
+                }
+            }
+            
+            passage.setLesson(lesson);
         }
 
         Passage saved = passageRepository.save(passage);
@@ -121,12 +150,10 @@ public class PassageServiceImpl implements PassageService {
                 .id(passage.getId())
                 .title(passage.getTitle())
                 .content(passage.getContent())
-                .skillId(passage.getSkill() != null ? passage.getSkill().getId() : null)
-                .skillName(passage.getSkill() != null
-                        ? (passage.getSkill().getDisplayName() != null
-                        ? passage.getSkill().getDisplayName()
-                        : passage.getSkill().getName())
-                        : null)
+                .gradeId(passage.getGrade() != null ? passage.getGrade().getGradeId() : null)
+                .gradeName(passage.getGrade() != null ? passage.getGrade().getGradeName() : null)
+                .lessonId(passage.getLesson() != null ? passage.getLesson().getId() : null)
+                .lessonName(passage.getLesson() != null ? passage.getLesson().getLessonName() : null)
                 .build();
     }
 }
