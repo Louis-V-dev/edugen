@@ -9,8 +9,7 @@ import fpt.edugen_be.dto.request.MatrixWithDetailsRequest;
 import fpt.edugen_be.dto.response.MatrixImportResponse;
 import fpt.edugen_be.dto.response.MatrixResponse;
 import fpt.edugen_be.dto.response.MatrixTableResponse;
-import fpt.edugen_be.service.MatrixExportService;
-import fpt.edugen_be.service.MatrixImportService;
+import fpt.edugen_be.service.ImportExportService;
 import fpt.edugen_be.service.MatrixService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,8 +36,7 @@ import java.util.List;
 public class MatrixController {
 
     private final MatrixService matrixService;
-    private final MatrixExportService matrixExportService;
-    private final MatrixImportService matrixImportService;
+    private final ImportExportService importExportService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
@@ -170,7 +168,7 @@ public class MatrixController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xuất ma trận đề dạng Excel")
     public ResponseEntity<Resource> exportMatrixToExcel(@PathVariable Long id) {
-        Resource resource = matrixExportService.exportToExcel(id);
+        Resource resource = importExportService.exportMatrixToExcel(id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"matrix_" + id + ".xlsx\"")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
@@ -186,7 +184,7 @@ public class MatrixController {
         MatrixImportRequest request = MatrixImportRequest.builder()
                 .createMissingEntities(true)
                 .build();
-        MatrixImportResponse response = matrixImportService.importFromExcel(file, request);
+        MatrixImportResponse response = importExportService.importMatrixFromExcel(file, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.<MatrixImportResponse>builder()
                         .success(true)

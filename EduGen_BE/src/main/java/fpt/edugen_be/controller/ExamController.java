@@ -5,9 +5,8 @@ import fpt.edugen_be.dto.request.ExamImportRequest;
 import fpt.edugen_be.dto.request.ExamRequest;
 import fpt.edugen_be.dto.response.ExamImportResponse;
 import fpt.edugen_be.dto.response.ExamResponse;
-import fpt.edugen_be.service.ExamExportService;
-import fpt.edugen_be.service.ExamImportService;
 import fpt.edugen_be.service.ExamService;
+import fpt.edugen_be.service.ImportExportService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -30,8 +29,7 @@ import java.util.List;
 public class ExamController {
 
     private final ExamService examService;
-    private final ExamExportService examExportService;
-    private final ExamImportService examImportService;
+    private final ImportExportService importExportService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
@@ -95,7 +93,7 @@ public class ExamController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xuất đề thi dạng DOCX")
     public ResponseEntity<Resource> exportExamToDoc(@PathVariable Long id) {
-        Resource resource = examExportService.exportToDoc(id);
+        Resource resource = importExportService.exportExamToDoc(id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + ".docx\"")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
@@ -106,7 +104,7 @@ public class ExamController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xuất đề thi dạng SCORM package (ZIP)")
     public ResponseEntity<Resource> exportExamToScorm(@PathVariable Long id) {
-        Resource resource = examExportService.exportToScorm(id);
+        Resource resource = importExportService.exportExamToScorm(id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + "_scorm.zip\"")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
@@ -117,7 +115,7 @@ public class ExamController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xuất đề thi dạng QTI XML")
     public ResponseEntity<Resource> exportExamToQti(@PathVariable Long id) {
-        Resource resource = examExportService.exportToQti(id);
+        Resource resource = importExportService.exportExamToQti(id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + "_qti.xml\"")
                 .contentType(MediaType.APPLICATION_XML)
@@ -128,7 +126,7 @@ public class ExamController {
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xuất đáp án đề thi dạng DOCX")
     public ResponseEntity<Resource> exportAnswerKey(@PathVariable Long id) {
-        Resource resource = examExportService.exportAnswerKey(id);
+        Resource resource = importExportService.exportExamAnswerKey(id);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"answer_key_" + id + ".docx\"")
                 .contentType(MediaType.APPLICATION_OCTET_STREAM)
@@ -148,7 +146,7 @@ public class ExamController {
                 .gradeId(gradeId)
                 .createMissingEntities(true)
                 .build();
-        ExamImportResponse response = examImportService.importFromDoc(file, request);
+        ExamImportResponse response = importExportService.importExamFromDoc(file, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -164,7 +162,7 @@ public class ExamController {
                 .gradeId(gradeId)
                 .createMissingEntities(true)
                 .build();
-        ExamImportResponse response = examImportService.importFromScorm(file, request);
+        ExamImportResponse response = importExportService.importExamFromScorm(file, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
@@ -180,7 +178,7 @@ public class ExamController {
                 .gradeId(gradeId)
                 .createMissingEntities(true)
                 .build();
-        ExamImportResponse response = examImportService.importFromQti(file, request);
+        ExamImportResponse response = importExportService.importExamFromQti(file, request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 }
