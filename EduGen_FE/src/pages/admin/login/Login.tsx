@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { LogIn, User, Lock, Eye, EyeOff, BookOpen, Shield } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
@@ -139,6 +139,16 @@ export const LoginPage: React.FC = () => {
                   <LogIn className="mr-2 h-5 w-5" />
                   Sign In
                 </Button>
+              </div>
+
+              {/* Forgot Password Link */}
+              <div className="text-right">
+                <Link
+                  to="/admin/forgot-password"
+                  className="text-sm text-primary-600 hover:text-primary-700 transition-colors underline-offset-4 hover:underline"
+                >
+                  Quên mật khẩu?
+                </Link>
               </div>
 
               {/* Divider */}

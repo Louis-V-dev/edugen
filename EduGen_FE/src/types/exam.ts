@@ -1,6 +1,11 @@
 export interface ExamTopicSelectionRequest {
   topicId: number;
   lessonIds?: number[];
+  lessonId?: number | null; // Single lesson for skill-based selection
+  skillId?: number | null; // READING or WRITING
+  mode?: 'question' | 'passage'; // Add questions individually or add passage
+  passageId?: number | null; // If mode is 'passage'
+  selectedQuestionIds?: number[]; // Selected question IDs for each matrix detail (key: matrixDetailId)
 }
 
 export interface ExamRequest {
@@ -23,6 +28,7 @@ export interface ExamRequest {
   shuffleAnswers?: boolean | null;
   allowReviewAnswers?: boolean | null;
   allowInstantResult?: boolean | null;
+  showScoreDuringExam?: boolean | null;
 }
 
 export interface ExamRequirementDto {

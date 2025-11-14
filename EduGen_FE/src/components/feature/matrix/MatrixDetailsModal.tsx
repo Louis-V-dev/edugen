@@ -2,12 +2,14 @@ import { useEffect, useState, useMemo } from 'react';
 import { Plus, X, Edit, Trash2, ChevronLeft, ChevronRight, Filter, Table, List } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
+import { notify } from '../../../components/common/Toast';
 import { useMatrixDetails } from '../../../hooks/useMatrixDetails';
 import { useTopics } from '../../../hooks/useTopics';
 import { useSkills } from '../../../hooks/useSkills';
 import { useLevels } from '../../../hooks/useLevels';
 import { MatrixTableView } from './MatrixTableView';
 import { QUESTION_TYPE_DETAILS } from '../../../constants/questionTypes';
+import { matrixDetailService } from '../../../services/matrixDetailService';
 import type { MatrixResponse, MatrixDetailResponse, MatrixDetailRequest } from '../../../types';
 
 interface MatrixDetailsModalProps {
@@ -65,13 +67,38 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   // All matrix details for matrix view (without pagination)
   const [allMatrixDetails, setAllMatrixDetails] = useState<MatrixDetailResponse[]>([]);
   const [isLoadingAllDetails, setIsLoadingAllDetails] = useState(false);
+  
+  // All details for calculating total (loaded once when modal opens)
+  const [allDetailsForTotal, setAllDetailsForTotal] = useState<MatrixDetailResponse[]>([]);
 
   // Filter state for client-side filtering
   const [filterQuestionTypeId, setFilterQuestionTypeId] = useState<number | undefined>(undefined);
   const [filterSkillId, setFilterSkillId] = useState<number | undefined>(undefined);
   const [filterLevelId, setFilterLevelId] = useState<number | undefined>(undefined);
 
-  // Load data for list view
+  // Load all details once when modal opens to calculate total (for validation)
+  useEffect(() => {
+    if (isOpen) {
+      // Load all details directly using service to calculate total allocated questions
+      // This won't interfere with paginated list view
+      matrixDetailService.searchMatrixDetails({
+        matrixId: matrix.id,
+        page: 0,
+        size: 1000, // Large size to get all details
+        sort: 'id,asc',
+      }).then((data) => {
+        setAllDetailsForTotal(data.data || []);
+      }).catch((err) => {
+        console.error('Error loading all details for total calculation:', err);
+        setAllDetailsForTotal([]);
+      });
+    } else {
+      // Reset when modal closes
+      setAllDetailsForTotal([]);
+    }
+  }, [isOpen, matrix.id]);
+
+  // Load data for list view with pagination
   useEffect(() => {
     if (isOpen && viewMode === 'list') {
       // Use searchMatrixDetails with pagination for this specific matrix
@@ -111,6 +138,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     }
   }, [viewMode, matrixDetails, isLoading]);
 
+
   // Fetch metadata (topics, questionTypes, skills, levels)
   useEffect(() => {
     if (isOpen) {
@@ -132,10 +160,32 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     }
   }, [isOpen, matrix?.gradeId, topics.length]);
 
-  // Calculate summary from matrixDetails (already filtered by backend)
+  // Calculate summary from all matrix details
+  // Use allDetailsForTotal (loaded once when modal opens) for accurate calculation
   const totalQuestions = useMemo(() => {
+    if (viewMode === 'matrix' && allMatrixDetails.length > 0) {
+      return allMatrixDetails.reduce((sum, d) => sum + d.quantity, 0);
+    }
+    // For list view, use allDetailsForTotal if available (accurate), otherwise use current matrixDetails
+    if (allDetailsForTotal.length > 0) {
+      return allDetailsForTotal.reduce((sum, d) => sum + d.quantity, 0);
+    }
+    // Fallback: calculate from current page (may be inaccurate if paginated)
     return matrixDetails.reduce((sum, d) => sum + d.quantity, 0);
-  }, [matrixDetails]);
+  }, [matrixDetails, allMatrixDetails, allDetailsForTotal, viewMode]);
+
+  // Check if all questions are allocated
+  const isAllQuestionsAllocated = useMemo(() => {
+    return totalQuestions === matrix.totalQuestions;
+  }, [totalQuestions, matrix.totalQuestions]);
+
+  // Auto-switch to list view if not all questions are allocated and currently in matrix view
+  useEffect(() => {
+    if (viewMode === 'matrix' && !isAllQuestionsAllocated) {
+      setViewMode('list');
+      notify.warn(`Chưa phân bổ đủ câu hỏi (${totalQuestions}/${matrix.totalQuestions}). Đã chuyển về chế độ danh sách.`);
+    }
+  }, [viewMode, isAllQuestionsAllocated, totalQuestions, matrix.totalQuestions, setViewMode]);
 
   // Client-side filtering for questionTypeId, skillId and levelId (backend doesn't support these filters)
   const filteredDetails = useMemo(() => {
@@ -241,15 +291,23 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
   };
 
   const handleDelete = async (id: number) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa chi tiết này?')) {
-      try {
-        await deleteMatrixDetail(id);
-        // Refresh data with proper filter for this matrix
-        handleRefresh();
-      } catch (err) {
-        console.error('Error deleting matrix detail:', err);
-        alert(err instanceof Error ? err.message : 'Không thể xóa chi tiết ma trận');
-      }
+    try {
+      await deleteMatrixDetail(id);
+      notify.success('Xóa chi tiết ma trận thành công');
+      // Refresh all details for total calculation
+      matrixDetailService.searchMatrixDetails({
+        matrixId: matrix.id,
+        page: 0,
+        size: 1000,
+        sort: 'id,asc',
+      }).then((data) => {
+        setAllDetailsForTotal(data.data || []);
+      });
+      // Refresh data with proper filter for this matrix
+      handleRefresh();
+    } catch (err) {
+      console.error('Error deleting matrix detail:', err);
+      notify.error(err instanceof Error ? err.message : 'Không thể xóa chi tiết ma trận');
     }
   };
 
@@ -259,19 +317,19 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
 
     // Validate batch form
     if (!batchFormData.skillId || batchFormData.skillId === 0) {
-      alert('Vui lòng chọn kỹ năng');
+      notify.error('Vui lòng chọn kỹ năng');
       return;
     }
 
     if (batchFormData.selectedTopicIds.length === 0) {
-      alert('Vui lòng chọn ít nhất một chủ đề');
+      notify.error('Vui lòng chọn ít nhất một chủ đề');
       return;
     }
 
     // Check if at least one quantity is entered
     const hasQuantity = Object.values(batchFormData.quantities).some(qty => qty > 0);
     if (!hasQuantity) {
-      alert('Vui lòng nhập ít nhất một số lượng câu hỏi');
+      notify.error('Vui lòng nhập ít nhất một số lượng câu hỏi');
       return;
     }
 
@@ -319,7 +377,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
               batchFormData.selectedTopicIds.includes(t.topicId)
             ).map(t => t.topicName).join(', ');
 
-            alert(
+            notify.error(
               `Đã tồn tại chi tiết với:\n\n` +
               `- Kỹ năng: ${selectedSkill?.name || 'N/A'}\n` +
               `- Chủ đề: ${overlappingTopics}\n` +
@@ -348,7 +406,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     const newTotal = totalQuestions + totalNewQuestions;
     if (newTotal > matrix.totalQuestions) {
       const remaining = matrix.totalQuestions - totalQuestions;
-      alert(
+      notify.error(
         `Số lượng câu hỏi vượt quá giới hạn!\n\n` +
         `Tổng câu hỏi trong ma trận: ${matrix.totalQuestions}\n` +
         `Đã phân bổ: ${totalQuestions}\n` +
@@ -361,12 +419,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     }
 
     if (detailsToCreate.length === 0) {
-      alert('Không có chi tiết nào để tạo');
-      return;
-    }
-
-    // Confirm before creating
-    if (!window.confirm(`Bạn có chắc chắn muốn tạo ${detailsToCreate.length} chi tiết ma trận?`)) {
+      notify.error('Không có chi tiết nào để tạo');
       return;
     }
 
@@ -391,13 +444,22 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       }
 
       if (successCount > 0) {
-        alert(`Đã tạo thành công ${successCount} chi tiết${errorCount > 0 ? ` (${errorCount} lỗi)` : ''}`);
+        notify.success(`Đã tạo thành công ${successCount} chi tiết${errorCount > 0 ? ` (${errorCount} lỗi)` : ''}`);
         // Close form
         setIsFormOpen(false);
         setBatchFormData({
           skillId: 0,
           selectedTopicIds: [],
           quantities: {},
+        });
+        // Refresh all details for total calculation
+        matrixDetailService.searchMatrixDetails({
+          matrixId: matrix.id,
+          page: 0,
+          size: 1000,
+          sort: 'id,asc',
+        }).then((data) => {
+          setAllDetailsForTotal(data.data || []);
         });
         // Refresh data
         handleRefresh();
@@ -410,11 +472,11 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
           });
         }
       } else {
-        alert('Không thể tạo chi tiết ma trận. Vui lòng thử lại.');
+        notify.error('Không thể tạo chi tiết ma trận. Vui lòng thử lại.');
       }
     } catch (err) {
       console.error('Error submitting batch matrix details:', err);
-      alert(err instanceof Error ? err.message : 'Có lỗi xảy ra');
+      notify.error(err instanceof Error ? err.message : 'Có lỗi xảy ra');
     } finally {
       setSubmitting(false);
     }
@@ -425,27 +487,27 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     e.preventDefault();
 
     if (!formData.topicIds || formData.topicIds.length === 0) {
-      alert('Vui lòng chọn ít nhất một chủ đề');
+      notify.error('Vui lòng chọn ít nhất một chủ đề');
       return;
     }
 
     if (!formData.questionTypeId || formData.questionTypeId === 0) {
-      alert('Vui lòng chọn loại câu hỏi');
+      notify.error('Vui lòng chọn loại câu hỏi');
       return;
     }
 
     if (!formData.skillId || formData.skillId === 0) {
-      alert('Vui lòng chọn kỹ năng');
+      notify.error('Vui lòng chọn kỹ năng');
       return;
     }
 
     if (formData.levelId === 0) {
-      alert('Vui lòng chọn mức độ');
+      notify.error('Vui lòng chọn mức độ');
       return;
     }
 
     if (formData.quantity < 0) {
-      alert('Số lượng phải lớn hơn hoặc bằng 0');
+      notify.error('Số lượng phải lớn hơn hoặc bằng 0');
       return;
     }
 
@@ -466,7 +528,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
         .map(t => t.topicName)
         .join(', ');
 
-      alert(
+      notify.error(
         `Đã tồn tại chi tiết với:\n\n` +
         `- Kỹ năng: ${skills.find((s: any) => s.id === formData.skillId)?.name || 'N/A'}\n` +
         `- Chủ đề: ${overlappingTopics}\n` +
@@ -491,7 +553,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
     // Check if exceeds matrix total
     if (newTotal > matrix.totalQuestions) {
       const remaining = matrix.totalQuestions - currentTotal;
-      alert(
+      notify.error(
         `Số lượng câu hỏi vượt quá giới hạn!\n\n` +
         `Tổng câu hỏi trong ma trận: ${matrix.totalQuestions}\n` +
         `Đã phân bổ: ${currentTotal}\n` +
@@ -528,6 +590,15 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
         setEditingDetail(null);
         setFormData({ matrixId: matrix.id, topicIds: [], levelId: 0, quantity: 0 });
 
+        // Refresh all details for total calculation
+        matrixDetailService.searchMatrixDetails({
+          matrixId: matrix.id,
+          page: 0,
+          size: 1000,
+          sort: 'id,asc',
+        }).then((data) => {
+          setAllDetailsForTotal(data.data || []);
+        });
         // Refresh data with proper filter for this matrix
         handleRefresh();
         // Also refresh if in matrix view
@@ -542,7 +613,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       }
     } catch (err) {
       console.error('Error submitting matrix detail:', err);
-      alert(err instanceof Error ? err.message : 'Có lỗi xảy ra');
+      notify.error(err instanceof Error ? err.message : 'Có lỗi xảy ra');
     } finally {
       setSubmitting(false);
     }
@@ -587,7 +658,7 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
       <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20">
         <div className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" onClick={onClose} />
 
-        <div className="relative bg-white rounded-lg shadow-xl transform transition-all w-full max-w-7xl max-h-[90vh] overflow-hidden">
+        <div className="relative bg-white rounded-lg shadow-xl transform transition-all w-full max-w-[95vw] max-h-[90vh] overflow-hidden">
           {/* Header */}
           <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 flex items-center justify-between">
             <div className="text-white">
@@ -647,12 +718,24 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                     Danh sách
                   </button>
                   <button
-                    onClick={() => setViewMode('matrix')}
+                    onClick={() => {
+                      if (!isAllQuestionsAllocated) {
+                        notify.error(`Chưa phân bổ đủ câu hỏi! Đã phân bổ: ${totalQuestions}/${matrix.totalQuestions}. Vui lòng phân bổ đủ ${matrix.totalQuestions} câu trước khi xem ma trận.`);
+                        return;
+                      }
+                      setViewMode('matrix');
+                    }}
+                    disabled={!isAllQuestionsAllocated}
                     className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors flex items-center gap-2 ${
-                      viewMode === 'matrix'
+                      viewMode === 'matrix' && isAllQuestionsAllocated
                         ? 'bg-blue-600 text-white'
                         : 'text-gray-700 hover:bg-gray-100'
+                    } ${
+                      !isAllQuestionsAllocated
+                        ? 'opacity-50 cursor-not-allowed pointer-events-none'
+                        : ''
                     }`}
+                    title={!isAllQuestionsAllocated ? `Chưa phân bổ đủ câu hỏi (${totalQuestions}/${matrix.totalQuestions})` : ''}
                   >
                     <Table className="h-4 w-4" />
                     Ma trận
@@ -755,8 +838,8 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
 
           {/* Content Area */}
           <div className="px-6 py-4 overflow-y-auto" style={{ maxHeight: 'calc(90vh - 320px)' }}>
-            {viewMode === 'matrix' ? (
-              // Matrix Table View
+            {viewMode === 'matrix' && isAllQuestionsAllocated ? (
+              // Matrix Table View - Only show if all questions are allocated
               isLoading ? (
                 <div className="p-8 text-center text-gray-500">
                   <div className="animate-pulse">Đang tải ma trận...</div>
@@ -778,6 +861,24 @@ export const MatrixDetailsModal: React.FC<MatrixDetailsModalProps> = ({ matrix, 
                   />
                 </div>
               )
+            ) : viewMode === 'matrix' && !isAllQuestionsAllocated ? (
+              // Show warning if trying to view matrix without all questions allocated
+                <div className="p-12 text-center text-gray-500">
+                  <p className="text-lg font-medium mb-2 text-red-600">Chưa thể xem ma trận</p>
+                  <p className="text-sm mb-4">
+                    Số câu đã phân bổ ({totalQuestions}) chưa bằng tổng số câu trong ma trận ({matrix.totalQuestions}).
+                  </p>
+                  <p className="text-sm text-gray-600">
+                    Vui lòng phân bổ đủ {matrix.totalQuestions} câu trước khi xem ma trận để đảm bảo phần trăm hiển thị chính xác.
+                  </p>
+                  <Button
+                    onClick={() => setViewMode('list')}
+                    className="mt-4"
+                    variant="outline"
+                  >
+                    Quay lại danh sách
+                  </Button>
+                </div>
             ) : (
               // List View
               isLoading ? (

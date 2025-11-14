@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Plus, RefreshCcw, Edit, Trash2, X, Search, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "../../../components/common/Button";
 import { Input } from "../../../components/common/Input";
+import { notify } from "../../../components/common/Toast";
 import { useMatrixDetails } from "../../../hooks/useMatrixDetails";
 import { useMatrices } from "../../../hooks/useMatrices";
 import { useTopics } from "../../../hooks/useTopics";
@@ -184,9 +185,10 @@ export const MatrixDetailManagement = () => {
     if (window.confirm("Bạn có chắc chắn muốn xóa chi tiết ma trận này?")) {
       try {
         await deleteMatrixDetail(id);
+        notify.success("Xóa chi tiết ma trận thành công");
       } catch (err) {
         console.error("Error deleting matrix detail:", err);
-        alert(err instanceof Error ? err.message : "Không thể xóa chi tiết ma trận");
+        notify.error(err instanceof Error ? err.message : "Không thể xóa chi tiết ma trận");
       }
     }
   };
@@ -195,27 +197,27 @@ export const MatrixDetailManagement = () => {
     e.preventDefault();
 
     if (formData.matrixId === 0) {
-      alert("Vui lòng chọn ma trận");
+      notify.error("Vui lòng chọn ma trận");
       return;
     }
 
     if (!formData.topicIds || formData.topicIds.length === 0) {
-      alert("Vui lòng chọn ít nhất một chủ đề");
+      notify.error("Vui lòng chọn ít nhất một chủ đề");
       return;
     }
 
     if (formData.levelId === 0) {
-      alert("Vui lòng chọn mức độ");
+      notify.error("Vui lòng chọn mức độ");
       return;
     }
 
     if (!formData.questionType) {
-      alert("Vui lòng chọn loại câu hỏi");
+      notify.error("Vui lòng chọn loại câu hỏi");
       return;
     }
 
     if (formData.quantity < 0) {
-      alert("Số lượng phải lớn hơn hoặc bằng 0");
+      notify.error("Số lượng phải lớn hơn hoặc bằng 0");
       return;
     }
 
@@ -233,6 +235,7 @@ export const MatrixDetailManagement = () => {
       if (formMode === "create") {
         const created = await createMatrixDetail(requestData);
         if (created) {
+          notify.success("Tạo chi tiết ma trận thành công");
           setIsFormOpen(false);
           setEditingDetail(null);
           setFormData({ matrixId: 0, topicIds: [], levelId: 0, quantity: 0 });
@@ -240,6 +243,7 @@ export const MatrixDetailManagement = () => {
       } else if (editingDetail) {
         const updated = await updateMatrixDetail(editingDetail.id, requestData);
         if (updated) {
+          notify.success("Cập nhật chi tiết ma trận thành công");
           setIsFormOpen(false);
           setEditingDetail(null);
           setFormData({ matrixId: 0, topicIds: [], levelId: 0, quantity: 0 });
@@ -247,7 +251,7 @@ export const MatrixDetailManagement = () => {
       }
     } catch (err) {
       console.error("Error submitting matrix detail:", err);
-      alert(err instanceof Error ? err.message : "Có lỗi xảy ra");
+      notify.error(err instanceof Error ? err.message : "Có lỗi xảy ra");
     } finally {
       setSubmitting(false);
     }

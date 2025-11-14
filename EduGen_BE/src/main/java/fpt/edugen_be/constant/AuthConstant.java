@@ -21,12 +21,23 @@ public class AuthConstant {
     public static final String MESSAGE_FAILED_LOGOUT = "Đăng xuất thất bại";
     public static final String MESSAGE_FAILED_INVALID_TOKEN = "Token không hợp lệ";
     public static final String MESSAGE_FAILED_INVALID_REFRESH_TOKEN = "Invalid refresh token";
+    public static final String MESSAGE_FAILED_EMAIL_NOT_FOUND = "Email không tồn tại trong hệ thống";
+    public static final String MESSAGE_FAILED_INVALID_RESET_TOKEN = "Token đặt lại mật khẩu không hợp lệ hoặc đã hết hạn";
+    public static final String MESSAGE_FAILED_RESET_TOKEN_EXPIRED = "Token đặt lại mật khẩu đã hết hạn";
+    public static final String MESSAGE_FAILED_INVALID_OTP = "OTP không hợp lệ";
+    public static final String MESSAGE_FAILED_OTP_EXPIRED = "OTP đã hết hạn. Vui lòng yêu cầu mã mới";
+    public static final String MESSAGE_FAILED_OTP_NOT_VERIFIED = "OTP chưa được xác thực. Vui lòng xác thực OTP trước";
+    public static final String MESSAGE_FAILED_OTP_MAX_ATTEMPTS = "Bạn đã nhập sai OTP quá nhiều lần. Vui lòng yêu cầu mã OTP mới";
+    public static final int MAX_OTP_ATTEMPTS = 3;
 
     // Success Message
     public static final String MESSAGE_SUCCESS_LOGIN = "Đăng nhập thành công";
     public static final String MESSAGE_SUCCESS_REGISTER = "Đăng ký thành công";
     public static final String MESSAGE_SUCCESS_LOGOUT = "Đăng xuất thành công";
     public static final String MESSAGE_SUCCESS_REFRESH_TOKEN = "Token refreshed successfully";
+    public static final String MESSAGE_SUCCESS_FORGOT_PASSWORD = "Mã OTP đã được gửi đến email của bạn. Vui lòng kiểm tra hộp thư.";
+    public static final String MESSAGE_SUCCESS_VERIFY_OTP = "Xác thực OTP thành công";
+    public static final String MESSAGE_SUCCESS_RESET_PASSWORD = "Đặt lại mật khẩu thành công";
 
     // Failed Log
     public static final String LOG_FAILED_LOGIN = "Login failed for username: {}, error: {}";

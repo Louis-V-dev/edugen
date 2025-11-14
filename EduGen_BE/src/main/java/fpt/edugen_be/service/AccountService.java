@@ -1,5 +1,6 @@
 package fpt.edugen_be.service;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.AccountUpdateRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import java.util.List;
@@ -12,7 +13,7 @@ public interface AccountService {
 
     void createAccount(AccountRequest request);
 
-    AccountResponse updateAccount(Long id, AccountRequest request);
+    AccountResponse updateAccount(Long id, AccountUpdateRequest request);
 
     void deleteAccount(Long id);
 
@@ -27,6 +28,8 @@ public interface AccountService {
     AccountResponse getCurrentAccount();
 
     AccountResponse updateCurrentAccountEmail(String email);
+
+    void updateCurrentAccountPassword(String currentPassword, String newPassword);
 
     int getActiveUsers();
 }

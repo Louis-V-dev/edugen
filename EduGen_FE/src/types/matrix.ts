@@ -11,8 +11,8 @@ export interface MatrixPercentageResponse {
   percentageUnderstanding?: number | null; // % Thông hiểu
   percentageApplication?: number | null; // % Vận dụng
   percentageHighApplication?: number | null; // % Vận dụng cao
-  percentageMultipleChoice?: number | null; // % Trắc nghiệm
-  percentageEssay?: number | null; // % Tự luận
+  percentageBasic?: number | null; // % Cơ bản (tự động tính = Nhận biết + Thông hiểu)
+  percentageAdvanced?: number | null; // % Nâng cao (tự động tính = Vận dụng + Vận dụng cao)
   totalScore?: number | null; // Tổng điểm đề
 }
 
@@ -27,8 +27,7 @@ export interface MatrixPercentageRequest {
   percentageUnderstanding?: number | null; // % Thông hiểu
   percentageApplication?: number | null; // % Vận dụng
   percentageHighApplication?: number | null; // % Vận dụng cao
-  percentageMultipleChoice?: number | null; // % Trắc nghiệm
-  percentageEssay?: number | null; // % Tự luận
+  // percentageBasic và percentageAdvanced sẽ được tự động tính ở backend
   totalScore?: number | null; // Tổng điểm đề
 }
 
@@ -191,3 +190,30 @@ export interface LevelSummary {
   percentage: number;
 }
 
+/**
+ * MatrixDetailInfo - Internal interface for exam form modal
+ * Used to group matrix details by topic and skill
+ */
+export interface MatrixDetailInfo {
+  id: number;
+  topicId: number;
+  topicName: string;
+  levelId: number | null;
+  levelName: string;
+  questionTypeId: number | null;
+  questionTypeName: string;
+  skillId: number | null;
+  skillName: string;
+  quantity: number;
+}
+
+/**
+ * MatrixTopicGroup - Internal interface for exam form modal
+ * Groups matrix details by topic with associated lessons
+ */
+export interface MatrixTopicGroup {
+  topicId: number;
+  topicName: string;
+  details: MatrixDetailInfo[];
+  lessons: TopicLesson[];
+}

@@ -4,10 +4,16 @@ import fpt.edugen_be.constant.AccountConstant;
 import fpt.edugen_be.constant.AuthConstant;
 import fpt.edugen_be.constant.RoleConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.ForgotPasswordRequest;
 import fpt.edugen_be.dto.request.LoginRequest;
 import fpt.edugen_be.dto.request.LogoutRequest;
 import fpt.edugen_be.dto.request.RefreshTokenRequest;
+import fpt.edugen_be.dto.request.ResetPasswordRequest;
+import fpt.edugen_be.dto.request.ResetPasswordWithOtpRequest;
+import fpt.edugen_be.dto.request.VerifyOtpRequest;
 import fpt.edugen_be.dto.response.AuthResponseDTO;
+import fpt.edugen_be.dto.response.ForgotPasswordResponse;
+import fpt.edugen_be.service.EmailService;
 import fpt.edugen_be.entity.Account;
 import fpt.edugen_be.entity.Role;
 import fpt.edugen_be.enums.RoleEnum;
@@ -30,6 +36,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -44,6 +51,10 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final RoleRepository roleRepository;
     private final WalletService walletService;
+    private final EmailService emailService;
+    
+    @Value("${app.frontend.url:http://localhost:3000}")
+    private String frontendUrl;
     
     @Lazy
     @Autowired
@@ -193,6 +204,164 @@ public class AuthServiceImpl implements AuthService {
         log.info(AuthConstant.LOG_INFO_ATTEMPTING_LOGOUT, username);
         
         log.info(AuthConstant.LOG_SUCCESS_LOGOUT, username);
+    }
+
+    @Override
+    public ForgotPasswordResponse forgotPassword(ForgotPasswordRequest request) {
+        log.info("Attempting to process forgot password request for email: {}", request.getEmail());
+        
+        Account account = accountRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> {
+                    log.warn("Email not found: {}", request.getEmail());
+                    return new ResourceNotFoundException(AuthConstant.MESSAGE_FAILED_EMAIL_NOT_FOUND);
+                });
+
+        // Generate 6-digit OTP
+        String otp = String.format("%06d", new java.util.Random().nextInt(1000000));
+        
+        // Set expiry to 10 minutes from now
+        java.time.LocalDateTime expiry = java.time.LocalDateTime.now().plusMinutes(10);
+        
+        // Reset OTP verification status and attempts
+        account.setOtp(otp);
+        account.setOtpExpiry(expiry);
+        account.setOtpVerified(false);
+        account.setOtpAttempts(0); // Reset attempts when sending new OTP
+        accountRepository.save(account);
+        
+        // Send OTP email
+        try {
+            emailService.sendOtpEmail(request.getEmail(), otp);
+            log.info("OTP sent successfully to email: {}", request.getEmail());
+        } catch (Exception e) {
+            log.error("Failed to send OTP email: {}", e.getMessage());
+            // Log OTP for development
+            log.warn("OTP for {}: {} (Development mode - email sending failed)", request.getEmail(), otp);
+        }
+        
+        return ForgotPasswordResponse.builder()
+                .message(AuthConstant.MESSAGE_SUCCESS_FORGOT_PASSWORD)
+                .email(request.getEmail())
+                .build();
+    }
+
+    @Override
+    public void verifyOtp(VerifyOtpRequest request) {
+        log.info("Attempting to verify OTP for email: {}", request.getEmail());
+        
+        Account account = accountRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> {
+                    log.warn("Email not found: {}", request.getEmail());
+                    return new ResourceNotFoundException(AuthConstant.MESSAGE_FAILED_EMAIL_NOT_FOUND);
+                });
+
+        // Check if OTP is expired first
+        if (account.getOtpExpiry() == null || 
+            account.getOtpExpiry().isBefore(java.time.LocalDateTime.now())) {
+            log.warn("OTP expired for email: {}", request.getEmail());
+            // Clear expired OTP and reset attempts
+            account.setOtp(null);
+            account.setOtpExpiry(null);
+            account.setOtpVerified(false);
+            account.setOtpAttempts(0);
+            accountRepository.save(account);
+            throw new BadCredentialsException(AuthConstant.MESSAGE_FAILED_OTP_EXPIRED);
+        }
+
+        // Check if max attempts exceeded
+        if (account.getOtpAttempts() != null && account.getOtpAttempts() >= AuthConstant.MAX_OTP_ATTEMPTS) {
+            log.warn("Max OTP attempts exceeded for email: {}", request.getEmail());
+            throw new BadCredentialsException(AuthConstant.MESSAGE_FAILED_OTP_MAX_ATTEMPTS);
+        }
+
+        // Check if OTP exists and matches
+        if (account.getOtp() == null || !account.getOtp().equals(request.getOtp())) {
+            // Increment attempts counter
+            int currentAttempts = account.getOtpAttempts() != null ? account.getOtpAttempts() : 0;
+            account.setOtpAttempts(currentAttempts + 1);
+            accountRepository.save(account);
+            
+            int remainingAttempts = AuthConstant.MAX_OTP_ATTEMPTS - account.getOtpAttempts();
+            log.warn("Invalid OTP for email: {}. Attempts: {}/{}", request.getEmail(), account.getOtpAttempts(), AuthConstant.MAX_OTP_ATTEMPTS);
+            
+            String errorMessage = AuthConstant.MESSAGE_FAILED_INVALID_OTP;
+            if (remainingAttempts > 0) {
+                errorMessage += String.format(". Còn lại %d lần thử", remainingAttempts);
+            } else {
+                errorMessage = AuthConstant.MESSAGE_FAILED_OTP_MAX_ATTEMPTS;
+            }
+            
+            throw new BadCredentialsException(errorMessage);
+        }
+
+        // OTP is correct - reset attempts and mark as verified
+        account.setOtpVerified(true);
+        account.setOtpAttempts(0); // Reset attempts on success
+        accountRepository.save(account);
+        
+        log.info("OTP verified successfully for email: {}", request.getEmail());
+    }
+
+    @Override
+    public void resetPassword(ResetPasswordRequest request) {
+        log.info("Attempting to reset password with token");
+        
+        Account account = accountRepository.findByResetToken(request.getToken())
+                .orElseThrow(() -> {
+                    log.warn("Invalid reset token");
+                    return new BadCredentialsException(AuthConstant.MESSAGE_FAILED_INVALID_RESET_TOKEN);
+                });
+
+        // Check if token is expired
+        if (account.getResetTokenExpiry() == null || 
+            account.getResetTokenExpiry().isBefore(java.time.LocalDateTime.now())) {
+            log.warn("Reset token expired for account: {}", account.getUsername());
+            // Clear expired token
+            account.setResetToken(null);
+            account.setResetTokenExpiry(null);
+            accountRepository.save(account);
+            throw new BadCredentialsException(AuthConstant.MESSAGE_FAILED_RESET_TOKEN_EXPIRED);
+        }
+
+        // Update password
+        account.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        
+        // Clear reset token
+        account.setResetToken(null);
+        account.setResetTokenExpiry(null);
+        
+        accountRepository.save(account);
+        
+        log.info("Password reset successfully for account: {}", account.getUsername());
+    }
+
+    @Override
+    public void resetPasswordWithOtp(ResetPasswordWithOtpRequest request) {
+        log.info("Attempting to reset password with OTP for email: {}", request.getEmail());
+        
+        Account account = accountRepository.findByEmail(request.getEmail())
+                .orElseThrow(() -> {
+                    log.warn("Email not found: {}", request.getEmail());
+                    return new ResourceNotFoundException(AuthConstant.MESSAGE_FAILED_EMAIL_NOT_FOUND);
+                });
+
+        // Check if OTP is verified
+        if (account.getOtpVerified() == null || !account.getOtpVerified()) {
+            log.warn("OTP not verified for email: {}", request.getEmail());
+            throw new BadCredentialsException(AuthConstant.MESSAGE_FAILED_OTP_NOT_VERIFIED);
+        }
+
+        // Update password
+        account.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        
+        // Clear OTP data
+        account.setOtp(null);
+        account.setOtpExpiry(null);
+        account.setOtpVerified(false);
+        
+        accountRepository.save(account);
+        
+        log.info("Password reset successfully with OTP for account: {}", account.getUsername());
     }
 }
 

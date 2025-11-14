@@ -26,6 +26,8 @@ export interface SearchQuestionsParams {
   levelId?: number;
   questionType?: string;
   status?: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED'; // Filter theo status
+  skillId?: number; // Filter by skill
+  passageId?: number; // Filter by passage
 }
 
 export interface CreateQuestionPayload {
@@ -81,6 +83,8 @@ export const questionService = {
     if (params?.levelId !== undefined) queryParams.append('levelId', String(params.levelId));
     if (params?.questionType) queryParams.append('questionType', params.questionType);
     if (params?.status) queryParams.append('status', params.status);
+    if (params?.skillId !== undefined) queryParams.append('skillId', String(params.skillId));
+    if (params?.passageId !== undefined) queryParams.append('passageId', String(params.passageId));
 
     const queryString = queryParams.toString();
     const url = queryString ? `${API_BASE}/${SEARCH}?${queryString}` : `${API_BASE}/${SEARCH}`;

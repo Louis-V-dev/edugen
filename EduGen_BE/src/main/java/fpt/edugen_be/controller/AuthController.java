@@ -2,13 +2,19 @@ package fpt.edugen_be.controller;
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.AuthConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.ForgotPasswordRequest;
 import fpt.edugen_be.dto.request.LoginRequest;
 import fpt.edugen_be.dto.request.LogoutRequest;
 import fpt.edugen_be.dto.request.RefreshTokenRequest;
+import fpt.edugen_be.dto.request.ResetPasswordRequest;
+import fpt.edugen_be.dto.request.ResetPasswordWithOtpRequest;
+import fpt.edugen_be.dto.request.VerifyOtpRequest;
 import fpt.edugen_be.dto.response.AuthResponseDTO;
+import fpt.edugen_be.dto.response.ForgotPasswordResponse;
 import fpt.edugen_be.service.AuthService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -63,6 +69,50 @@ public class AuthController {
                 .data(AuthConstant.MESSAGE_SUCCESS_LOGOUT)
                 .success(true)
                 .message(AuthConstant.MESSAGE_SUCCESS_LOGOUT)
+                .build());
+    }
+
+    @Operation(summary = "Quên mật khẩu", description = "Gửi email đặt lại mật khẩu cho người dùng.")
+    @PostMapping("/forgot-password")
+    public ResponseEntity<ApiResponse<ForgotPasswordResponse>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request) {
+        ForgotPasswordResponse response = authService.forgotPassword(request);
+        return ResponseEntity.ok(ApiResponse.<ForgotPasswordResponse>builder()
+                .data(response)
+                .success(true)
+                .message(AuthConstant.MESSAGE_SUCCESS_FORGOT_PASSWORD)
+                .build());
+    }
+
+    @Operation(summary = "Đặt lại mật khẩu", description = "Đặt lại mật khẩu mới bằng token.")
+    @PostMapping("/reset-password")
+    public ResponseEntity<ApiResponse<String>> resetPassword(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resetPassword(request);
+        return ResponseEntity.ok(ApiResponse.<String>builder()
+                .data(AuthConstant.MESSAGE_SUCCESS_RESET_PASSWORD)
+                .success(true)
+                .message(AuthConstant.MESSAGE_SUCCESS_RESET_PASSWORD)
+                .build());
+    }
+
+    @Operation(summary = "Xác thực OTP", description = "Xác thực mã OTP để đặt lại mật khẩu.")
+    @PostMapping("/verify-otp")
+    public ResponseEntity<ApiResponse<String>> verifyOtp(@Valid @RequestBody VerifyOtpRequest request) {
+        authService.verifyOtp(request);
+        return ResponseEntity.ok(ApiResponse.<String>builder()
+                .data(AuthConstant.MESSAGE_SUCCESS_VERIFY_OTP)
+                .success(true)
+                .message(AuthConstant.MESSAGE_SUCCESS_VERIFY_OTP)
+                .build());
+    }
+
+    @Operation(summary = "Đặt lại mật khẩu với OTP", description = "Đặt lại mật khẩu mới sau khi đã xác thực OTP.")
+    @PostMapping("/reset-password-with-otp")
+    public ResponseEntity<ApiResponse<String>> resetPasswordWithOtp(@Valid @RequestBody ResetPasswordWithOtpRequest request) {
+        authService.resetPasswordWithOtp(request);
+        return ResponseEntity.ok(ApiResponse.<String>builder()
+                .data(AuthConstant.MESSAGE_SUCCESS_RESET_PASSWORD)
+                .success(true)
+                .message(AuthConstant.MESSAGE_SUCCESS_RESET_PASSWORD)
                 .build());
     }
 }

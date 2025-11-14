@@ -5,8 +5,6 @@ import fpt.edugen_be.dto.request.ExamImportRequest;
 import fpt.edugen_be.dto.request.ExamRequest;
 import fpt.edugen_be.dto.response.ExamImportResponse;
 import fpt.edugen_be.dto.response.ExamResponse;
-import fpt.edugen_be.service.ExamExportService;
-import fpt.edugen_be.service.ExamImportService;
 import fpt.edugen_be.service.ExamService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -30,8 +28,7 @@ import java.util.List;
 public class ExamController {
 
     private final ExamService examService;
-    private final ExamExportService examExportService;
-    private final ExamImportService examImportService;
+//    private final ImportExportService importExportService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
@@ -91,97 +88,97 @@ public class ExamController {
     }
 
     // Export endpoints
-    @GetMapping("/{id}/export/doc")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Xuất đề thi dạng DOCX")
-    public ResponseEntity<Resource> exportExamToDoc(@PathVariable Long id) {
-        Resource resource = examExportService.exportToDoc(id);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + ".docx\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(resource);
-    }
-
-    @GetMapping("/{id}/export/scorm")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Xuất đề thi dạng SCORM package (ZIP)")
-    public ResponseEntity<Resource> exportExamToScorm(@PathVariable Long id) {
-        Resource resource = examExportService.exportToScorm(id);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + "_scorm.zip\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(resource);
-    }
-
-    @GetMapping("/{id}/export/qti")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Xuất đề thi dạng QTI XML")
-    public ResponseEntity<Resource> exportExamToQti(@PathVariable Long id) {
-        Resource resource = examExportService.exportToQti(id);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + "_qti.xml\"")
-                .contentType(MediaType.APPLICATION_XML)
-                .body(resource);
-    }
-
-    @GetMapping("/{id}/export/answer-key")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Xuất đáp án đề thi dạng DOCX")
-    public ResponseEntity<Resource> exportAnswerKey(@PathVariable Long id) {
-        Resource resource = examExportService.exportAnswerKey(id);
-        return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"answer_key_" + id + ".docx\"")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
-                .body(resource);
-    }
-
-    // Import endpoints
-    @PostMapping("/import/doc")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Nhập đề thi từ file DOCX")
-    public ResponseEntity<ExamImportResponse> importExamFromDoc(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam(required = false) Long matrixId,
-            @RequestParam(required = false) Long gradeId) {
-        ExamImportRequest request = ExamImportRequest.builder()
-                .matrixId(matrixId)
-                .gradeId(gradeId)
-                .createMissingEntities(true)
-                .build();
-        ExamImportResponse response = examImportService.importFromDoc(file, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    @PostMapping("/import/scorm")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Nhập đề thi từ file SCORM package (ZIP)")
-    public ResponseEntity<ExamImportResponse> importExamFromScorm(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam(required = false) Long matrixId,
-            @RequestParam(required = false) Long gradeId) {
-        ExamImportRequest request = ExamImportRequest.builder()
-                .matrixId(matrixId)
-                .gradeId(gradeId)
-                .createMissingEntities(true)
-                .build();
-        ExamImportResponse response = examImportService.importFromScorm(file, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
-
-    @PostMapping("/import/qti")
-    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
-    @Operation(summary = "Nhập đề thi từ file QTI XML")
-    public ResponseEntity<ExamImportResponse> importExamFromQti(
-            @RequestParam("file") MultipartFile file,
-            @RequestParam(required = false) Long matrixId,
-            @RequestParam(required = false) Long gradeId) {
-        ExamImportRequest request = ExamImportRequest.builder()
-                .matrixId(matrixId)
-                .gradeId(gradeId)
-                .createMissingEntities(true)
-                .build();
-        ExamImportResponse response = examImportService.importFromQti(file, request);
-        return ResponseEntity.status(HttpStatus.CREATED).body(response);
-    }
+//    @GetMapping("/{id}/export/doc")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+//    @Operation(summary = "Xuất đề thi dạng DOCX")
+//    public ResponseEntity<Resource> exportExamToDoc(@PathVariable Long id) {
+//        Resource resource = importExportService.exportExamToDoc(id);
+//        return ResponseEntity.ok()
+//                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + ".docx\"")
+//                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+//                .body(resource);
+//    }
+//
+//    @GetMapping("/{id}/export/scorm")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+//    @Operation(summary = "Xuất đề thi dạng SCORM package (ZIP)")
+//    public ResponseEntity<Resource> exportExamToScorm(@PathVariable Long id) {
+//        Resource resource = importExportService.exportExamToScorm(id);
+//        return ResponseEntity.ok()
+//                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + "_scorm.zip\"")
+//                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+//                .body(resource);
+//    }
+//
+//    @GetMapping("/{id}/export/qti")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+//    @Operation(summary = "Xuất đề thi dạng QTI XML")
+//    public ResponseEntity<Resource> exportExamToQti(@PathVariable Long id) {
+//        Resource resource = importExportService.exportExamToQti(id);
+//        return ResponseEntity.ok()
+//                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"exam_" + id + "_qti.xml\"")
+//                .contentType(MediaType.APPLICATION_XML)
+//                .body(resource);
+//    }
+//
+//    @GetMapping("/{id}/export/answer-key")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+//    @Operation(summary = "Xuất đáp án đề thi dạng DOCX")
+//    public ResponseEntity<Resource> exportAnswerKey(@PathVariable Long id) {
+//        Resource resource = importExportService.exportExamAnswerKey(id);
+//        return ResponseEntity.ok()
+//                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"answer_key_" + id + ".docx\"")
+//                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+//                .body(resource);
+//    }
+//
+//    // Import endpoints
+//    @PostMapping("/import/doc")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+//    @Operation(summary = "Nhập đề thi từ file DOCX")
+//    public ResponseEntity<ExamImportResponse> importExamFromDoc(
+//            @RequestParam("file") MultipartFile file,
+//            @RequestParam(required = false) Long matrixId,
+//            @RequestParam(required = false) Long gradeId) {
+//        ExamImportRequest request = ExamImportRequest.builder()
+//                .matrixId(matrixId)
+//                .gradeId(gradeId)
+//                .createMissingEntities(true)
+//                .build();
+//        ExamImportResponse response = importExportService.importExamFromDoc(file, request);
+//        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+//    }
+//
+//    @PostMapping("/import/scorm")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+//    @Operation(summary = "Nhập đề thi từ file SCORM package (ZIP)")
+//    public ResponseEntity<ExamImportResponse> importExamFromScorm(
+//            @RequestParam("file") MultipartFile file,
+//            @RequestParam(required = false) Long matrixId,
+//            @RequestParam(required = false) Long gradeId) {
+//        ExamImportRequest request = ExamImportRequest.builder()
+//                .matrixId(matrixId)
+//                .gradeId(gradeId)
+//                .createMissingEntities(true)
+//                .build();
+//        ExamImportResponse response = importExportService.importExamFromScorm(file, request);
+//        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+//    }
+//
+//    @PostMapping("/import/qti")
+//    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+//    @Operation(summary = "Nhập đề thi từ file QTI XML")
+//    public ResponseEntity<ExamImportResponse> importExamFromQti(
+//            @RequestParam("file") MultipartFile file,
+//            @RequestParam(required = false) Long matrixId,
+//            @RequestParam(required = false) Long gradeId) {
+//        ExamImportRequest request = ExamImportRequest.builder()
+//                .matrixId(matrixId)
+//                .gradeId(gradeId)
+//                .createMissingEntities(true)
+//                .build();
+//        ExamImportResponse response = importExportService.importExamFromQti(file, request);
+//        return ResponseEntity.status(HttpStatus.CREATED).body(response);
+//    }
 }
 

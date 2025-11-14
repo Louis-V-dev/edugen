@@ -1,17 +1,47 @@
 package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.constant.DashboardConstant;
+import fpt.edugen_be.dto.response.StudentSubmissionResponse;
 import fpt.edugen_be.dto.response.dashboard.ChartDataPoint;
 import fpt.edugen_be.dto.response.dashboard.DashboardSummaryResponse;
 import fpt.edugen_be.dto.response.dashboard.TimeSeriesChartResponse;
 import fpt.edugen_be.entity.Account;
+import fpt.edugen_be.entity.Classroom;
+import fpt.edugen_be.entity.Curriculum;
+import fpt.edugen_be.entity.Exam;
+import fpt.edugen_be.entity.Grade;
+import fpt.edugen_be.entity.Attempts;
+import fpt.edugen_be.entity.ClassEnrollment;
 import fpt.edugen_be.entity.LessonPlan;
+import fpt.edugen_be.entity.Matrix;
 import fpt.edugen_be.entity.QuestionEntity;
+import fpt.edugen_be.entity.Topic;
+import fpt.edugen_be.enums.AssessmentType;
+import fpt.edugen_be.enums.AttemptStatus;
 import fpt.edugen_be.enums.ChartFilterType;
+import fpt.edugen_be.enums.RoleEnum;
+import fpt.edugen_be.enums.SubmissionType;
 import fpt.edugen_be.event.DashboardDataChangedEvent;
+import fpt.edugen_be.exception.ForbiddenException;
+import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.AccountRepository;
+import fpt.edugen_be.repository.AttemptsRepository;
+import fpt.edugen_be.repository.ClassroomRepository;
+import fpt.edugen_be.repository.CurriculumRepository;
+import fpt.edugen_be.repository.ExamRepository;
+import fpt.edugen_be.repository.GradeRepository;
+import fpt.edugen_be.repository.ClassEnrollmentRepository;
 import fpt.edugen_be.repository.LessonPlanRepository;
+import fpt.edugen_be.repository.LessonRepository;
+import fpt.edugen_be.repository.MatrixDetailRepository;
+import fpt.edugen_be.repository.MatrixRepository;
+import fpt.edugen_be.repository.PassageRepository;
 import fpt.edugen_be.repository.QuestionRepository;
+import fpt.edugen_be.repository.StudentAnswerRepository;
+import fpt.edugen_be.repository.TopicRepository;
+import fpt.edugen_be.repository.WalletTransactionRepository;
+import fpt.edugen_be.repository.LevelRepository;
+import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.service.AccountService;
 import fpt.edugen_be.service.DashboardService;
 import fpt.edugen_be.service.LessonPlanService;
@@ -19,6 +49,8 @@ import fpt.edugen_be.service.QuestionService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -26,6 +58,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -39,9 +72,25 @@ public class DashboardServiceImpl implements DashboardService {
     private final QuestionService questionService;
     private final AccountService accountService;
     private final ApplicationEventPublisher eventPublisher;
+
+    // Repositories
     private final LessonPlanRepository lessonPlanRepository;
     private final QuestionRepository questionRepository;
     private final AccountRepository accountRepository;
+    private final ClassEnrollmentRepository classEnrollmentRepository;
+    private final AttemptsRepository attemptsRepository;
+    private final ExamRepository examRepository;
+    private final GradeRepository gradeRepository;
+    private final TopicRepository topicRepository;
+    private final ClassroomRepository classroomRepository;
+    private final CurriculumRepository curriculumRepository;
+    private final LevelRepository levelRepository;
+    private final MatrixRepository matrixRepository;
+    private final MatrixDetailRepository matrixDetailRepository;
+    private final PassageRepository passageRepository;
+    private final LessonRepository lessonRepository;
+    private final WalletTransactionRepository walletTransactionRepository;
+    private final StudentAnswerRepository studentAnswerRepository;
 
     @Override
     public void triggerDashboardUpdate() {
@@ -59,16 +108,79 @@ public class DashboardServiceImpl implements DashboardService {
     }
 
     private DashboardSummaryResponse buildDashboardSummary() {
+        // Existing statistics
         long totalLessonPlans = lessonPlanService.getTotalLessonPlans();
         long totalQuestions = questionService.getTotalQuestions();
         int activeUsers = accountService.getActiveUsers();
         double completionRate = lessonPlanService.getCompletionRate(totalLessonPlans);
+
+        // Content Management Statistics
+        long totalGrades = gradeRepository.findAll().stream()
+                .filter(g -> !g.isDeleted())
+                .count();
+        long totalTopics = topicRepository.findAll().stream()
+                .filter(t -> !t.isDeleted())
+                .count();
+        long totalClassrooms = classroomRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .count();
+        long totalCurriculums = curriculumRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .count();
+        long totalLevels = levelRepository.findAll().stream()
+                .filter(l -> !l.isDeleted())
+                .count();
+        long totalMatrices = matrixRepository.findAll().stream()
+                .filter(m -> !m.isDeleted())
+                .count();
+        long totalMatrixDetails = matrixDetailRepository.findAll().stream()
+                .filter(md -> !md.isDeleted())
+                .count();
+        long totalExams = examRepository.findAll().stream()
+                .filter(e -> !e.isDeleted())
+                .count();
+        long totalPassages = passageRepository.findAll().stream()
+                .filter(p -> !p.isDeleted())
+                .count();
+        long totalLessons = lessonRepository.findAll().stream()
+                .filter(l -> !l.isDeleted())
+                .count();
+
+        // User Management Statistics
+        long totalTeachers = accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.TEACHER.name()).size();
+        long totalStudents = accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.STUDENT.name()).size();
+
+        // Transaction & Activity Statistics
+        long totalWalletTransactions = walletTransactionRepository.findAll().stream()
+                .filter(wt -> !wt.isDeleted())
+                .count();
+        long totalExamAttempts = attemptsRepository.findAll().stream()
+                .filter(a -> !a.isDeleted())
+                .count();
+        long totalStudentAnswers = studentAnswerRepository.findAll().stream()
+                .filter(sa -> !sa.isDeleted())
+                .count();
 
         return DashboardSummaryResponse.builder()
                 .totalLessonPlans(totalLessonPlans)
                 .totalQuestions(totalQuestions)
                 .activeUsers(activeUsers)
                 .completionRate(completionRate)
+                .totalGrades(totalGrades)
+                .totalTopics(totalTopics)
+                .totalClassrooms(totalClassrooms)
+                .totalCurriculums(totalCurriculums)
+                .totalLevels(totalLevels)
+                .totalMatrices(totalMatrices)
+                .totalMatrixDetails(totalMatrixDetails)
+                .totalExams(totalExams)
+                .totalPassages(totalPassages)
+                .totalLessons(totalLessons)
+                .totalTeachers(totalTeachers)
+                .totalStudents(totalStudents)
+                .totalWalletTransactions(totalWalletTransactions)
+                .totalExamAttempts(totalExamAttempts)
+                .totalStudentAnswers(totalStudentAnswers)
                 .build();
     }
 
@@ -114,7 +226,7 @@ public class DashboardServiceImpl implements DashboardService {
                 .filter(q -> !q.isDeleted())
                 .filter(q -> q.getCreatedAt() != null)
                 .filter(q -> !q.getCreatedAt().isBefore(startDateTime) && !q.getCreatedAt().isAfter(endDateTime))
-                .collect(Collectors.toList());
+                .toList();
 
         // Group theo filter type
         List<ChartDataPoint> dataPoints = groupByFilterType(questions, filterType, q -> q.getCreatedAt().toLocalDate());
@@ -148,6 +260,188 @@ public class DashboardServiceImpl implements DashboardService {
         // Group theo filter type
         List<ChartDataPoint> dataPoints = groupByFilterType(accounts, filterType, a -> a.getCreatedAt().toLocalDate());
 
+        long total = accounts.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getExamsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Exam> exams = examRepository.findAll().stream()
+                .filter(e -> !e.isDeleted())
+                .filter(e -> e.getCreatedAt() != null)
+                .filter(e -> !e.getCreatedAt().isBefore(startDateTime) && !e.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(exams, filterType, e -> e.getCreatedAt().toLocalDate());
+        long total = exams.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getClassroomsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Classroom> classrooms = classroomRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .filter(c -> c.getCreatedAt() != null)
+                .filter(c -> !c.getCreatedAt().isBefore(startDateTime) && !c.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(classrooms, filterType, c -> c.getCreatedAt().toLocalDate());
+        long total = classrooms.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getTopicsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Topic> topics = topicRepository.findAll().stream()
+                .filter(t -> !t.isDeleted())
+                .filter(t -> t.getCreatedAt() != null)
+                .filter(t -> !t.getCreatedAt().isBefore(startDateTime) && !t.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(topics, filterType, t -> t.getCreatedAt().toLocalDate());
+        long total = topics.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getGradesChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Grade> grades = gradeRepository.findAll().stream()
+                .filter(g -> !g.isDeleted())
+                .filter(g -> g.getCreatedAt() != null)
+                .filter(g -> !g.getCreatedAt().isBefore(startDateTime) && !g.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(grades, filterType, g -> g.getCreatedAt().toLocalDate());
+        long total = grades.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getCurriculumsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Curriculum> curriculums = curriculumRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .filter(c -> c.getCreatedAt() != null)
+                .filter(c -> !c.getCreatedAt().isBefore(startDateTime) && !c.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(curriculums, filterType, c -> c.getCreatedAt().toLocalDate());
+        long total = curriculums.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getMatricesChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Matrix> matrices = matrixRepository.findAll().stream()
+                .filter(m -> !m.isDeleted())
+                .filter(m -> m.getCreatedAt() != null)
+                .filter(m -> !m.getCreatedAt().isBefore(startDateTime) && !m.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(matrices, filterType, m -> m.getCreatedAt().toLocalDate());
+        long total = matrices.size();
+
+        return TimeSeriesChartResponse.builder()
+                .filterType(filterType.name())
+                .data(dataPoints)
+                .total(total)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public TimeSeriesChartResponse getAccountsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate) {
+        LocalDate[] dateRange = getDateRange(startDate, endDate);
+        startDate = dateRange[0];
+        endDate = dateRange[1];
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        List<Account> accounts = accountRepository.findAll().stream()
+                .filter(a -> !a.isDeleted())
+                .filter(a -> a.getCreatedAt() != null)
+                .filter(a -> !a.getCreatedAt().isBefore(startDateTime) && !a.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        List<ChartDataPoint> dataPoints = groupByFilterType(accounts, filterType, a -> a.getCreatedAt().toLocalDate());
         long total = accounts.size();
 
         return TimeSeriesChartResponse.builder()
@@ -233,4 +527,185 @@ public class DashboardServiceImpl implements DashboardService {
 
         return dataPoints;
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StudentSubmissionResponse> getStudentSubmissions(String filter, Long classroomId) {
+        Account currentUser = getCurrentAccount();
+        validateStudent(currentUser);
+
+        // Lấy tất cả classrooms mà student đã join (với fetch join để tránh lazy loading)
+        List<ClassEnrollment> enrollments = classEnrollmentRepository.findByStudent_IdAndIsDeletedFalse(currentUser.getId());
+        List<Long> classroomIds = enrollments.stream()
+                .map(enrollment -> enrollment.getClassroom().getId())
+                .toList();
+
+        if (classroomIds.isEmpty()) {
+            return new ArrayList<>();
+        }
+
+        // Nếu có classroomId, chỉ lấy exams của classroom đó (và phải verify student đã join classroom này)
+        if (classroomId != null) {
+            if (!classroomIds.contains(classroomId)) {
+                // Student chưa join classroom này, return empty
+                return new ArrayList<>();
+            }
+            classroomIds = List.of(classroomId);
+        }
+
+        // Fetch exams với matrix và classroom để tránh LazyInitializationException
+        List<Exam> allExams = examRepository.findByIsDeletedFalseAndIsActiveTrueAndClassroom_IdIn(classroomIds);
+
+        // Lấy tất cả attempts của student
+        List<Attempts> studentAttempts = attemptsRepository.findByUserId(currentUser.getId()).stream()
+                .filter(attempt -> !attempt.isDeleted())
+                .toList();
+
+
+        Map<Long, Attempts> attemptsMap = studentAttempts.stream()
+                .collect(Collectors.toMap(
+                        attempt -> attempt.getExam().getId(),
+                        attempt -> attempt,
+                        (existing, replacement) -> {
+                            // Nếu có nhiều attempts, lấy cái mới nhất
+                            return existing.getCreatedAt().isAfter(replacement.getCreatedAt()) ? existing : replacement;
+                        }
+                ));
+
+        LocalDateTime now = LocalDateTime.now();
+        List<StudentSubmissionResponse> submissions = new ArrayList<>();
+
+        for (Exam exam : allExams) {
+            try {
+                Attempts attempt = attemptsMap.get(exam.getId());
+                String status = determineStatus(exam, attempt, now);
+
+                if (!shouldInclude(exam, filter, now)) {
+                    continue;
+                }
+
+                // Map assessmentType sang SubmissionType
+                AssessmentType assessmentType = null;
+                if (exam.getMatrix() != null) {
+                    assessmentType = exam.getMatrix().getAssessmentType();
+                }
+                SubmissionType type = SubmissionType.fromAssessmentType(assessmentType);
+
+                StudentSubmissionResponse response = StudentSubmissionResponse.builder()
+                        .id(exam.getId())
+                        .title(exam.getName())
+                        .type(type)
+                        .classroomId(exam.getClassroom() != null ? exam.getClassroom().getId() : null)
+                        .classroomName(exam.getClassroom() != null ? exam.getClassroom().getName() : null)
+                        .deadline(exam.getEndTime())
+                        .startTime(exam.getStartTime())
+                        .status(status)
+                        .submittedAt(attempt != null && attempt.getCompletedAt() != null ? attempt.getCompletedAt() : null)
+                        .attemptId(attempt != null ? attempt.getId() : null)
+                        .score(attempt != null ? attempt.getScore() : null)
+                        .durationMinutes(exam.getDurationMinutes())
+                        .totalPoints(exam.getTotalPoints())
+                        .description(exam.getDescription())
+                        .build();
+
+                submissions.add(response);
+            } catch (Exception e) {
+                log.error("Error processing exam {}: {}", exam.getId(), e.getMessage(), e);
+                // Skip this exam and continue
+            }
+        }
+
+        // Sort theo deadline
+        submissions.sort(Comparator.comparing(StudentSubmissionResponse::getDeadline,
+                Comparator.nullsLast(Comparator.naturalOrder())));
+
+        return submissions;
+    }
+
+    private Account getCurrentAccount() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null) {
+            throw new ForbiddenException("Không có thông tin xác thực");
+        }
+
+        Object principal = authentication.getPrincipal();
+        if (!(principal instanceof CustomUserDetails customUserDetails)) {
+            throw new ForbiddenException("Không có thông tin xác thực");
+        }
+
+        Account account = customUserDetails.getAccount();
+        if (account == null) {
+            throw new ResourceNotFoundException("Không tìm thấy tài khoản");
+        }
+
+        return accountRepository.findById(account.getId())
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+    }
+
+    private void validateStudent(Account account) {
+        if (account.getRole() == null) {
+            throw new ForbiddenException("Tài khoản không có quyền");
+        }
+
+        String roleName = account.getRole().getRoleName();
+        if (!RoleEnum.STUDENT.name().equalsIgnoreCase(roleName)) {
+            throw new ForbiddenException("Chỉ học sinh mới có thể truy cập API này");
+        }
+    }
+
+    private String determineStatus(Exam exam, Attempts attempt, LocalDateTime now) {
+        if (attempt == null) {
+            // Chưa có attempt
+            if (exam.getEndTime() != null && exam.getEndTime().isBefore(now)) {
+                return "overdue";
+            }
+            return "pending";
+        }
+
+        // attempt.getStatus() đã là AttemptStatus enum rồi, không cần valueOf
+        AttemptStatus attemptStatus = attempt.getStatus();
+        if (attemptStatus == null) {
+            return "pending";
+        }
+
+        return switch (attemptStatus) {
+            case COMPLETED -> "submitted";
+            case IN_PROGRESS -> "in_progress";
+            case PENDING -> {
+                if (exam.getEndTime() != null && exam.getEndTime().isBefore(now)) {
+                    yield "overdue";
+                }
+                yield "pending";
+            }
+            default -> "pending";
+        };
+    }
+
+    private boolean shouldInclude(Exam exam, String filter, LocalDateTime now) {
+        if (filter == null || filter.isEmpty() || "all".equalsIgnoreCase(filter)) {
+            return true;
+        }
+
+        LocalDateTime deadline = exam.getEndTime();
+        if (deadline == null) {
+            return true; // Nếu không có deadline, include
+        }
+
+        LocalDate deadlineDate = deadline.toLocalDate();
+        LocalDate nowDate = now.toLocalDate();
+
+        return switch (filter.toLowerCase()) {
+            case "today" -> deadlineDate.equals(nowDate);
+            case "week" -> {
+                LocalDate weekFromNow = nowDate.plusDays(7);
+                yield deadlineDate.isBefore(weekFromNow) || deadlineDate.equals(weekFromNow);
+            }
+            case "month" -> {
+                LocalDate monthFromNow = nowDate.plusMonths(1);
+                yield deadlineDate.isBefore(monthFromNow) || deadlineDate.equals(monthFromNow);
+            }
+            default -> true;
+        };
+    }
+
 }

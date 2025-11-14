@@ -14,6 +14,7 @@ import { ClassroomManagement } from "../../pages/admin/classrooms/ClassroomManag
 import { TeacherAccountManagement } from "../../pages/admin/accounts/TeacherAccountManagement";
 import { StudentAccountManagement } from "../../pages/admin/accounts/StudentAccountManagement";
 import { Profile } from "../../pages/admin/profile/Profile";
+import { EditProfile } from "../../pages/admin/profile/EditProfile";
 import { WalletManagement } from "../../pages/admin/wallet/WalletManagement";
 import { ExamManagement } from "../../pages/admin/exams/ExamManagement";
 import ExamCreatePage from "../../pages/admin/exams/ExamCreatePage";
@@ -38,4 +39,5 @@ export const AdminRoutes: RouteObject[] = [
   { path: "accounts/students", element: <StudentAccountManagement /> },
   { path: "wallet", element: <AdminWalletManagement /> },
   { path: "profile", element: <Profile /> },
+  { path: "profile/edit", element: <EditProfile /> },
 ];

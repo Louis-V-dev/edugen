@@ -87,7 +87,9 @@ public class GlobalExceptionHandler {
                 .status(HttpStatus.UNAUTHORIZED)
                 .body(ApiResponse.<Void>builder()
                         .success(false)
-                        .message("Tên đăng nhập hoặc mật khẩu không đúng")
+                        .message(ex.getMessage() != null && !ex.getMessage().isEmpty() 
+                            ? ex.getMessage() 
+                            : "Tên đăng nhập hoặc mật khẩu không đúng")
                         .build()
                 );
     }

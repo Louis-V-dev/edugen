@@ -53,6 +53,20 @@
   }
 }
 
+/* Shimmer Animation */
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+.animate-shimmer {
+  animation: shimmer 2s infinite;
+}
+
 .animated-gradient {
   background: linear-gradient(-45deg, #ffffff, #f0fdf4, #dcfce7, #bbf7d0, #86efac, #4ade80, #86efac, #4ade80, #86efac, #bbf7d0, #dcfce7, #f0fdf4, #ffffff);
   background-size: 400% 400%;

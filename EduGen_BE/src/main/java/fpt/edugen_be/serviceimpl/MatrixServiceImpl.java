@@ -102,8 +102,9 @@ public class MatrixServiceImpl implements MatrixService {
                     return new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_INVALID_GRADE_NOT_FOUND);
                 });
 
-        // Validate percentage nếu có
+        // Tự động tính percentageBasic và percentageAdvanced nếu có percentage
         if (request.getPercentage() != null) {
+            autoCalculateGroupPercentages(request.getPercentage());
             validatePercentage(request.getPercentage());
         }
 
@@ -306,6 +307,7 @@ public class MatrixServiceImpl implements MatrixService {
                 }
             });
         }
+       
         return matrix;
     }
 
@@ -430,6 +432,29 @@ public class MatrixServiceImpl implements MatrixService {
     }
 
     /**
+     * Tự động tính toán % Cơ bản và % Nâng cao từ các mức độ nhận thức
+     * - % Cơ bản = % Nhận biết + % Thông hiểu
+     * - % Nâng cao = % Vận dụng + % Vận dụng cao
+     */
+    private void autoCalculateGroupPercentages(MatrixPercentageRequest percentage) {
+        if (percentage == null) {
+            return;
+        }
+
+        // Tính % Cơ bản = Nhận biết + Thông hiểu
+        double calculatedBasic = (percentage.getPercentageRecognition() != null ? percentage.getPercentageRecognition() : 0.0) +
+                (percentage.getPercentageUnderstanding() != null ? percentage.getPercentageUnderstanding() : 0.0);
+        percentage.setPercentageBasic(calculatedBasic);
+
+        // Tính % Nâng cao = Vận dụng + Vận dụng cao
+        double calculatedAdvanced = (percentage.getPercentageApplication() != null ? percentage.getPercentageApplication() : 0.0) +
+                (percentage.getPercentageHighApplication() != null ? percentage.getPercentageHighApplication() : 0.0);
+        percentage.setPercentageAdvanced(calculatedAdvanced);
+
+        log.debug("Auto-calculated group percentages: Basic={}%, Advanced={}%", calculatedBasic, calculatedAdvanced);
+    }
+
+    /**
      * Validate tỉ lệ % đảm bảo tổng = 100%
      */
     private void validatePercentage(MatrixPercentageRequest percentage) {
@@ -459,13 +484,35 @@ public class MatrixServiceImpl implements MatrixService {
             );
         }
 
-        // Validate tổng % theo QuestionType
-        double totalQuestionTypePercentage = (percentage.getPercentageMultipleChoice() != null ? percentage.getPercentageMultipleChoice() : 0.0) +
-                (percentage.getPercentageEssay() != null ? percentage.getPercentageEssay() : 0.0);
+        // Validate tổng % theo Nhóm độ khó (Cơ bản + Nâng cao)
+        double totalDifficultyPercentage = (percentage.getPercentageBasic() != null ? percentage.getPercentageBasic() : 0.0) +
+                (percentage.getPercentageAdvanced() != null ? percentage.getPercentageAdvanced() : 0.0);
 
-        if (Math.abs(totalQuestionTypePercentage - 100.0) > 0.01) {
+        if (Math.abs(totalDifficultyPercentage - 100.0) > 0.01) {
             throw new EntityValidationException(
-                    String.format("Tổng tỉ lệ % theo Loại câu hỏi phải bằng 100%%. Hiện tại: %.2f%%", totalQuestionTypePercentage)
+                    String.format("Tổng tỉ lệ %% theo Nhóm độ khó phải bằng 100%%. Hiện tại: %.2f%%", totalDifficultyPercentage)
+            );
+        }
+
+        // Validate logic: % Cơ bản phải bằng % Nhận biết + % Thông hiểu
+        double calculatedBasic = (percentage.getPercentageRecognition() != null ? percentage.getPercentageRecognition() : 0.0) +
+                (percentage.getPercentageUnderstanding() != null ? percentage.getPercentageUnderstanding() : 0.0);
+
+        if (percentage.getPercentageBasic() != null && Math.abs(percentage.getPercentageBasic() - calculatedBasic) > 0.01) {
+            throw new EntityValidationException(
+                    String.format("Tỉ lệ %% Cơ bản (%.2f%%) phải bằng tổng Nhận biết + Thông hiểu (%.2f%%)",
+                            percentage.getPercentageBasic(), calculatedBasic)
+            );
+        }
+
+        // Validate logic: % Nâng cao phải bằng % Vận dụng + % Vận dụng cao
+        double calculatedAdvanced = (percentage.getPercentageApplication() != null ? percentage.getPercentageApplication() : 0.0) +
+                (percentage.getPercentageHighApplication() != null ? percentage.getPercentageHighApplication() : 0.0);
+
+        if (percentage.getPercentageAdvanced() != null && Math.abs(percentage.getPercentageAdvanced() - calculatedAdvanced) > 0.01) {
+            throw new EntityValidationException(
+                    String.format("Tỉ lệ %% Nâng cao (%.2f%%) phải bằng tổng Vận dụng + Vận dụng cao (%.2f%%)",
+                            percentage.getPercentageAdvanced(), calculatedAdvanced)
             );
         }
     }
@@ -485,8 +532,8 @@ public class MatrixServiceImpl implements MatrixService {
                 .percentageUnderstanding(request.getPercentageUnderstanding())
                 .percentageApplication(request.getPercentageApplication())
                 .percentageHighApplication(request.getPercentageHighApplication())
-                .percentageMultipleChoice(request.getPercentageMultipleChoice())
-                .percentageEssay(request.getPercentageEssay())
+                .percentageBasic(request.getPercentageBasic())
+                .percentageAdvanced(request.getPercentageAdvanced())
                 .totalScore(request.getTotalScore())
                 .build();
     }
@@ -496,20 +543,29 @@ public class MatrixServiceImpl implements MatrixService {
      */
     private MatrixPercentageResponse toResponsePercentage(MatrixPercentage entity) {
         if (entity == null) {
+            log.warn("MatrixPercentage entity is null, returning null response");
             return null;
         }
 
-        return MatrixPercentageResponse.builder()
+        MatrixPercentageResponse response = MatrixPercentageResponse.builder()
                 .percentageReading(entity.getPercentageReading())
                 .percentageWriting(entity.getPercentageWriting())
                 .percentageRecognition(entity.getPercentageRecognition())
                 .percentageUnderstanding(entity.getPercentageUnderstanding())
                 .percentageApplication(entity.getPercentageApplication())
                 .percentageHighApplication(entity.getPercentageHighApplication())
-                .percentageMultipleChoice(entity.getPercentageMultipleChoice())
-                .percentageEssay(entity.getPercentageEssay())
+                .percentageBasic(entity.getPercentageBasic())
+                .percentageAdvanced(entity.getPercentageAdvanced())
                 .totalScore(entity.getTotalScore())
                 .build();
+        
+        log.debug("Converted MatrixPercentage to Response: Reading={}, Writing={}, Recognition={}, Understanding={}", 
+            response.getPercentageReading(), 
+            response.getPercentageWriting(),
+            response.getPercentageRecognition(),
+            response.getPercentageUnderstanding());
+        
+        return response;
     }
 
     @Override
