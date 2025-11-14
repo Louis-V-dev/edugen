@@ -6,6 +6,11 @@ import type {
   RegisterUserRequest,
   RegisterUserResponse,
   LogoutRequest,
+  ForgotPasswordRequest,
+  ForgotPasswordResponse,
+  ResetPasswordRequest,
+  ResetPasswordWithOtpRequest,
+  VerifyOtpRequest,
 } from '../types/admin/auth';
 import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
@@ -25,6 +30,26 @@ export const authService = {
 
   logout: async (data: LogoutRequest) => {
     const response = await apiClient.post<ApiResponse<string>>(`${API_BASE}/${LOGOUT}`, data);
+    return response;
+  },
+
+  forgotPassword: async (data: ForgotPasswordRequest) => {
+    const response = await apiClient.post<ApiResponse<ForgotPasswordResponse>>(`${API_BASE}/forgot-password`, data);
+    return response;
+  },
+
+  resetPassword: async (data: ResetPasswordRequest) => {
+    const response = await apiClient.post<ApiResponse<string>>(`${API_BASE}/reset-password`, data);
+    return response;
+  },
+
+  verifyOtp: async (data: VerifyOtpRequest) => {
+    const response = await apiClient.post<ApiResponse<string>>(`${API_BASE}/verify-otp`, data);
+    return response;
+  },
+
+  resetPasswordWithOtp: async (data: ResetPasswordWithOtpRequest) => {
+    const response = await apiClient.post<ApiResponse<string>>(`${API_BASE}/reset-password-with-otp`, data);
     return response;
   },
 };

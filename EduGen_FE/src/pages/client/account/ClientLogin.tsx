@@ -101,6 +101,16 @@ const ClientLogin: React.FC = () => {
               </Button>
             </div>
 
+            {/* Forgot Password Link */}
+            <div className="text-right">
+              <Link
+                to="/forgot-password"
+                className="text-sm text-primary-600 hover:text-primary-700 transition-colors underline-offset-4 hover:underline"
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
+
             {/* Divider */}
             <div className="relative my-6">
               <div className="absolute inset-0 flex items-center">

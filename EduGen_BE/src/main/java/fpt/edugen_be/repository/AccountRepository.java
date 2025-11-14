@@ -15,6 +15,8 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     
     boolean existsByEmail(String email);
 
+    Optional<Account> findByResetToken(String resetToken);
+
     List<Account> findByRoleRoleNameAndIsDeletedFalse(String roleName);
 
 }
