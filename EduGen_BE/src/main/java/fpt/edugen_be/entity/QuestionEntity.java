@@ -2,6 +2,7 @@ package fpt.edugen_be.entity;
 
 import fpt.edugen_be.base.BaseEntity;
 import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.enums.QuestionStatus;
 import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
@@ -58,6 +59,19 @@ public class QuestionEntity extends BaseEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "category_id")
     QuestionCategory category;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "skill_id")
+    Skill skill; // Kỹ năng của câu hỏi (bắt buộc)
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "passage_id")
+    Passage passage; // Bài đọc mà câu hỏi thuộc về (nếu có)
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", length = 20)
+    @Builder.Default
+    QuestionStatus status = QuestionStatus.APPROVED; // Mặc định là đã duyệt (câu hỏi thủ công)
 
     // Quan hệ n-n với Option thông qua QuestionOption join table
     @OneToMany(mappedBy = "question", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)

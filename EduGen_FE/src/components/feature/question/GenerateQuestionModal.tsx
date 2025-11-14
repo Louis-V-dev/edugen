@@ -1,12 +1,14 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
+import { Snackbar, Alert } from '@mui/material';
 import { X, Sparkles } from 'lucide-react';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
 import { useGemini } from '../../../hooks/useGemini';
-import { useLessons } from '../../../hooks/useLessons';
-import { useGrades } from '../../../hooks/useGrades';
-import { DifficultyLevel, DIFFICULTY_LEVEL_OPTIONS } from '../../../types/level';
-import { QuestionType, QUESTION_TYPE_OPTIONS } from '../../../types/question';
+import { useSkills } from '../../../hooks/useSkills';
+import { useLessonPlanMetadata } from '../../../hooks/useLessonPlanMetadata';
+import { useQuestionMetadata } from '../../../hooks/useQuestionMetadata';
+import { usePassages } from '../../../hooks/usePassages';
+import { QuestionType } from '../../../types/question';
 import type { GenerateQuestionRequest } from '../../../types/gemini';
 
 interface GenerateQuestionModalProps {
@@ -23,42 +25,94 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
   defaultGradeId,
 }) => {
   const { generateQuestions, isGenerating, error, clearError } = useGemini();
-  const { grades, fetchGrades, isLoading: isGradesLoading } = useGrades();
-  const { lessons, fetchLessons, isLoading: isLessonsLoading } = useLessons();
+  const { skills, isLoading: isSkillsLoading, fetchSkills } = useSkills();
+  const { grades, lessons, isLoading: isMetadataLoading } = useLessonPlanMetadata();
+  const { questionLevels, questionTypeDetails, isLoading: isQuestionMetadataLoading } = useQuestionMetadata();
+  const { passages, isLoading: isPassagesLoading, fetchPassages } = usePassages();
 
-  const [formData, setFormData] = useState<Omit<GenerateQuestionRequest, 'gradeId' | 'lessonId'>>({
-    difficulty: DifficultyLevel.THONG_HIEU,
+  const [questionMode, setQuestionMode] = useState<'standalone' | 'passage'>('standalone');
+  const [formData, setFormData] = useState<Omit<GenerateQuestionRequest, 'gradeId' | 'lessonId' | 'explanationText'>>({
+    skillId: 0,
+    levelId: 0,
     count: 1,
     questionType: QuestionType.MULTIPLE_CHOICE,
+    passageId: undefined,
   });
 
   const [selectedGradeId, setSelectedGradeId] = useState<number | null>(defaultGradeId ?? null);
   const [selectedLessonId, setSelectedLessonId] = useState<number | null>(null);
 
-  // Fetch grades on mount
+  // Filter lessons based on selected grade (giống form thủ công)
+  const resolvedGradeId = selectedGradeId ?? defaultGradeId;
+
+  const availableLessons = useMemo(() => {
+    if (!resolvedGradeId) {
+      return [];
+    }
+    return lessons.filter((lesson) => Number(lesson.gradeId) === Number(resolvedGradeId));
+  }, [lessons, resolvedGradeId]);
+
+  // Logic xử lý skill (giống form thủ công)
+  const selectedSkill = useMemo(() => {
+    if (!formData.skillId || formData.skillId === 0) return undefined;
+    return skills.find((skill) => skill.id === formData.skillId);
+  }, [skills, formData.skillId]);
+
+  const skillNameNormalized = useMemo(() => {
+    if (!selectedSkill) return '';
+    return (selectedSkill.displayName ?? selectedSkill.name ?? '').toLowerCase();
+  }, [selectedSkill]);
+
+  const isWritingSkill = useMemo(() => {
+    return skillNameNormalized.includes('viết') || skillNameNormalized.includes('writing');
+  }, [skillNameNormalized]);
+
+  // Tự động set questionType = ESSAY nếu là writing skill
+  useEffect(() => {
+    if (isWritingSkill && formData.questionType !== QuestionType.ESSAY) {
+      setFormData((prev) => ({ ...prev, questionType: QuestionType.ESSAY }));
+    }
+  }, [isWritingSkill, formData.questionType]);
+  const [feedback, setFeedback] = useState<{
+    open: boolean;
+    message: string;
+    severity: 'success' | 'error' | 'info' | 'warning';
+  }>({
+    open: false,
+    message: '',
+    severity: 'error',
+  });
+
+  // Fetch skills and passages on mount
   useEffect(() => {
     if (isOpen) {
-      fetchGrades().catch((err) => console.error('Failed to load grades', err));
+      fetchSkills().catch((err) => console.error('Failed to load skills', err));
+      fetchPassages().catch((err) => console.error('Failed to load passages', err));
     }
-  }, [isOpen, fetchGrades]);
+  }, [isOpen, fetchSkills, fetchPassages]);
+
+  // Filter passages by skill
+  const availablePassages = useMemo(() => {
+    if (!formData.skillId || formData.skillId === 0) {
+      return [];
+    }
+    return passages.filter((passage) => passage.skillId === formData.skillId);
+  }, [passages, formData.skillId]);
+
+  // Reset passageId when switching to standalone mode
+  useEffect(() => {
+    if (questionMode === 'standalone' && formData.passageId) {
+      setFormData((prev) => ({ ...prev, passageId: undefined }));
+    }
+  }, [questionMode, formData.passageId]);
 
   // Set default grade
   useEffect(() => {
     if (grades.length > 0 && selectedGradeId === null) {
-      const gradeId = defaultGradeId ?? grades[0].gradeId;
+      const gradeId = defaultGradeId ?? (grades[0].id ?? grades[0].gradeId);
       setSelectedGradeId(gradeId);
     }
   }, [grades, selectedGradeId, defaultGradeId]);
-
-  // Fetch lessons when grade changes
-  useEffect(() => {
-    if (selectedGradeId !== null) {
-      fetchLessons(selectedGradeId).catch((err) => console.error('Failed to load lessons', err));
-    }
-  }, [selectedGradeId, fetchLessons]);
-
-  // Filter lessons by selected grade
-  const availableLessons = lessons.filter((lesson) => lesson.gradeId === selectedGradeId);
 
   // Update grade when gradeId changes
   const handleGradeChange = (gradeId: number | null) => {
@@ -70,27 +124,37 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
     e.preventDefault();
     clearError();
 
-    if (!selectedGradeId) {
-      alert('Vui lòng chọn khối lớp');
+    if (!formData.skillId || formData.skillId === 0) {
+      showFeedback('Vui lòng chọn kỹ năng', 'warning');
       return;
     }
 
-    if (!selectedLessonId) {
-      alert('Vui lòng chọn bài học');
+    if (!formData.levelId || formData.levelId === 0) {
+      showFeedback('Vui lòng chọn mức độ', 'warning');
+      return;
+    }
+
+    if (questionMode === 'passage' && !formData.passageId) {
+      showFeedback('Vui lòng chọn bài đọc', 'warning');
       return;
     }
 
     if (formData.count < 1 || formData.count > 10) {
-      alert('Số lượng câu hỏi phải từ 1 đến 10');
+      showFeedback('Số lượng câu hỏi phải từ 1 đến 10', 'warning');
       return;
     }
 
     try {
-      // Gửi request với gradeId và lessonId (BE sẽ tự động lấy grade level và topic)
+      // Gửi request - AI sẽ tự động tạo explanationText
       const request: GenerateQuestionRequest = {
-        ...formData,
-        gradeId: selectedGradeId,
-        lessonId: selectedLessonId,
+        skillId: formData.skillId,
+        levelId: formData.levelId,
+        count: formData.count,
+        questionType: formData.questionType,
+        gradeId: selectedGradeId ?? undefined,
+        lessonId: selectedLessonId ?? undefined,
+        // Không truyền explanationText - để AI tự động tạo
+        passageId: questionMode === 'passage' ? formData.passageId : undefined,
       };
       
       await generateQuestions(request);
@@ -100,15 +164,31 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
       onClose();
       // Reset form but keep selected grade
       setFormData({
-        difficulty: DifficultyLevel.THONG_HIEU,
+        skillId: 0,
+        levelId: 0,
         count: 1,
         questionType: QuestionType.MULTIPLE_CHOICE,
+        passageId: undefined,
       });
+      setQuestionMode('standalone');
       setSelectedLessonId(null);
+      showFeedback('Đã gửi yêu cầu tạo câu hỏi AI', 'success');
     } catch (err) {
       console.error('Error generating questions:', err);
       // Error is handled by useGemini hook
+      showFeedback('Không thể tạo câu hỏi, vui lòng thử lại', 'error');
     }
+  };
+
+  const showFeedback = (
+    message: string,
+    severity: 'success' | 'error' | 'info' | 'warning' = 'error',
+  ) => {
+    setFeedback({ open: true, message, severity });
+  };
+
+  const handleFeedbackClose = () => {
+    setFeedback((prev) => ({ ...prev, open: false }));
   };
 
   if (!isOpen) return null;
@@ -137,84 +217,240 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
 
             {/* Body */}
             <div className="px-6 py-4 space-y-4">
-              {/* Grade Selection */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Khối lớp <span className="text-red-500">*</span>
-                </label>
-                <select
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  value={selectedGradeId ?? ''}
-                  onChange={(e) => handleGradeChange(e.target.value ? Number(e.target.value) : null)}
-                  disabled={isGradesLoading || grades.length === 0}
-                  required
+              {/* Mode Selection - Giống form thủ công */}
+              <div className="flex gap-3 mb-4">
+                <button
+                  type="button"
+                  onClick={() => setQuestionMode('standalone')}
+                  className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
+                    questionMode === 'standalone'
+                      ? 'border-blue-500 bg-white shadow-sm'
+                      : 'border-transparent bg-white/70 hover:border-blue-200'
+                  }`}
                 >
-                  <option value="">-- Chọn khối lớp --</option>
-                  {grades.map((grade) => (
-                    <option key={grade.gradeId} value={grade.gradeId}>
-                      {grade.gradeName} (Khối {grade.gradeLevel})
-                    </option>
-                  ))}
-                </select>
+                  <p className="text-sm font-semibold text-gray-900">Tạo câu hỏi riêng biệt</p>
+                  <p className="text-xs text-gray-500 mt-1">Tạo câu hỏi độc lập không gắn với bài đọc</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setQuestionMode('passage')}
+                  className={`flex-1 px-4 py-3 rounded-lg border-2 transition-all ${
+                    questionMode === 'passage'
+                      ? 'border-blue-500 bg-white shadow-sm'
+                      : 'border-transparent bg-white/70 hover:border-blue-200'
+                  }`}
+                >
+                  <p className="text-sm font-semibold text-gray-900">Tạo câu hỏi cho bài đọc</p>
+                  <p className="text-xs text-gray-500 mt-1">Tạo câu hỏi dựa trên bài đọc có sẵn</p>
+                </button>
               </div>
 
-              {/* Lesson Selection (Topic) */}
+              {/* Passage Selection - Chỉ hiển thị khi ở passage mode */}
+              {questionMode === 'passage' && (
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">
+                    Bài đọc <span className="text-red-500">*</span>
+                  </label>
+                  <select
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    value={formData.passageId || ''}
+                    onChange={(e) => {
+                      const passageId = e.target.value ? Number(e.target.value) : undefined;
+                      setFormData((prev) => ({ ...prev, passageId }));
+                    }}
+                    disabled={isPassagesLoading || !formData.skillId || availablePassages.length === 0}
+                    required={questionMode === 'passage'}
+                  >
+                    <option value="">
+                      {!formData.skillId
+                        ? 'Vui lòng chọn kỹ năng trước'
+                        : availablePassages.length === 0
+                        ? 'Không có bài đọc nào cho kỹ năng này'
+                        : 'Chọn bài đọc'}
+                    </option>
+                    {availablePassages.map((passage) => (
+                      <option key={passage.id} value={passage.id}>
+                        {passage.title || `Bài đọc ${passage.id}`}
+                      </option>
+                    ))}
+                  </select>
+                  {formData.skillId && availablePassages.length === 0 && !isPassagesLoading && (
+                    <p className="mt-1 text-xs text-orange-500">
+                      Không có bài đọc nào cho kỹ năng này. Vui lòng tạo bài đọc trước.
+                    </p>
+                  )}
+                </div>
+              )}
+
+              {/* Skill Selection - Giống form thủ công */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Bài học (Topic) <span className="text-red-500">*</span>
+                  Kỹ năng <span className="text-red-500">*</span>
                 </label>
                 <select
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  value={selectedLessonId ?? ''}
-                  onChange={(e) => setSelectedLessonId(e.target.value ? Number(e.target.value) : null)}
-                  disabled={isLessonsLoading || !selectedGradeId || availableLessons.length === 0}
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100"
+                  value={formData.skillId || ''}
+                  onChange={(e) => {
+                    const nextValue = e.target.value ? Number(e.target.value) : 0;
+                    const matchedSkill = skills.find((skill) => skill.id === nextValue);
+                    const normalized = (matchedSkill?.displayName ?? matchedSkill?.name ?? '').toLowerCase();
+                    const isWriting = normalized.includes('viết') || normalized.includes('writing');
+                    
+                    setFormData((prev) => ({
+                      ...prev,
+                      skillId: nextValue,
+                      questionType: isWriting ? QuestionType.ESSAY : prev.questionType,
+                    }));
+                  }}
+                  disabled={isSkillsLoading || skills.length === 0}
                   required
                 >
-                  <option value="">-- Chọn bài học --</option>
-                  {availableLessons.map((lesson) => (
-                    <option key={lesson.id} value={lesson.id}>
-                      {lesson.lessonName}
+                  <option value="">{isSkillsLoading ? 'Đang tải...' : 'Chọn kỹ năng'}</option>
+                  {skills.map((skill) => (
+                    <option key={skill.id} value={skill.id}>
+                      {skill.displayName ?? skill.name}
                     </option>
                   ))}
                 </select>
-                {selectedGradeId && availableLessons.length === 0 && !isLessonsLoading && (
-                  <p className="mt-1 text-sm text-gray-500">Không có bài học nào cho khối lớp này</p>
+                {isWritingSkill && (
+                  <p className="mt-1 text-xs text-emerald-600">
+                    Kỹ năng viết yêu cầu dạng câu hỏi <strong>Tự luận</strong> và sử dụng trình soạn thảo văn bản.
+                  </p>
                 )}
               </div>
 
-              {/* Difficulty Level */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">
-                  Mức độ <span className="text-red-500">*</span>
-                </label>
-                <select
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
-                  value={formData.difficulty}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, difficulty: e.target.value as DifficultyLevel }))}
-                  required
-                >
-                  {DIFFICULTY_LEVEL_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              {/* Question Type */}
+              {/* Question Type - Giống form thủ công */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">
                   Loại câu hỏi <span className="text-red-500">*</span>
                 </label>
                 <select
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500"
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
                   value={formData.questionType}
-                  onChange={(e) => setFormData((prev) => ({ ...prev, questionType: e.target.value as QuestionType }))}
+                  onChange={(e) => {
+                    setFormData((prev) => ({ ...prev, questionType: e.target.value as QuestionType }));
+                  }}
+                  required
+                  disabled={isWritingSkill}
+                >
+                  <option value="">Chọn loại câu hỏi</option>
+                  {questionTypeDetails && questionTypeDetails.length > 0 ? (
+                    questionTypeDetails.map((type) => (
+                      <option key={type.name} value={type.name}>
+                        {type.displayName}
+                      </option>
+                    ))
+                  ) : (
+                    <option value="" disabled>Đang tải...</option>
+                  )}
+                </select>
+                {questionTypeDetails.length === 0 && (
+                  <p className="mt-1 text-xs text-gray-500">Không có loại câu hỏi nào</p>
+                )}
+                {isWritingSkill && (
+                  <p className="mt-1 text-xs text-gray-500">
+                    Loại câu hỏi được cố định là <strong>Tự luận</strong> cho kỹ năng Viết.
+                  </p>
+                )}
+              </div>
+
+              {/* Level - Giống form thủ công */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Mức độ <span className="text-red-500">*</span>
+                </label>
+                <select
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  value={formData.levelId && formData.levelId > 0 ? formData.levelId : ''}
+                  onChange={(e) => {
+                    const levelId = e.target.value ? parseInt(e.target.value) : 0;
+                    setFormData((prev) => ({ ...prev, levelId }));
+                  }}
+                  disabled={isQuestionMetadataLoading || !questionLevels || questionLevels.length === 0}
                   required
                 >
-                  {QUESTION_TYPE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
+                  <option value="">Chọn mức độ</option>
+                  {questionLevels && questionLevels.length > 0 ? (
+                    questionLevels
+                      .filter(level => !level.isDeleted && level.isActive)
+                      .map((level) => (
+                        <option key={level.id} value={level.id}>
+                          {level.name}
+                        </option>
+                      ))
+                  ) : (
+                    <option value="" disabled>Đang tải...</option>
+                  )}
+                </select>
+                {questionLevels.length === 0 && !isQuestionMetadataLoading && (
+                  <p className="mt-1 text-xs text-gray-500">Không có mức độ nào</p>
+                )}
+              </div>
+
+              {/* Grade - Giống form thủ công */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Khối lớp
+                </label>
+                {defaultGradeId ? (
+                  <div className="w-full rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                    {grades.find((g) => Number(g.id ?? g.gradeId) === Number(defaultGradeId))?.name ?? 
+                     grades.find((g) => Number(g.id ?? g.gradeId) === Number(defaultGradeId))?.gradeName ?? 
+                     `Khối ${defaultGradeId}`}
+                  </div>
+                ) : (
+                  <select
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    value={selectedGradeId ?? ''}
+                    onChange={(e) => {
+                      const gradeId = e.target.value ? parseInt(e.target.value) : null;
+                      handleGradeChange(gradeId);
+                    }}
+                    disabled={isMetadataLoading}
+                  >
+                    <option value="">Chọn khối lớp (tùy chọn)</option>
+                    {grades && grades.length > 0 ? (
+                      grades.map((grade) => (
+                        <option key={grade.id ?? grade.gradeId} value={grade.id ?? grade.gradeId}>
+                          {grade.name ?? grade.gradeName}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="" disabled>Đang tải...</option>
+                    )}
+                  </select>
+                )}
+                {!isMetadataLoading && (!grades || grades.length === 0) && !defaultGradeId && (
+                  <p className="mt-1 text-xs text-orange-500">
+                    Không tìm thấy khối lớp nào. Vui lòng kiểm tra dữ liệu chương trình học.
+                  </p>
+                )}
+              </div>
+
+              {/* Lesson - Giống form thủ công */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Bài học
+                </label>
+                <select
+                  className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                  value={selectedLessonId ?? ''}
+                  onChange={(e) => {
+                    const lessonId = e.target.value ? parseInt(e.target.value, 10) : null;
+                    setSelectedLessonId(lessonId);
+                  }}
+                  disabled={isMetadataLoading || !resolvedGradeId || availableLessons.length === 0}
+                >
+                  <option value="">
+                    {!resolvedGradeId
+                      ? 'Vui lòng chọn khối lớp trước'
+                      : availableLessons.length === 0
+                      ? 'Không có bài học nào'
+                      : 'Chọn bài học (tùy chọn)'}
+                  </option>
+                  {availableLessons.map((lesson) => (
+                    <option key={lesson.id} value={lesson.id}>
+                      {lesson.lessonName}
                     </option>
                   ))}
                 </select>
@@ -262,7 +498,7 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
               </Button>
               <Button
                 type="submit"
-                disabled={isGenerating || !selectedGradeId || !selectedLessonId || formData.count < 1 || formData.count > 10}
+                disabled={isGenerating || !formData.skillId || formData.skillId === 0 || !formData.levelId || formData.levelId === 0 || formData.count < 1 || formData.count > 10}
                 loading={isGenerating}
                 className="flex items-center gap-2"
               >
@@ -273,6 +509,21 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
           </form>
         </div>
       </div>
+      <Snackbar
+        open={feedback.open}
+        autoHideDuration={4000}
+        onClose={handleFeedbackClose}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={handleFeedbackClose}
+          severity={feedback.severity}
+          variant="filled"
+          sx={{ width: '100%' }}
+        >
+          {feedback.message}
+        </Alert>
+      </Snackbar>
     </div>
   );
 };

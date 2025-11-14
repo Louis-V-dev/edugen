@@ -86,6 +86,16 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
                 Không hoạt động
               </span>
             )}
+            {question.status === 'PENDING_APPROVAL' && (
+              <span className="text-xs font-medium text-amber-600 bg-amber-50 px-2 py-1 rounded border border-amber-200">
+                Chờ duyệt
+              </span>
+            )}
+            {question.status === 'REJECTED' && (
+              <span className="text-xs font-medium text-red-600 bg-red-50 px-2 py-1 rounded border border-red-200">
+                Đã từ chối
+              </span>
+            )}
           </div>
           <h3 className="text-lg font-semibold text-gray-900 mb-2">
             {formatQuestionText(question.questionText)}
@@ -142,7 +152,17 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
       {/* Actions */}
       <div className="flex items-center justify-end gap-2">
-        {onView && (
+        {onView && (question.status === 'PENDING_APPROVAL' || question.status === 'REJECTED') && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => onView(question)}
+            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50 border-blue-200"
+          >
+            Xem và duyệt
+          </Button>
+        )}
+        {onView && question.status !== 'PENDING_APPROVAL' && question.status !== 'REJECTED' && (
           <Button
             variant="ghost"
             size="sm"

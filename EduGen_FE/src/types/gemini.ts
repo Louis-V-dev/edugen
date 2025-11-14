@@ -8,11 +8,14 @@ import { QuestionType } from './question';
  * POST /api/gemini/generate
  */
 export interface GenerateQuestionRequest {
-  gradeId: number; // ID của Grade entity - BE sẽ tự động lấy grade level và lưu vào DB
-  lessonId: number; // ID của Lesson entity - BE sẽ tự động lấy lesson name (topic) và lưu vào DB
-  difficulty: DifficultyLevel; // Level name: "Nhận biết", "Thông hiểu", "Vận dụng", "Vận dụng cao"
+  gradeId?: number; // ID của Grade entity - BE sẽ tự động lấy grade level và lưu vào DB
+  lessonId?: number; // ID của Lesson entity - BE sẽ tự động lấy lesson name (topic) và lưu vào DB
+  skillId: number; // ID của Skill - Kỹ năng (bắt buộc)
+  levelId: number; // ID của Level - Mức độ (bắt buộc): "Nhận biết", "Thông hiểu", "Vận dụng", "Vận dụng cao"
   count: number; // Số lượng câu hỏi cần generate
   questionType: QuestionType; // "MULTIPLE_CHOICE" hoặc "ESSAY"
+  explanationText?: string; // Giải thích (tùy chọn)
+  passageId?: number; // ID của Passage - Chỉ dùng khi tạo câu hỏi cho bài đọc
 }
 
 /**

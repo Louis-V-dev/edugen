@@ -46,6 +46,8 @@ public class GeminiConstant {
     public static final String LOG_WARN_ARRAY_RESPONSE = "Gemini trả về array thay vì object, chỉ lấy phần tử đầu tiên. Array size: {}";
     public static final String LOG_WARN_ADD_QUESTION_FAILED = "Thêm câu hỏi #{} thất bại (không có exception nhưng addQuestion trả về false)";
     public static final String LOG_WARN_EXCEPTION_DETAILS = "Exception details: {}";
+    public static final String LOG_WARN_RATE_LIMIT = "Gặp lỗi rate limiting (429) cho câu hỏi #{}, đợi {} giây trước khi retry...";
+    public static final String LOG_WARN_RATE_LIMIT_SKIP = "Bỏ qua câu hỏi #{} do lỗi rate limiting (429) - đã thử {} lần";
 
     // Log messages - Error
     public static final String LOG_ERROR_PARSE_JSON = "Parse JSON thất bại: {}";
@@ -55,6 +57,9 @@ public class GeminiConstant {
 
     // Configuration
     public static final int MAX_RETRIES = 4;
+    public static final long DELAY_BETWEEN_QUESTIONS_MS = 5000; // 5 giây delay giữa các câu hỏi để tránh rate limit
+    public static final long INITIAL_RATE_LIMIT_DELAY_MS = 10000; // 10 giây delay ban đầu cho lỗi 429
+    public static final double RATE_LIMIT_BACKOFF_MULTIPLIER = 2.0; // Nhân đôi delay mỗi lần retry
 
     // Grade prefix format
     public static final String GRADE_PREFIX_FORMAT = "(Khối %d) ";

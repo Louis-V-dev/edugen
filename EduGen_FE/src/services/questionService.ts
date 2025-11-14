@@ -25,6 +25,7 @@ export interface SearchQuestionsParams {
   lessonId?: number;
   levelId?: number;
   questionType?: string;
+  status?: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED'; // Filter theo status
 }
 
 export interface CreateQuestionPayload {
@@ -35,6 +36,8 @@ export interface CreateQuestionPayload {
   levelId: number;
   gradeId?: number;
   lessonId?: number;
+  skillId?: number;
+  passageId?: number;
   creationOptionRequests?: Array<{
     optionText: string;
     explanationOption?: string;
@@ -50,6 +53,8 @@ export interface UpdateQuestionPayload {
   levelId: number;
   gradeId?: number;
   lessonId?: number;
+  skillId?: number;
+  passageId?: number;
   updationOptionRequests?: Array<{
     optionText: string;
     explanationOption?: string;
@@ -75,6 +80,7 @@ export const questionService = {
     if (params?.lessonId !== undefined) queryParams.append('lessonId', String(params.lessonId));
     if (params?.levelId !== undefined) queryParams.append('levelId', String(params.levelId));
     if (params?.questionType) queryParams.append('questionType', params.questionType);
+    if (params?.status) queryParams.append('status', params.status);
 
     const queryString = queryParams.toString();
     const url = queryString ? `${API_BASE}/${SEARCH}?${queryString}` : `${API_BASE}/${SEARCH}`;
@@ -134,6 +140,24 @@ export const questionService = {
    */
   getQuestionLevels: async () => {
     const response = await apiClient.get<ApiResponse<LevelResponse[]>>(`${API_BASE}/${LEVELS}`);
+    return response;
+  },
+
+  /**
+   * Approve question (PENDING_APPROVAL -> APPROVED)
+   * PUT /api/questions/{id}/approve
+   */
+  approveQuestion: async (id: number): Promise<ApiResponse<void>> => {
+    const response = await apiClient.put<ApiResponse<void>>(`${API_BASE}/${id}/approve`, {});
+    return response;
+  },
+
+  /**
+   * Reject question (PENDING_APPROVAL -> REJECTED)
+   * PUT /api/questions/{id}/reject
+   */
+  rejectQuestion: async (id: number): Promise<ApiResponse<void>> => {
+    const response = await apiClient.put<ApiResponse<void>>(`${API_BASE}/${id}/reject`, {});
     return response;
   },
 };

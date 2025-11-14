@@ -1,11 +1,16 @@
 import { useEffect, useState, useMemo } from 'react';
-import { X, Plus, Trash2, Save } from 'lucide-react';
+import { X, Plus, Trash2, Save, CheckCircle2, XCircle } from 'lucide-react';
+import { Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
+import { QuillEditor } from '../../common/QuillEditor';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
 import { ImageUpload } from '../../common/ImageUpload';
 import { useCloudinary } from '../../../hooks/useCloudinary';
 import { useLessonPlanMetadata } from '../../../hooks/useLessonPlanMetadata';
-import type { Question, QuestionForm, LevelResponse, QuestionTypeDetail, Grade, Lesson } from '../../../types';
+import { useSkills } from '../../../hooks/useSkills';
+import { usePassages } from '../../../hooks/usePassages';
+import type { Question, QuestionForm, LevelResponse, QuestionTypeDetail } from '../../../types';
+import { PassageQuestionBuilderModal } from './PassageQuestionBuilderModal';
 
 interface QuestionFormModalProps {
   isOpen: boolean;
@@ -17,6 +22,10 @@ interface QuestionFormModalProps {
   questionLevels: LevelResponse[];
   questionTypeDetails: QuestionTypeDetail[];
   defaultGradeId?: number | null;
+  defaultLessonId?: number | null;
+  onBulkCreateSuccess?: (count: number) => void;
+  onApprove?: (questionId: number) => Promise<void>; // Callback để duyệt câu hỏi
+  onReject?: (questionId: number) => Promise<void>; // Callback để từ chối câu hỏi
 }
 
 export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
@@ -29,9 +38,15 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   questionLevels,
   questionTypeDetails,
   defaultGradeId,
+  defaultLessonId,
+  onBulkCreateSuccess,
+  onApprove,
+  onReject,
 }) => {
   const { upload, isUploading } = useCloudinary();
   const { grades, lessons, isLoading: isMetadataLoading } = useLessonPlanMetadata();
+  const { skills, isLoading: isSkillsLoading, fetchSkills } = useSkills();
+  const { passages, isLoading: isPassagesLoading, fetchPassages } = usePassages();
   const [formData, setFormData] = useState<QuestionForm>({
     questionType: '',
     questionText: '',
@@ -40,10 +55,34 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     levelId: 0,
     gradeId: undefined,
     lessonId: undefined,
+    skillId: undefined,
+    passageId: undefined,
     options: [],
   });
   const [selectedImageFile, setSelectedImageFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string>('');
+  const [questionMode, setQuestionMode] = useState<'standalone' | 'passage'>('standalone');
+  const [isPassageBuilderOpen, setIsPassageBuilderOpen] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    open: boolean;
+    message: string;
+    severity: 'success' | 'error' | 'info' | 'warning';
+  }>({
+    open: false,
+    message: '',
+    severity: 'error',
+  });
+  const [confirmDialog, setConfirmDialog] = useState<{
+    open: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  }>({
+    open: false,
+    title: '',
+    message: '',
+    onConfirm: () => {},
+  });
 
   // Filter lessons based on selected grade
   const resolvedGradeId = formData.gradeId ?? defaultGradeId;
@@ -54,6 +93,105 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     }
     return lessons.filter((lesson) => Number(lesson.gradeId) === Number(resolvedGradeId));
   }, [lessons, resolvedGradeId]);
+
+  const resolvedLessonId = formData.lessonId ?? defaultLessonId ?? undefined;
+
+  const selectedLessonLabel = useMemo(() => {
+    if (!resolvedLessonId) {
+      return '';
+    }
+    const matchedLesson = lessons.find((lesson) => Number(lesson.id ?? lesson.lessonId) === Number(resolvedLessonId));
+    return matchedLesson?.lessonName ?? `Bài học ${resolvedLessonId}`;
+  }, [lessons, resolvedLessonId]);
+
+  const selectedSkill = useMemo(() => {
+    if (!formData.skillId) return undefined;
+    return skills.find((skill) => skill.id === formData.skillId);
+  }, [skills, formData.skillId]);
+
+  const skillNameNormalized = useMemo(() => {
+    if (!selectedSkill) return '';
+    return (selectedSkill.displayName ?? selectedSkill.name ?? '').toLowerCase();
+  }, [selectedSkill]);
+
+  const isWritingSkill = useMemo(() => {
+    return skillNameNormalized.includes('viết') || skillNameNormalized.includes('writing');
+  }, [skillNameNormalized]);
+
+  const isReadingSkill = useMemo(() => {
+    return skillNameNormalized.includes('đọc') || skillNameNormalized.includes('reading');
+  }, [skillNameNormalized]);
+
+  const selectedQuestionTypeDetail = useMemo(
+    () => questionTypeDetails.find((type) => type.name === formData.questionType),
+    [questionTypeDetails, formData.questionType],
+  );
+
+  const fallbackPassage = useMemo(() => {
+    if (!question || question.passageId == null) return undefined;
+    return {
+      id: question.passageId,
+      title: question.passageTitle || '',
+      content: question.passageContent || '',
+      skillId: question.skillId,
+      skillName: question.skillName,
+    };
+  }, [question]);
+
+  const passageOptions = useMemo(() => {
+    if (!fallbackPassage) {
+      return passages;
+    }
+    const exists = passages.some((passage) => passage.id === fallbackPassage.id);
+    return exists ? passages : [...passages, fallbackPassage];
+  }, [passages, fallbackPassage]);
+
+  const shouldUseRichEditor = useMemo(() => {
+    if (isWritingSkill) return true;
+    if (isReadingSkill && formData.questionType === 'ESSAY') return true;
+    return false;
+  }, [isWritingSkill, isReadingSkill, formData.questionType]);
+
+  const shouldShowOptions = useMemo(() => {
+    const requiresOptions = selectedQuestionTypeDetail?.requiresOptions ?? false;
+    if (!requiresOptions) return false;
+    if (isWritingSkill) return false;
+    if (isReadingSkill && formData.questionType === 'ESSAY') return false;
+    return true;
+  }, [selectedQuestionTypeDetail, formData.questionType, isWritingSkill, isReadingSkill]);
+
+  useEffect(() => {
+    if (shouldUseRichEditor && formData.options && formData.options.length > 0) {
+      setFormData((prev) => ({ ...prev, options: [] }));
+    }
+  }, [shouldUseRichEditor, formData.options]);
+
+  useEffect(() => {
+    if (!shouldShowOptions && formData.options && formData.options.length > 0) {
+      setFormData((prev) => ({ ...prev, options: [] }));
+    }
+  }, [shouldShowOptions, formData.options]);
+
+  const isPassageMode = questionMode === 'passage';
+
+  useEffect(() => {
+    if (!isOpen || !isPassageMode || !formData.skillId) {
+      return;
+    }
+    void fetchPassages(formData.skillId);
+  }, [isOpen, isPassageMode, formData.skillId, fetchPassages]);
+
+  useEffect(() => {
+    if (!isPassageMode && formData.passageId) {
+      setFormData((prev) => ({ ...prev, passageId: undefined }));
+    }
+  }, [isPassageMode, formData.passageId]);
+
+  useEffect(() => {
+    if (isWritingSkill && formData.questionType !== 'ESSAY') {
+      setFormData((prev) => ({ ...prev, questionType: 'ESSAY' }));
+    }
+  }, [isWritingSkill, formData.questionType]);
 
   useEffect(() => {
     if (isOpen) {
@@ -66,8 +204,10 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
           explanationText: question.explanationText || '',
           imgUrl: question.imgUrl || '',
           levelId: question.level?.id || 0,
-          gradeId: (question as any).gradeId || defaultGradeId || undefined,
-          lessonId: (question as any).lessonId || undefined,
+          gradeId: question.gradeId || defaultGradeId || undefined,
+          lessonId: question.lessonId || defaultLessonId || undefined,
+          skillId: question.skillId || undefined,
+          passageId: question.passageId || undefined,
           options: question.options?.map(opt => ({
             optionText: opt.optionText || '',
             explanationOption: opt.explanationOption || '',
@@ -83,17 +223,94 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
           imgUrl: '',
           levelId: 0, // Will be converted to empty string in select
           gradeId: defaultGradeId ?? undefined,
-          lessonId: undefined,
+          lessonId: defaultLessonId ?? undefined,
+          skillId: undefined,
+          passageId: undefined,
           options: [],
         });
       }
+      setQuestionMode(question?.passageId ? 'passage' : 'standalone');
+    } else {
+      setQuestionMode('standalone');
     }
-  }, [isOpen, mode, question, defaultGradeId]);
+  }, [isOpen, mode, question, defaultGradeId, defaultLessonId]);
+
+  const handleSelectQuestionMode = (mode: 'standalone' | 'passage') => {
+    setQuestionMode(mode);
+    if (mode === 'passage') {
+      if (formData.skillId) {
+        void fetchPassages(formData.skillId);
+      }
+    } else {
+      setFormData((prev) => ({ ...prev, passageId: undefined }));
+    }
+  };
+
+  const handleOpenPassageBuilder = () => {
+    if (!formData.skillId) {
+      showFeedback('Vui lòng chọn kỹ năng trước khi mở màn hình bài đọc', 'warning');
+      return;
+    }
+    setIsPassageBuilderOpen(true);
+  };
+
+  const handleBulkBuilderClose = () => {
+    setIsPassageBuilderOpen(false);
+    setQuestionMode('standalone');
+    setFormData((prev) => ({ ...prev, passageId: undefined }));
+  };
+
+  const handleBulkBuilderSuccess = (count: number) => {
+    if (onBulkCreateSuccess) {
+      onBulkCreateSuccess(count);
+    }
+    handleBulkBuilderClose();
+    onClose();
+  };
+
+  const showFeedback = (
+    message: string,
+    severity: 'success' | 'error' | 'info' | 'warning' = 'error',
+  ) => {
+    setFeedback({ open: true, message, severity });
+  };
+
+  const handleFeedbackClose = () => {
+    setFeedback((prev) => ({ ...prev, open: false }));
+  };
+
+  useEffect(() => {
+    if (isOpen) {
+      void fetchSkills();
+    }
+  }, [isOpen, fetchSkills]);
 
   const handleChange = (field: keyof QuestionForm, value: any) => {
     setFormData((prev) => {
       if (field === 'gradeId') {
         return { ...prev, gradeId: value, lessonId: undefined };
+      }
+      if (field === 'skillId') {
+        const nextSkillId = value ? Number(value) : undefined;
+        const matchedSkill = skills.find((skill) => skill.id === nextSkillId);
+        const normalized = (matchedSkill?.displayName ?? matchedSkill?.name ?? '').toLowerCase();
+        const isWriting = normalized.includes('viết') || normalized.includes('writing');
+
+        return {
+          ...prev,
+          skillId: nextSkillId,
+          questionType: isWriting ? 'ESSAY' : prev.questionType,
+          options: isWriting ? [] : prev.options,
+          passageId: undefined,
+        };
+      }
+      if (field === 'questionType') {
+        const nextType = value as string;
+        return {
+          ...prev,
+          questionType: nextType,
+          options: nextType === 'ESSAY' ? [] : prev.options,
+        };
       }
       return { ...prev, [field]: value };
     });
@@ -137,27 +354,37 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     e.preventDefault();
     
     // Validation
+    if (!formData.skillId) {
+      showFeedback('Vui lòng chọn kỹ năng cho câu hỏi', 'warning');
+      return;
+    }
     if (!formData.questionText.trim()) {
-      alert('Vui lòng nhập nội dung câu hỏi');
+      showFeedback('Vui lòng nhập nội dung câu hỏi', 'warning');
       return;
     }
     if (!formData.questionType) {
-      alert('Vui lòng chọn loại câu hỏi');
+      showFeedback('Vui lòng chọn loại câu hỏi', 'warning');
       return;
     }
     if (!formData.levelId || formData.levelId === 0) {
-      alert('Vui lòng chọn mức độ');
+      showFeedback('Vui lòng chọn mức độ', 'warning');
       return;
     }
     const selectedType = questionTypeDetails.find(t => t.name === formData.questionType);
-    const needsOptions = selectedType?.requiresOptions || false;
+    const needsOptions = shouldShowOptions;
     
     if (needsOptions && (!formData.options || formData.options.length < 2)) {
-      alert(`${selectedType?.displayName || 'Loại câu hỏi này'} cần ít nhất 2 lựa chọn`);
+      showFeedback(
+        `${selectedType?.displayName || 'Loại câu hỏi này'} cần ít nhất 2 lựa chọn`,
+        'warning',
+      );
       return;
     }
     if (needsOptions && !formData.options?.some(opt => opt.isCorrect)) {
-      alert(`${selectedType?.displayName || 'Loại câu hỏi này'} cần ít nhất 1 đáp án đúng`);
+      showFeedback(
+        `${selectedType?.displayName || 'Loại câu hỏi này'} cần ít nhất 1 đáp án đúng`,
+        'warning',
+      );
       return;
     }
 
@@ -210,12 +437,13 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto">
-      <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-        <div className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" onClick={onClose} />
+    <>
+      <div className="fixed inset-0 z-50 overflow-y-auto">
+        <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
+          <div className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" onClick={onClose} />
 
-        <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full">
-          <form onSubmit={handleSubmit}>
+          <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-4xl sm:w-full">
+            <form onSubmit={handleSubmit}>
             {/* Header */}
             <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
               <h3 className="text-lg font-semibold text-gray-900">
@@ -233,68 +461,110 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
             {/* Body */}
             <div className="px-6 py-4 max-h-[70vh] overflow-y-auto">
               <div className="space-y-4">
-                {/* Question Type */}
+                {/* Skill */}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Loại câu hỏi <span className="text-red-500">*</span>
+                    Kỹ năng <span className="text-red-500">*</span>
                   </label>
                   <select
-                    value={formData.questionType}
-                    onChange={(e) => {
-                      console.log('Question type changed:', e.target.value);
-                      handleChange('questionType', e.target.value);
+                    value={formData.skillId ?? ''}
+                    onChange={(event) => {
+                      const nextValue = event.target.value ? Number(event.target.value) : undefined;
+                      handleChange('skillId', nextValue);
                     }}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
                     required
+                    disabled={mode === 'edit'} // Disable skillId khi edit
                   >
-                    <option value="">Chọn loại câu hỏi</option>
-                    {questionTypeDetails && questionTypeDetails.length > 0 ? (
-                      questionTypeDetails.map((type) => (
-                        <option key={type.name} value={type.name}>
-                          {type.displayName}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="" disabled>Đang tải...</option>
-                    )}
+                    <option value="">{isSkillsLoading ? 'Đang tải...' : 'Chọn kỹ năng'}</option>
+                    {skills.map((skill) => (
+                      <option key={skill.id} value={skill.id}>
+                        {skill.displayName ?? skill.name}
+                      </option>
+                    ))}
                   </select>
-                  {questionTypeDetails.length === 0 && (
-                    <p className="mt-1 text-xs text-gray-500">Không có loại câu hỏi nào</p>
+                  {isWritingSkill && (
+                    <p className="mt-1 text-xs text-emerald-600">
+                      Kỹ năng viết yêu cầu dạng câu hỏi <strong>Tự luận</strong> và sử dụng trình soạn thảo văn bản.
+                    </p>
+                  )}
+                  {mode === 'edit' && (
+                    <p className="mt-1 text-xs text-gray-500">
+                      Kỹ năng không thể thay đổi khi chỉnh sửa câu hỏi.
+                    </p>
                   )}
                 </div>
 
-                {/* Level */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Mức độ <span className="text-red-500">*</span>
-                  </label>
-                  <select
-                    value={formData.levelId && formData.levelId > 0 ? formData.levelId : ''}
-                    onChange={(e) => {
-                      const levelId = e.target.value ? parseInt(e.target.value) : 0;
-                      console.log('Level changed:', levelId, 'from:', e.target.value);
-                      handleChange('levelId', levelId);
-                    }}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    required
-                  >
-                    <option value="">Chọn mức độ</option>
-                    {questionLevels && questionLevels.length > 0 ? (
-                      questionLevels
-                        .filter(level => !level.isDeleted && level.isActive) // Only show active, non-deleted levels
-                        .map((level) => (
-                          <option key={level.id} value={level.id}>
-                            {level.name}
-                          </option>
-                        ))
-                    ) : (
-                      <option value="" disabled>Đang tải...</option>
-                    )}
-                  </select>
-                  {questionLevels.length === 0 && (
-                    <p className="mt-1 text-xs text-gray-500">Không có mức độ nào</p>
-                  )}
-                </div>
+                {!isPassageMode && (
+                  <>
+                    {/* Question Type */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Loại câu hỏi <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={formData.questionType}
+                        onChange={(e) => {
+                          handleChange('questionType', e.target.value);
+                        }}
+                        className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 disabled:bg-gray-100 disabled:text-gray-500"
+                        required
+                        disabled={isWritingSkill}
+                      >
+                        <option value="">Chọn loại câu hỏi</option>
+                        {questionTypeDetails && questionTypeDetails.length > 0 ? (
+                          questionTypeDetails.map((type) => (
+                            <option key={type.name} value={type.name}>
+                              {type.displayName}
+                            </option>
+                          ))
+                        ) : (
+                          <option value="" disabled>Đang tải...</option>
+                        )}
+                      </select>
+                      {questionTypeDetails.length === 0 && (
+                        <p className="mt-1 text-xs text-gray-500">Không có loại câu hỏi nào</p>
+                      )}
+                      {isWritingSkill && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          Loại câu hỏi được cố định là <strong>Tự luận</strong> cho kỹ năng Viết.
+                        </p>
+                      )}
+                    </div>
+
+                    {/* Level */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Mức độ <span className="text-red-500">*</span>
+                      </label>
+                      <select
+                        value={formData.levelId && formData.levelId > 0 ? formData.levelId : ''}
+                        onChange={(e) => {
+                          const levelId = e.target.value ? parseInt(e.target.value) : 0;
+                          handleChange('levelId', levelId);
+                        }}
+                        className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                        required
+                      >
+                        <option value="">Chọn mức độ</option>
+                        {questionLevels && questionLevels.length > 0 ? (
+                          questionLevels
+                            .filter(level => !level.isDeleted && level.isActive)
+                            .map((level) => (
+                              <option key={level.id} value={level.id}>
+                                {level.name}
+                              </option>
+                            ))
+                        ) : (
+                          <option value="" disabled>Đang tải...</option>
+                        )}
+                      </select>
+                      {questionLevels.length === 0 && (
+                        <p className="mt-1 text-xs text-gray-500">Không có mức độ nào</p>
+                      )}
+                    </div>
+                  </>
+                )}
 
                 {/* Grade */}
                 <div>
@@ -339,195 +609,407 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Bài học
                   </label>
-                  <select
-                    value={formData.lessonId || ''}
-                    onChange={(e) => {
-                      const lessonId = e.target.value ? parseInt(e.target.value) : undefined;
-                      handleChange('lessonId', lessonId);
-                    }}
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                    disabled={isMetadataLoading || !formData.gradeId || availableLessons.length === 0}
-                  >
-                    <option value="">
-                      {!resolvedGradeId
-                        ? 'Vui lòng chọn khối lớp trước'
-                        : availableLessons.length === 0
-                        ? 'Không có bài học nào'
-                        : 'Chọn bài học (tùy chọn)'}
-                    </option>
-                    {availableLessons.map((lesson) => (
-                      <option key={lesson.id} value={lesson.id}>
-                        {lesson.lessonName}
+                  {defaultLessonId ? (
+                    <div className="w-full rounded-md border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-700">
+                      {selectedLessonLabel || 'Không xác định'}
+                    </div>
+                  ) : (
+                    <select
+                      value={formData.lessonId || ''}
+                      onChange={(e) => {
+                        const lessonId = e.target.value ? parseInt(e.target.value, 10) : undefined;
+                        handleChange('lessonId', lessonId);
+                      }}
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                      disabled={isMetadataLoading || !formData.gradeId || availableLessons.length === 0}
+                    >
+                      <option value="">
+                        {!resolvedGradeId
+                          ? 'Vui lòng chọn khối lớp trước'
+                          : availableLessons.length === 0
+                          ? 'Không có bài học nào'
+                          : 'Chọn bài học (tùy chọn)'}
                       </option>
-                    ))}
-                  </select>
-                </div>
-
-                {/* Question Text */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Nội dung câu hỏi <span className="text-red-500">*</span>
-                  </label>
-                  <textarea
-                    value={formData.questionText}
-                    onChange={(e) => handleChange('questionText', e.target.value)}
-                    placeholder="Nhập nội dung câu hỏi..."
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-h-[100px]"
-                    required
-                  />
-                </div>
-
-                {/* Explanation Text */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Giải thích
-                  </label>
-                  <textarea
-                    value={formData.explanationText}
-                    onChange={(e) => handleChange('explanationText', e.target.value)}
-                    placeholder="Nhập giải thích cho câu hỏi..."
-                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-h-[80px]"
-                  />
-                </div>
-
-                {/* Image Upload */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Hình ảnh (tùy chọn)
-                  </label>
-                  <ImageUpload
-                    value={selectedImageFile || formData.imgUrl}
-                    onChange={(file) => setSelectedImageFile(file)}
-                    onError={(error) => setUploadError(error)}
-                  />
-                  {uploadError && (
-                    <p className="mt-1 text-sm text-red-600">{uploadError}</p>
+                      {availableLessons.map((lesson) => (
+                        <option key={lesson.id} value={lesson.id}>
+                          {lesson.lessonName}
+                        </option>
+                      ))}
+                    </select>
                   )}
                 </div>
 
-                {/* Options - Only for question types that require options */}
-                {(() => {
-                  const selectedType = questionTypeDetails.find(t => t.name === formData.questionType);
-                  return selectedType?.requiresOptions || false;
-                })() && (
-                  <div>
-                    <div className="flex items-center justify-between mb-2">
-                      <label className="block text-sm font-medium text-gray-700">
-                        Các lựa chọn <span className="text-red-500">*</span>
-                      </label>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={handleAddOption}
-                        className="flex items-center gap-1"
-                      >
-                        <Plus className="h-4 w-4" />
-                        Thêm lựa chọn
-                      </Button>
+                {/* Question creation mode selector - Disabled in edit mode */}
+                {mode === 'create' && (
+                  <div className="space-y-4 rounded-2xl border border-blue-100 bg-blue-50/50 p-5">
+                    <div>
+                      <p className="text-sm font-semibold text-blue-900">Chọn hình thức tạo câu hỏi</p>
+                      <p className="text-xs text-blue-700">
+                        Luôn có 2 phần: câu hỏi riêng biệt (không gắn bài đọc) và câu hỏi liên kết với bài đọc đã có.
+                      </p>
                     </div>
 
-                    <div className="space-y-3">
-                      {formData.options?.map((option, index) => (
-                        <div key={index} className="border border-gray-200 rounded-lg p-4">
-                          <div className="flex items-start justify-between mb-3">
-                            <span className="text-sm font-medium text-gray-700">
-                              Lựa chọn {index + 1}
-                            </span>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => handleRemoveOption(index)}
-                              className="text-red-600 hover:text-red-700"
-                            >
-                              <Trash2 className="h-4 w-4" />
-                            </Button>
-                          </div>
-
-                          <div className="space-y-3">
-                            <div>
-                              <label className="block text-xs text-gray-600 mb-1">
-                                Nội dung lựa chọn <span className="text-red-500">*</span>
-                              </label>
-                              <Input
-                                value={option.optionText}
-                                onChange={(e) => handleOptionChange(index, 'optionText', e.target.value)}
-                                placeholder="Nhập nội dung lựa chọn..."
-                                required
-                              />
-                            </div>
-
-                            <div>
-                              <label className="block text-xs text-gray-600 mb-1">
-                                Giải thích
-                              </label>
-                              <textarea
-                                value={option.explanationOption}
-                                onChange={(e) => handleOptionChange(index, 'explanationOption', e.target.value)}
-                                placeholder="Giải thích cho lựa chọn này..."
-                                className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-h-[60px]"
-                              />
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              <input
-                                type="checkbox"
-                                id={`isCorrect-${index}`}
-                                checked={option.isCorrect}
-                                onChange={(e) => handleOptionChange(index, 'isCorrect', e.target.checked)}
-                                className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-                              />
-                              <label htmlFor={`isCorrect-${index}`} className="text-sm text-gray-700">
-                                Đáp án đúng
-                              </label>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-
-                      {(!formData.options || formData.options.length === 0) && (
-                        <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg">
-                          <p className="text-sm">Chưa có lựa chọn nào</p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={handleAddOption}
-                            className="mt-2"
-                          >
-                            Thêm lựa chọn đầu tiên
-                          </Button>
-                        </div>
-                      )}
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => handleSelectQuestionMode('standalone')}
+                        className={`rounded-xl border p-4 text-left transition ${
+                          questionMode === 'standalone'
+                            ? 'border-blue-500 bg-white shadow-sm'
+                            : 'border-transparent bg-white/70 hover:border-blue-200'
+                        }`}
+                      >
+                        <p className="text-sm font-semibold text-gray-900">Thêm câu hỏi riêng biệt</p>
+                        <p className="mt-1 text-xs text-gray-600">
+                          Áp dụng cho câu hỏi độc lập, không gắn với bài đọc nào.
+                        </p>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleSelectQuestionMode('passage')}
+                        className={`rounded-xl border p-4 text-left transition ${
+                          questionMode === 'passage'
+                            ? 'border-blue-500 bg-white shadow-sm'
+                            : 'border-transparent bg-white/70 hover:border-blue-200'
+                        }`}
+                      >
+                        <p className="text-sm font-semibold text-gray-900">Thêm câu hỏi cho bài đọc</p>
+                        <p className="mt-1 text-xs text-gray-600">
+                          Chọn một đoạn văn đã có sẵn để liên kết nhiều câu hỏi liên quan.
+                        </p>
+                      </button>
                     </div>
                   </div>
                 )}
+                
+                {mode === 'edit' && (
+                  <div className="space-y-4 rounded-2xl border border-gray-200 bg-gray-50 p-5">
+                    <div>
+                      <p className="text-sm font-semibold text-gray-700">Hình thức câu hỏi</p>
+                      <p className="text-xs text-gray-600 mt-1">
+                        {questionMode === 'passage' 
+                          ? 'Câu hỏi này liên kết với bài đọc (không thể thay đổi khi chỉnh sửa)'
+                          : 'Câu hỏi riêng biệt (không gắn bài đọc) - không thể thay đổi khi chỉnh sửa'}
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                  {isPassageMode && (
+                    <div className="space-y-3 rounded-2xl border border-white/80 bg-white p-5 shadow-inner">
+                      <p className="text-sm text-gray-700">
+                        Mở màn hình chuyên dụng để chọn bài đọc và tạo nhiều câu hỏi cùng lúc.
+                      </p>
+                      <Button
+                        type="button"
+                        onClick={handleOpenPassageBuilder}
+                        className="flex items-center justify-center gap-2"
+                      >
+                        Mở màn hình tạo câu hỏi cho bài đọc
+                      </Button>
+                      <p className="text-[11px] text-gray-500">
+                        Kỹ năng, khối lớp và bài học đang chọn sẽ được dùng làm giá trị mặc định ở màn hình mới.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                {!isPassageMode && (
+                  <>
+                    {/* Question Text */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Nội dung câu hỏi <span className="text-red-500">*</span>
+                      </label>
+                      {shouldUseRichEditor ? (
+                        <QuillEditor
+                          value={formData.questionText}
+                          onChange={(content) => handleChange('questionText', content)}
+                          placeholder="Nhập nội dung câu hỏi..."
+                          height={220}
+                        />
+                      ) : (
+                        <textarea
+                          value={formData.questionText}
+                          onChange={(e) => handleChange('questionText', e.target.value)}
+                          placeholder="Nhập nội dung câu hỏi..."
+                          className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-h-[120px]"
+                          required
+                        />
+                      )}
+                    </div>
+
+                    {/* Explanation Text */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Giải thích
+                      </label>
+                      <textarea
+                        value={formData.explanationText}
+                        onChange={(e) => handleChange('explanationText', e.target.value)}
+                        placeholder="Nhập giải thích cho câu hỏi..."
+                        className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-h-[80px]"
+                      />
+                    </div>
+
+                    {/* Image Upload */}
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Hình ảnh (tùy chọn)
+                      </label>
+                      <ImageUpload
+                        value={selectedImageFile || formData.imgUrl}
+                        onChange={(file) => setSelectedImageFile(file)}
+                        onError={(error) => setUploadError(error)}
+                      />
+                      {uploadError && (
+                        <p className="mt-1 text-sm text-red-600">{uploadError}</p>
+                      )}
+                    </div>
+
+                    {/* Options - Only for question types that require options */}
+                    {shouldShowOptions && (
+                      <div>
+                        <div className="flex items-center justify-between mb-2">
+                          <label className="block text-sm font-medium text-gray-700">
+                            Các lựa chọn <span className="text-red-500">*</span>
+                          </label>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={handleAddOption}
+                            className="flex items-center gap-1"
+                          >
+                            <Plus className="h-4 w-4" />
+                            Thêm lựa chọn
+                          </Button>
+                        </div>
+
+                        <div className="space-y-3">
+                          {formData.options?.map((option, index) => (
+                            <div key={index} className="border border-gray-200 rounded-lg p-4">
+                              <div className="flex items-start justify-between mb-3">
+                                <span className="text-sm font-medium text-gray-700">
+                                  Lựa chọn {index + 1}
+                                </span>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleRemoveOption(index)}
+                                  className="text-red-600 hover:text-red-700"
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                </Button>
+                              </div>
+
+                              <div className="space-y-3">
+                                <div>
+                                  <label className="block text-xs text-gray-600 mb-1">
+                                    Nội dung lựa chọn <span className="text-red-500">*</span>
+                                  </label>
+                                  <Input
+                                    value={option.optionText}
+                                    onChange={(e) => handleOptionChange(index, 'optionText', e.target.value)}
+                                    placeholder="Nhập nội dung lựa chọn..."
+                                    required
+                                  />
+                                </div>
+
+                                <div>
+                                  <label className="block text-xs text-gray-600 mb-1">
+                                    Giải thích
+                                  </label>
+                                  <textarea
+                                    value={option.explanationOption}
+                                    onChange={(e) => handleOptionChange(index, 'explanationOption', e.target.value)}
+                                    placeholder="Giải thích cho lựa chọn này..."
+                                    className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-h-[60px]"
+                                  />
+                                </div>
+
+                                <div className="flex items-center gap-2">
+                                  <input
+                                    type="checkbox"
+                                    id={`isCorrect-${index}`}
+                                    checked={option.isCorrect}
+                                    onChange={(e) => handleOptionChange(index, 'isCorrect', e.target.checked)}
+                                    className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
+                                  />
+                                  <label htmlFor={`isCorrect-${index}`} className="text-sm text-gray-700">
+                                    Đáp án đúng
+                                  </label>
+                                </div>
+                              </div>
+                            </div>
+                          ))}
+
+                          {(!formData.options || formData.options.length === 0) && (
+                            <div className="text-center py-8 text-gray-500 border-2 border-dashed border-gray-300 rounded-lg">
+                              <p className="text-sm">Chưa có lựa chọn nào</p>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleAddOption}
+                                className="mt-2"
+                              >
+                                Thêm lựa chọn đầu tiên
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
               </div>
-            </div>
 
             {/* Footer */}
-            <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex items-center justify-end gap-3">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onClose}
-                disabled={submitting}
-              >
-                Hủy
-              </Button>
-              <Button
-                type="submit"
-                disabled={submitting || isUploading}
-                className="flex items-center gap-2"
-              >
-                <Save className="h-4 w-4" />
-                {isUploading ? 'Đang tải ảnh...' : submitting ? 'Đang lưu...' : mode === 'create' ? 'Tạo câu hỏi' : 'Cập nhật'}
-              </Button>
+            <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex items-center justify-between">
+              {/* Left side - Approval buttons for PENDING_APPROVAL questions */}
+              {mode === 'edit' && question && question.status === 'PENDING_APPROVAL' && (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      if (onReject && question.questionId) {
+                        setConfirmDialog({
+                          open: true,
+                          title: 'Xác nhận từ chối',
+                          message: 'Bạn có chắc chắn muốn từ chối câu hỏi này?',
+                          onConfirm: async () => {
+                            await onReject(question.questionId);
+                            setConfirmDialog((prev) => ({ ...prev, open: false }));
+                            onClose();
+                          },
+                        });
+                      }
+                    }}
+                    disabled={submitting}
+                    className="flex items-center gap-2 text-red-600 hover:text-red-700 hover:bg-red-50 border-red-200"
+                  >
+                    <XCircle className="h-4 w-4" />
+                    Từ chối
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={() => {
+                      if (onApprove && question.questionId) {
+                        setConfirmDialog({
+                          open: true,
+                          title: 'Xác nhận duyệt',
+                          message: 'Bạn có chắc chắn muốn duyệt câu hỏi này?',
+                          onConfirm: async () => {
+                            await onApprove(question.questionId);
+                            setConfirmDialog((prev) => ({ ...prev, open: false }));
+                            onClose();
+                          },
+                        });
+                      }
+                    }}
+                    disabled={submitting}
+                    className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white"
+                  >
+                    <CheckCircle2 className="h-4 w-4" />
+                    Duyệt
+                  </Button>
+                </div>
+              )}
+              
+              {/* Right side - Cancel and Submit buttons */}
+              <div className="flex items-center gap-3 ml-auto">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={onClose}
+                  disabled={submitting}
+                >
+                  Hủy
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={submitting || isUploading}
+                  className="flex items-center gap-2"
+                >
+                  <Save className="h-4 w-4" />
+                  {isUploading ? 'Đang tải ảnh...' : submitting ? 'Đang lưu...' : mode === 'create' ? 'Tạo câu hỏi' : 'Cập nhật'}
+                </Button>
+              </div>
             </div>
-          </form>
+            </form>
+          </div>
         </div>
       </div>
-    </div>
+      <PassageQuestionBuilderModal
+        isOpen={isPassageBuilderOpen}
+        onClose={handleBulkBuilderClose}
+        skills={skills}
+        grades={grades}
+        lessons={lessons}
+        passages={passageOptions}
+        isSkillsLoading={isSkillsLoading}
+        isMetadataLoading={isMetadataLoading}
+        isPassagesLoading={isPassagesLoading}
+        fetchPassages={fetchPassages}
+        questionLevels={questionLevels}
+        questionTypeDetails={questionTypeDetails}
+        defaultGradeId={defaultGradeId}
+        defaultLessonId={defaultLessonId}
+        initialValues={{
+          skillId: formData.skillId ?? undefined,
+          gradeId: formData.gradeId ?? (defaultGradeId ?? undefined),
+          lessonId: formData.lessonId ?? (defaultLessonId ?? undefined),
+        }}
+        onBulkCreateSuccess={handleBulkBuilderSuccess}
+      />
+      {/* Confirmation Dialog */}
+      <Dialog
+        open={confirmDialog.open}
+        onClose={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+        aria-labelledby="confirm-dialog-title"
+        aria-describedby="confirm-dialog-description"
+      >
+        <DialogTitle id="confirm-dialog-title">{confirmDialog.title}</DialogTitle>
+        <DialogContent>
+          <DialogContentText id="confirm-dialog-description">
+            {confirmDialog.message}
+          </DialogContentText>
+        </DialogContent>
+        <DialogActions>
+          <Button
+            onClick={() => setConfirmDialog((prev) => ({ ...prev, open: false }))}
+            variant="outline"
+          >
+            Hủy
+          </Button>
+          <Button
+            onClick={confirmDialog.onConfirm}
+            className="bg-blue-600 hover:bg-blue-700 text-white"
+            autoFocus
+          >
+            Xác nhận
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Snackbar
+        open={feedback.open}
+        autoHideDuration={4000}
+        onClose={handleFeedbackClose}
+        anchorOrigin={{ vertical: 'top', horizontal: 'right' }}
+      >
+        <Alert
+          onClose={handleFeedbackClose}
+          severity={feedback.severity}
+          variant="filled"
+          sx={{ width: '100%' }}
+        >
+          {feedback.message}
+        </Alert>
+      </Snackbar>
+    </>
   );
 };
 

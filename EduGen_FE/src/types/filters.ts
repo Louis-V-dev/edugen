@@ -9,7 +9,8 @@ export interface LessonPlanFilters {
 
 export interface QuestionFilters {
   type?: Question['questionType'];
-  difficulty?: 'easy' | 'medium' | 'hard';
+  difficulty?: number | string;
+  lessonId?: number | string;
   subject?: string;
   grade?: string;
   tags?: string[];

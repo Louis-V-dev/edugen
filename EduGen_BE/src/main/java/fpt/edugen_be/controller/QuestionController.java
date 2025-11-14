@@ -61,12 +61,13 @@ public class QuestionController {
             @RequestParam(required = false) Long lessonId,
             @RequestParam(required = false) Long levelId,
             @RequestParam(required = false) String questionType,
+            @RequestParam(required = false) String status, // Filter theo status: PENDING_APPROVAL, APPROVED, REJECTED
             @RequestParam(required = false, defaultValue = "0") int page,
             @RequestParam(required = false, defaultValue = "10") int size) {
 
         Pageable pageable = PageRequest.of(page, size);
         PageResponse<QuestionResponse> questions = questionService
-                .searchQuestions(keyword, gradeId, topicId, lessonId, levelId, questionType, pageable);
+                .searchQuestions(keyword, gradeId, topicId, lessonId, levelId, questionType, status, pageable);
         return ResponseEntity.ok(ApiResponse.<PageResponse<QuestionResponse>>builder()
                 .success(true)
                 .message("Tìm kiếm câu hỏi thành công")
@@ -114,6 +115,26 @@ public class QuestionController {
         return ResponseEntity.ok(ApiResponse.<Void>builder()
                 .success(true)
                 .message("Khôi phục câu hỏi thành công")
+                .build());
+    }
+
+    @PutMapping("/{id}/approve")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    public ResponseEntity<ApiResponse<Void>> approveQuestion(@PathVariable Long id) {
+        questionService.approveQuestion(id);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Duyệt câu hỏi thành công")
+                .build());
+    }
+
+    @PutMapping("/{id}/reject")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    public ResponseEntity<ApiResponse<Void>> rejectQuestion(@PathVariable Long id) {
+        questionService.rejectQuestion(id);
+        return ResponseEntity.ok(ApiResponse.<Void>builder()
+                .success(true)
+                .message("Từ chối câu hỏi thành công")
                 .build());
     }
 }

@@ -12,19 +12,25 @@ import fpt.edugen_be.entity.Grade;
 import fpt.edugen_be.entity.Lesson;
 import fpt.edugen_be.entity.Level;
 import fpt.edugen_be.entity.OptionEntity;
+import fpt.edugen_be.entity.Passage;
 import fpt.edugen_be.entity.QuestionEntity;
 import fpt.edugen_be.entity.QuestionOption;
+import fpt.edugen_be.entity.Skill;
 import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.enums.QuestionStatus;
 import fpt.edugen_be.exception.EntityValidationException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.repository.LevelRepository;
 import fpt.edugen_be.repository.OptionRepository;
+import fpt.edugen_be.repository.PassageRepository;
 import fpt.edugen_be.repository.QuestionOptionRepository;
 import fpt.edugen_be.repository.QuestionRepository;
+import fpt.edugen_be.repository.SkillRepository;
 import fpt.edugen_be.service.DashboardService;
 import fpt.edugen_be.service.GradeService;
 import fpt.edugen_be.service.LessonService;
 import fpt.edugen_be.service.LevelService;
+import fpt.edugen_be.service.PassageService;
 import fpt.edugen_be.service.QuestionService;
 import fpt.edugen_be.specification.QuestionSpecification;
 import lombok.RequiredArgsConstructor;
@@ -50,9 +56,12 @@ public class QuestionServiceImpl implements QuestionService {
     private final OptionRepository optionRepository;
     private final QuestionOptionRepository questionOptionRepository;
     private final LevelRepository levelRepository;
+    private final PassageRepository passageRepository;
+    private final SkillRepository skillRepository;
     private final LevelService levelService;
     private final GradeService gradeService;
     private final LessonService lessonService;
+    private final PassageService passageService;
 
     
     @Lazy
@@ -79,10 +88,11 @@ public class QuestionServiceImpl implements QuestionService {
                                                           Long lessonId,
                                                           Long levelId,
                                                           String questionType,
+                                                          String status,
                                                           Pageable pageable) {
         log.info(QuestionConstant.LOG_INFO_SEARCHING_QUESTIONS, keyword, gradeId, topicId, lessonId, levelId, questionType);
 
-        Specification<QuestionEntity> spec = buildSearchSpecification(keyword, gradeId, topicId, lessonId, levelId, questionType);
+        Specification<QuestionEntity> spec = buildSearchSpecification(keyword, gradeId, topicId, lessonId, levelId, questionType, status);
 
         Page<QuestionEntity> questionPage = questionRepository.findAll(spec, pageable);
 
@@ -104,7 +114,8 @@ public class QuestionServiceImpl implements QuestionService {
                                                                    Long topicId,
                                                                    Long lessonId,
                                                                    Long levelId,
-                                                                   String questionType) {
+                                                                   String questionType,
+                                                                   String status) {
         Specification<QuestionEntity> spec = QuestionSpecification.notDeleted();
 
         Specification<QuestionEntity> keywordSpec = QuestionSpecification.hasKeyword(keyword);
@@ -140,6 +151,18 @@ public class QuestionServiceImpl implements QuestionService {
             }
         }
 
+        if (status != null && !status.isBlank()) {
+            try {
+                QuestionStatus questionStatus = QuestionStatus.valueOf(status.toUpperCase());
+                Specification<QuestionEntity> statusSpec = QuestionSpecification.hasStatus(questionStatus);
+                if (statusSpec != null) {
+                    spec = spec.and(statusSpec);
+                }
+            } catch (IllegalArgumentException e) {
+                log.warn("Invalid status value: {}", status);
+            }
+        }
+
         return spec;
     }
 
@@ -169,6 +192,13 @@ public class QuestionServiceImpl implements QuestionService {
             questionEntity.setLesson(lesson);
         }
         
+        // Set passage nếu có passageId (cho câu hỏi theo bài đọc)
+        if (creationQuestionRequest.getPassageId() != null) {
+            Passage passage = passageRepository.findById(creationQuestionRequest.getPassageId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Passage not found with id: " + creationQuestionRequest.getPassageId()));
+            questionEntity.setPassage(passage);
+        }
+        
         // Set search field for searching - use questionText only
         String searchText = (creationQuestionRequest.getQuestionText() != null ? creationQuestionRequest.getQuestionText() : "");
         questionEntity.setSearch(searchText.trim().toLowerCase());
@@ -176,6 +206,104 @@ public class QuestionServiceImpl implements QuestionService {
         // Set default values
         questionEntity.setDeleted(false);
         questionEntity.setActive(true);
+        questionEntity.setStatus(QuestionStatus.APPROVED); // Câu hỏi thủ công mặc định đã duyệt
+
+        // Lưu question trước
+        QuestionEntity savedQuestion = questionRepository.save(questionEntity);
+        
+        log.info(QuestionConstant.LOG_SUCCESS_CREATE_QUESTION, savedQuestion.getQuestionId());
+
+        // Xử lý quan hệ n-n với Option: Tạo OptionEntity và QuestionOption
+        if (creationQuestionRequest.getCreationOptionRequests() != null && 
+            !creationQuestionRequest.getCreationOptionRequests().isEmpty()) {
+            
+            List<QuestionOption> questionOptions = new ArrayList<>();
+            int orderIndex = 0;
+            
+            for (var optionRequest : creationQuestionRequest.getCreationOptionRequests()) {
+                // Tạo OptionEntity và set các field trực tiếp
+                OptionEntity optionEntity = OptionEntity.builder()
+                        .optionText(optionRequest.getOptionText())
+                        .explanationOption(optionRequest.getExplanationOption())
+                        .isCorrect(Objects.requireNonNullElse(optionRequest.getIsCorrect(), false))
+                        .orderIndex(orderIndex)
+                        .build();
+                optionEntity.setDeleted(false);
+                optionEntity.setActive(true);
+                OptionEntity savedOption = optionRepository.save(optionEntity);
+
+                // Tạo QuestionOption join entity
+                QuestionOption questionOption = QuestionOption.builder()
+                        .question(savedQuestion)
+                        .option(savedOption)
+                        .orderIndex(orderIndex)
+                        .build();
+                questionOption.setDeleted(false);
+                questionOption.setActive(true);
+                
+                questionOptions.add(questionOption);
+                orderIndex++;
+            }
+            
+            questionOptionRepository.saveAll(questionOptions);
+        }
+
+        log.info(QuestionConstant.LOG_INFO_CREATING_QUESTION);
+        dashboardService.triggerDashboardUpdate();
+        return true;
+    }
+
+    @Override
+    public boolean addQuestionFromAI(CreationQuestionRequest creationQuestionRequest) {
+        // Tạo QuestionEntity và set các field trực tiếp
+        // Lưu ý: Phải set status = PENDING_APPROVAL ngay từ đầu để override @Builder.Default
+        QuestionEntity questionEntity = QuestionEntity.builder()
+                .questionText(creationQuestionRequest.getQuestionText())
+                .explanationText(creationQuestionRequest.getExplanationText())
+                .imgUrl(creationQuestionRequest.getImgUrl())
+                .status(QuestionStatus.PENDING_APPROVAL) // Set status ngay từ builder để override default
+                .build();
+
+        //Kiểm tra các thuộc tính quan trọng
+        Level level = findLevelById(creationQuestionRequest.getLevelId());
+        questionEntity.setLevel(level);
+        questionEntity.setQuestionType(validateQuestionType(creationQuestionRequest.getQuestionType()));
+        
+        // Set skill (bắt buộc)
+        if (creationQuestionRequest.getSkillId() == null) {
+            throw new IllegalArgumentException("skillId is required");
+        }
+        Skill skill = skillRepository.findById(creationQuestionRequest.getSkillId())
+                .orElseThrow(() -> new ResourceNotFoundException("Skill not found with id: " + creationQuestionRequest.getSkillId()));
+        questionEntity.setSkill(skill);
+        
+        // Set grade nếu có gradeId
+        if (creationQuestionRequest.getGradeId() != null) {
+            Grade grade = gradeService.getGradeEntityById(creationQuestionRequest.getGradeId());
+            questionEntity.setGrade(grade);
+        }
+        
+        // Set lesson nếu có lessonId
+        if (creationQuestionRequest.getLessonId() != null) {
+            Lesson lesson = lessonService.getLessonEntityById(creationQuestionRequest.getLessonId());
+            questionEntity.setLesson(lesson);
+        }
+        
+        // Set passage nếu có passageId (cho câu hỏi theo bài đọc)
+        if (creationQuestionRequest.getPassageId() != null) {
+            Passage passage = passageRepository.findById(creationQuestionRequest.getPassageId())
+                    .orElseThrow(() -> new ResourceNotFoundException("Passage not found with id: " + creationQuestionRequest.getPassageId()));
+            questionEntity.setPassage(passage);
+        }
+        
+        // Set search field for searching - use questionText only
+        String searchText = (creationQuestionRequest.getQuestionText() != null ? creationQuestionRequest.getQuestionText() : "");
+        questionEntity.setSearch(searchText.trim().toLowerCase());
+
+        // Set default values - Câu hỏi từ AI cần chờ duyệt
+        questionEntity.setDeleted(false);
+        questionEntity.setActive(true);
+        // Status đã được set trong builder (PENDING_APPROVAL), không cần set lại
 
         // Lưu question trước
         QuestionEntity savedQuestion = questionRepository.save(questionEntity);
@@ -339,6 +467,38 @@ public class QuestionServiceImpl implements QuestionService {
     }
 
     @Override
+    public boolean approveQuestion(Long id) {
+        QuestionEntity questionEntity = getQuestion(id);
+        
+        if (questionEntity.getStatus() != QuestionStatus.PENDING_APPROVAL) {
+            throw new IllegalStateException("Chỉ có thể duyệt câu hỏi đang ở trạng thái chờ duyệt");
+        }
+        
+        questionEntity.setStatus(QuestionStatus.APPROVED);
+        questionRepository.save(questionEntity);
+        
+        log.info("Question {} approved", id);
+        dashboardService.triggerDashboardUpdate();
+        return true;
+    }
+
+    @Override
+    public boolean rejectQuestion(Long id) {
+        QuestionEntity questionEntity = getQuestion(id);
+        
+        if (questionEntity.getStatus() != QuestionStatus.PENDING_APPROVAL) {
+            throw new IllegalStateException("Chỉ có thể từ chối câu hỏi đang ở trạng thái chờ duyệt");
+        }
+        
+        questionEntity.setStatus(QuestionStatus.REJECTED);
+        questionRepository.save(questionEntity);
+        
+        log.info("Question {} rejected", id);
+        dashboardService.triggerDashboardUpdate();
+        return true;
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public long getTotalQuestions() {
         return questionRepository.findAll().stream()
@@ -378,6 +538,7 @@ public class QuestionServiceImpl implements QuestionService {
                 .imgUrl(questionEntity.getImgUrl())
                 .isDeleted(questionEntity.isDeleted())
                 .isActive(questionEntity.isActive())
+                .status(questionEntity.getStatus())
                 .createdAt(questionEntity.getCreatedAt())
                 .updatedAt(questionEntity.getUpdatedAt())
                 .build();
@@ -402,6 +563,24 @@ public class QuestionServiceImpl implements QuestionService {
         if (questionEntity.getLesson() != null) {
             questionResponse.setLessonId(questionEntity.getLesson().getId());
             questionResponse.setLessonName(questionEntity.getLesson().getLessonName());
+        }
+
+        // Map Skill entity sang skillId và skillName (lấy từ QuestionEntity trực tiếp hoặc từ Passage)
+        if (questionEntity.getSkill() != null) {
+            questionResponse.setSkillId(questionEntity.getSkill().getId());
+            questionResponse.setSkillName(questionEntity.getSkill().getName());
+        } else if (questionEntity.getPassage() != null && questionEntity.getPassage().getSkill() != null) {
+            // Fallback: lấy từ Passage nếu QuestionEntity không có skill (cho backward compatibility)
+            questionResponse.setSkillId(questionEntity.getPassage().getSkill().getId());
+            questionResponse.setSkillName(questionEntity.getPassage().getSkill().getName());
+        }
+
+        // Map Passage entity sang passageId, passageTitle, passageContent
+        if (questionEntity.getPassage() != null) {
+            Passage passage = questionEntity.getPassage();
+            questionResponse.setPassageId(passage.getId());
+            questionResponse.setPassageTitle(passage.getTitle());
+            questionResponse.setPassageContent(passage.getContent());
         }
 
         // Lấy options từ quan hệ n-n thông qua QuestionOption

@@ -32,5 +32,10 @@ public class CreationQuestionRequest {
 
     Long lessonId; // ID của Lesson entity (optional)
 
+    @NotNull(message = "Kỹ năng không được để trống")
+    Long skillId; // ID của Skill entity (bắt buộc)
+
+    Long passageId; // ID của Passage entity (optional) - chỉ dùng khi tạo câu hỏi cho bài đọc
+
     List<CreationOptionRequest> creationOptionRequests;
 }

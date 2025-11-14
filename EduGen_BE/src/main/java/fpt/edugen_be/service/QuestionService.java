@@ -17,10 +17,14 @@ public interface QuestionService {
                                                    Long lessonId,
                                                    Long levelId,
                                                    String questionType,
+                                                   String status, // Filter theo status: PENDING_APPROVAL, APPROVED, REJECTED
                                                    Pageable pageable);
     boolean addQuestion(CreationQuestionRequest request);
+    boolean addQuestionFromAI(CreationQuestionRequest request); // Tạo câu hỏi từ AI, status = PENDING_APPROVAL
     boolean updateQuestion(Long id, UpdationQuestionRequest request);
     boolean deleteQuestion(Long id);
     boolean restoreQuestion(Long id);
+    boolean approveQuestion(Long id); // Duyệt câu hỏi AI (PENDING_APPROVAL -> APPROVED)
+    boolean rejectQuestion(Long id); // Từ chối câu hỏi AI (PENDING_APPROVAL -> REJECTED)
     long getTotalQuestions();
 }

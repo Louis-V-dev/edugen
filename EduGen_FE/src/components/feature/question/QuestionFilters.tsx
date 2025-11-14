@@ -2,7 +2,12 @@ import { useEffect, useState } from 'react';
 import { Filter, RotateCw, Search } from 'lucide-react';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
-import type { QuestionFilters as FilterType, LevelResponse, QuestionTypeDetail } from '../../../types';
+import type {
+  QuestionFilters as FilterType,
+  LevelResponse,
+  LessonResponse,
+  QuestionTypeDetail,
+} from '../../../types';
 
 interface QuestionFiltersProps {
   filters: FilterType;
@@ -11,6 +16,8 @@ interface QuestionFiltersProps {
   searchKeyword: string;
   questionLevels: LevelResponse[];
   questionTypeDetails: QuestionTypeDetail[];
+  lessons?: LessonResponse[];
+  isLessonLoading?: boolean;
 }
 
 export const QuestionFilters = ({
@@ -20,6 +27,8 @@ export const QuestionFilters = ({
   searchKeyword,
   questionLevels,
   questionTypeDetails,
+  lessons = [],
+  isLessonLoading = false,
 }: QuestionFiltersProps) => {
   const [localKeyword, setLocalKeyword] = useState(searchKeyword);
   const [localFilters, setLocalFilters] = useState<FilterType>(filters);
@@ -122,6 +131,32 @@ export const QuestionFilters = ({
             </select>
           </div>
         )}
+
+        {/* Lesson Filter */}
+        <div>
+          <label className="block text-sm font-medium text-gray-700 mb-2">
+            Bài học
+          </label>
+          <select
+            value={localFilters.lessonId || ''}
+            onChange={(e) => handleFilterChange('lessonId', e.target.value ? Number(e.target.value) : undefined)}
+            className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+            disabled={isLessonLoading || lessons.length === 0}
+          >
+            <option value="">Tất cả</option>
+            {lessons.map((lesson) => (
+              <option key={lesson.id} value={lesson.id}>
+                {lesson.lessonName}
+              </option>
+            ))}
+          </select>
+          {!isLessonLoading && lessons.length === 0 && (
+            <p className="mt-1 text-xs text-gray-500">Chưa có bài học phù hợp với khối lớp này</p>
+          )}
+          {isLessonLoading && (
+            <p className="mt-1 text-xs text-gray-500">Đang tải danh sách bài học...</p>
+          )}
+        </div>
       </div>
     </form>
   );
