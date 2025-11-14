@@ -38,7 +38,7 @@ spring:
     defer-datasource-initialization: true
   ai:
     openai:
-      api-key: ${GEMINI_API_KEY}
+      api-key: ${GEMINI_API_KEY:}
       chat:
         base-url: https://generativelanguage.googleapis.com
         completions-path: /v1beta/openai/chat/completions
@@ -56,3 +56,25 @@ server:
 app:
   data-sample:
     enabled: ${DATA_SAMPLE_ENABLED:true} # Set to false to disable automatic data sample creation
+  frontend:
+    url: ${FRONTEND_URL:http://localhost:3000} # Frontend URL for redirects
+
+# Payment Configuration
+payment:
+  vnpay:
+    tmn-code: ${VNPAY_TMN_CODE:test_tmn_code}
+    hash-secret: ${VNPAY_HASH_SECRET:test_hash_secret}
+    url: ${VNPAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    return-url: ${VNPAY_RETURN_URL:{baseUrl}/api/wallet/payment-callback}
+    version: ${VNPAY_VERSION:2.1.0}
+    command: ${VNPAY_COMMAND:pay}
+    order-type: ${VNPAY_ORDER_TYPE:other}
+    curr-code: ${VNPAY_CURR_CODE:VND}
+    locale: ${VNPAY_LOCALE:vn}
+    timezone: ${VNPAY_TIMEZONE:Etc/GMT+7}
+    default-ip: ${VNPAY_DEFAULT_IP:127.0.0.1}
+    success-response-code: ${VNPAY_SUCCESS_RESPONSE_CODE:00}
+    error-messages:
+      create-payment-url: ${VNPAY_ERROR_CREATE_PAYMENT_URL:Lỗi khi tạo URL thanh toán VNPay}
+      create-hash: ${VNPAY_ERROR_CREATE_HASH:Không thể tạo hash}
+      create-signature: ${VNPAY_ERROR_CREATE_SIGNATURE:Lỗi khi tạo chữ ký HMAC-SHA512}

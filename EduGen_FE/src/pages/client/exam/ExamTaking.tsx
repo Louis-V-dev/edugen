@@ -3,7 +3,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Clock, Lock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
-import { RichTextEditor } from '../../../components/common/RichTextEditor';
 
 // Hardcoded data - không gọi API
 const HARDCODED_EXAM = {
@@ -530,16 +529,17 @@ export const ExamTaking: React.FC = () => {
                               </div>
                             ) : (
                               <div className="space-y-2">
-                                <RichTextEditor
+                                <textarea
                                   value={(() => {
                                     const answer = answers[question.id];
                                     return typeof answer === 'string' ? answer : '';
                                   })()}
-                                  onChange={(value) => {
-                                    handleAnswerChange(question.id, value);
+                                  onChange={(e) => {
+                                    handleAnswerChange(question.id, e.target.value);
                                   }}
                                   placeholder="Viết bài tại đây..."
-                                  minHeight="300px"
+                                  rows={12}
+                                  className="w-full border border-gray-300 rounded-lg px-4 py-3 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-transparent resize-y min-h-[300px]"
                                 />
                               </div>
                             )}

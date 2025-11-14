@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { RefreshCcw, Coins, Zap, ShoppingCart } from 'lucide-react';
+import { RefreshCcw, Coins, Zap, CreditCard } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
@@ -7,6 +7,7 @@ import { useWallet } from '../../../hooks/useWallet';
 import { useAuthStore } from '../../../store/useAuthStore';
 import type { WalletTransaction } from '../../../types';
 import { notify } from '../../../components/common/Toast';
+import { useSearchParams } from 'react-router-dom';
 
 export const WalletManagement = () => {
   const {
@@ -14,7 +15,7 @@ export const WalletManagement = () => {
     transactions,
     fetchMyWallet,
     exchangePoints,
-    purchaseTokens,
+    createPayment,
     fetchTransactionHistory,
     isLoading,
     error,
@@ -30,6 +31,7 @@ export const WalletManagement = () => {
   const userRole = useAuthStore((state) => state.user?.role);
   const isStudent = userRole === 'STUDENT';
   const isTeacher = userRole === 'TEACHER';
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isExchangeModalOpen, setIsExchangeModalOpen] = useState(false);
@@ -40,10 +42,40 @@ export const WalletManagement = () => {
   const [isExchanging, setIsExchanging] = useState(false);
   const [isPurchasing, setIsPurchasing] = useState(false);
 
+  // Giá token: 1,500 VNĐ/token (Option 2)
+  const TOKEN_PRICE_VND = 1500;
+
+  // Tính số tiền tự động từ số token
+  const calculateAmount = (tokens: number): number => {
+    return tokens * TOKEN_PRICE_VND;
+  };
+
   useEffect(() => {
     fetchMyWallet();
     fetchTransactionHistory(0, 10);
   }, [fetchMyWallet, fetchTransactionHistory]);
+
+  // Xử lý callback từ VNPay
+  useEffect(() => {
+    const paymentStatus = searchParams.get('payment');
+    if (paymentStatus === 'success') {
+      notify.success('Thanh toán thành công! Token đã được nạp vào ví.');
+      setSearchParams({});
+      fetchMyWallet();
+      fetchTransactionHistory(page, size);
+    } else if (paymentStatus === 'failed') {
+      notify.error('Thanh toán thất bại. Vui lòng thử lại.');
+      setSearchParams({});
+    } else if (paymentStatus === 'cancelled') {
+      notify.info('Bạn đã hủy thanh toán. Vui lòng thử lại nếu muốn mua token.');
+      setSearchParams({});
+      // Tự động mở lại modal nhập số token
+      setIsPurchaseModalOpen(true);
+    } else if (paymentStatus === 'error') {
+      notify.error('Có lỗi xảy ra trong quá trình thanh toán.');
+      setSearchParams({});
+    }
+  }, [searchParams, setSearchParams, fetchMyWallet, fetchTransactionHistory, page, size]);
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
@@ -90,16 +122,28 @@ export const WalletManagement = () => {
       return;
     }
 
+    // Tự động tính số tiền từ số token
+    const amount = calculateAmount(tokens);
+    if (amount < 1000) {
+      notify.error('Số tiền tối thiểu là 1,000 VNĐ (tối thiểu 1 token)');
+      return;
+    }
+
     setIsPurchasing(true);
     try {
-      const response = await purchaseTokens(tokens, purchaseDescription || undefined);
-      if (response.success) {
-        setIsPurchaseModalOpen(false);
-        setPurchaseAmount('');
-        setPurchaseDescription('');
-        await fetchMyWallet();
-        await fetchTransactionHistory(page, size);
+      const response = await createPayment(tokens, amount, purchaseDescription || undefined);
+      if (response.success && response.data?.paymentUrl) {
+        // Redirect đến VNPay
+        window.location.href = response.data.paymentUrl;
+      } else {
+        // Nếu không có paymentUrl, hiển thị lỗi
+        const errorMessage = response.error || 'Không thể tạo đơn hàng thanh toán. Vui lòng thử lại.';
+        notify.error(errorMessage);
       }
+    } catch (error: any) {
+      console.error('Error creating payment:', error);
+      const errorMessage = error?.response?.data?.message || error?.message || 'Có lỗi xảy ra khi tạo đơn hàng thanh toán. Vui lòng thử lại.';
+      notify.error(errorMessage);
     } finally {
       setIsPurchasing(false);
     }
@@ -245,7 +289,7 @@ export const WalletManagement = () => {
             <div>
               <h3 className="text-lg font-semibold text-gray-900">Mua token AI</h3>
               <p className="text-sm text-gray-600 mt-1">
-                Mua token AI để sử dụng các tính năng AI
+                Thanh toán qua VNPay để mua token AI
               </p>
             </div>
             <Button
@@ -253,8 +297,8 @@ export const WalletManagement = () => {
               onClick={() => setIsPurchaseModalOpen(true)}
               className="flex items-center gap-2"
             >
-              <ShoppingCart className="w-4 h-4" />
-              Mua token
+              <CreditCard className="w-4 h-4" />
+              Mua token qua VNPay
             </Button>
           </div>
         </Card>
@@ -317,7 +361,7 @@ export const WalletManagement = () => {
         </div>
       )}
 
-      {/* Purchase Tokens Modal - Only for Teachers */}
+      {/* Purchase Tokens Modal - Only for Teachers (VNPay only) */}
       {isPurchaseModalOpen && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
           <Card className="w-full max-w-md">
@@ -328,9 +372,20 @@ export const WalletManagement = () => {
                   Token hiện có: <span className="font-semibold">{wallet?.aiTokens.toLocaleString('vi-VN')} token</span>
                 </p>
                 <p className="text-sm text-gray-600 mb-4">
-                  Nhập số lượng token bạn muốn mua
+                  Thanh toán qua VNPay để mua token AI
                 </p>
               </div>
+
+              <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                <div className="flex items-center gap-2 mb-2">
+                  <CreditCard className="w-5 h-5 text-blue-600" />
+                  <span className="text-sm font-semibold text-blue-900">Thanh toán qua VNPay</span>
+                </div>
+                <p className="text-xs text-blue-700">
+                  Giáo viên bắt buộc phải thanh toán qua VNPay để mua token
+                </p>
+              </div>
+
               <Input
                 type="number"
                 label="Số token muốn mua"
@@ -339,6 +394,19 @@ export const WalletManagement = () => {
                 onChange={(e) => setPurchaseAmount(e.target.value)}
                 min={1}
               />
+
+              {/* Hiển thị số tiền tự động tính */}
+              {purchaseAmount && !isNaN(parseInt(purchaseAmount)) && parseInt(purchaseAmount) > 0 && (
+                <div className="bg-blue-50 p-3 rounded-lg border border-blue-200">
+                  <p className="text-sm text-gray-700">
+                    Giá: <span className="font-semibold text-blue-600">{TOKEN_PRICE_VND.toLocaleString('vi-VN')} VNĐ/token</span>
+                  </p>
+                  <p className="text-sm text-gray-700 mt-1">
+                    Tổng tiền: <span className="font-semibold text-blue-600 text-lg">{calculateAmount(parseInt(purchaseAmount)).toLocaleString('vi-VN')} VNĐ</span>
+                  </p>
+                </div>
+              )}
+
               <Input
                 type="text"
                 label="Mô tả (tùy chọn)"
@@ -346,6 +414,18 @@ export const WalletManagement = () => {
                 value={purchaseDescription}
                 onChange={(e) => setPurchaseDescription(e.target.value)}
               />
+
+              {purchaseAmount && !isNaN(parseInt(purchaseAmount)) && parseInt(purchaseAmount) > 0 && (
+                <div className="bg-green-50 p-3 rounded-lg border border-green-200">
+                  <p className="text-sm text-gray-700">
+                    Bạn sẽ mua: <span className="font-semibold text-green-600">{purchaseAmount} token</span>
+                  </p>
+                  <p className="text-sm text-gray-700 mt-1">
+                    Số tiền: <span className="font-semibold text-green-600">{calculateAmount(parseInt(purchaseAmount)).toLocaleString('vi-VN')} VNĐ</span>
+                  </p>
+                </div>
+              )}
+
               <div className="flex gap-3 justify-end">
                 <Button
                   variant="outline"
@@ -362,9 +442,14 @@ export const WalletManagement = () => {
                   variant="primary"
                   onClick={handlePurchase}
                   loading={isPurchasing}
-                  disabled={!purchaseAmount || parseInt(purchaseAmount) < 1}
+                  disabled={
+                    !purchaseAmount || 
+                    parseInt(purchaseAmount) < 1
+                  }
+                  className="flex items-center gap-2"
                 >
-                  Xác nhận
+                  <CreditCard className="w-4 h-4" />
+                  Thanh toán VNPay
                 </Button>
               </div>
             </div>
