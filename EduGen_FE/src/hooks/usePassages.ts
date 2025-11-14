@@ -8,11 +8,11 @@ export const usePassages = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const fetchPassages = useCallback(async (skillId?: number) => {
+  const fetchPassages = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const response = await passageService.getPassages(skillId ? { skillId } : undefined);
+      const response = await passageService.getPassages();
       // Response is already ApiResponse<Passage[]>, so data field contains the array
       const items = response.data ?? [];
       setPassages(items);

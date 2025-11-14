@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { X, Search, RefreshCcw, BookOpen } from 'lucide-react';
+import { X, Search, RefreshCcw, BookOpen, Eye } from 'lucide-react';
 import { Button } from '../../common/Button';
+import { QuestionDetailModal } from '../../common/QuestionDetailModal';
 import type { Question } from '../../../types';
 import { questionService, type PageResponse } from '../../../services/questionService';
 import { formatQuestionText } from '../../../utils/questionUtils';
@@ -38,6 +39,8 @@ export const QuestionBankPickerModal: React.FC<QuestionBankPickerModalProps> = (
   const [isLoading, setIsLoading] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedQuestionId, setSelectedQuestionId] = useState<number | null>(null);
+  const [isDetailModalOpen, setIsDetailModalOpen] = useState(false);
 
   const canQuery = useMemo(() => Boolean(gradeId && lessonId), [gradeId, lessonId]);
 
@@ -124,7 +127,13 @@ export const QuestionBankPickerModal: React.FC<QuestionBankPickerModalProps> = (
     if (!questionId) {
       return;
     }
-    window.open(`/admin/questions?focus=${questionId}`, '_blank', 'noopener');
+    setSelectedQuestionId(questionId);
+    setIsDetailModalOpen(true);
+  };
+
+  const handleCloseDetailModal = () => {
+    setIsDetailModalOpen(false);
+    setSelectedQuestionId(null);
   };
 
   const handleChooseQuestion = (question: Question) => {
@@ -251,6 +260,7 @@ export const QuestionBankPickerModal: React.FC<QuestionBankPickerModalProps> = (
                         size="sm"
                         onClick={() => handleOpenQuestionDetail(question.questionId)}
                       >
+                        <Eye className="mr-2 h-4 w-4" />
                         Xem chi tiết
                       </Button>
                       <Button
@@ -284,6 +294,13 @@ export const QuestionBankPickerModal: React.FC<QuestionBankPickerModalProps> = (
           </div>
         )}
       </div>
+
+      {/* Question Detail Modal */}
+      <QuestionDetailModal
+        isOpen={isDetailModalOpen}
+        onClose={handleCloseDetailModal}
+        questionId={selectedQuestionId}
+      />
     </div>
   );
 };

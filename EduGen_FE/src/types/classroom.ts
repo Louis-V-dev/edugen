@@ -1,6 +1,7 @@
 export interface ClassroomResponse {
   id: number;
   name: string;
+  teacherName?: string | null;
   gradeId: number | null;
   gradeName: string | null;
   maxStudents: number | null;

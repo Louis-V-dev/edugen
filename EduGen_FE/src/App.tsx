@@ -5,6 +5,9 @@ import { AdminLayout } from './components/layout/AdminLayout';
 import { AdminRoutes, ClientRoutes } from './routes';
 
 import { LoginPage } from './pages/admin/login/Login';
+import AdminForgotPassword from './pages/admin/account/ForgotPassword';
+import AdminVerifyOtp from './pages/admin/account/VerifyOtp';
+import AdminResetPassword from './pages/admin/account/ResetPassword';
 import { AuthProvider } from './context/AuthContext.tsx';
 
 import { ThemeProvider, createTheme } from '@mui/material/styles';
@@ -69,6 +72,9 @@ function App() {
             <Route path="/*" element={<ClientLayout />} />
 
             <Route path="/admin/login" element={<LoginPage />} />
+            <Route path="/admin/forgot-password" element={<AdminForgotPassword />} />
+            <Route path="/admin/verify-otp" element={<AdminVerifyOtp />} />
+            <Route path="/admin/reset-password" element={<AdminResetPassword />} />
 
             <Route
               path="/admin"

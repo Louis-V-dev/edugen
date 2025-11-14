@@ -1,6 +1,7 @@
 package fpt.edugen_be.repository;
 
 import fpt.edugen_be.entity.ClassEnrollment;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +13,7 @@ public interface ClassEnrollmentRepository extends JpaRepository<ClassEnrollment
 
     Optional<ClassEnrollment> findByClassroom_IdAndStudent_Id(Long classroomId, Long studentId);
 
+    @EntityGraph(attributePaths = {"classroom"})
     List<ClassEnrollment> findByStudent_IdAndIsDeletedFalse(Long studentId);
 
     List<ClassEnrollment> findByClassroom_IdAndIsDeletedFalse(Long classroomId);

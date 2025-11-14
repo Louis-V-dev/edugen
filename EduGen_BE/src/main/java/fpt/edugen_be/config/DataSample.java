@@ -70,7 +70,7 @@ public class DataSample implements CommandLineRunner {
         addTopicsAndLessons();
         addMatrices();
         addMatrixDetails();
-//        addSampleQuestions();
+        addSampleQuestions();
         addSettings();
     }
 
@@ -1008,6 +1008,14 @@ public class DataSample implements CommandLineRunner {
                     {"Viết văn bản nghị luận phân tích nội dung và nghệ thuật của một tác phẩm tự sự hoặc tác phẩm kịch", ""}
                 });
 
+        createTopicWithLessons(grade10, semester2, 9, "Đời sống học đường hiện đại (Văn bản thông tin)", 8,
+                new String[][] {
+                    {"Nhận diện và ứng phó với bắt nạt học đường", "(Văn bản thông tin)"},
+                    {"Ứng xử văn minh trên mạng xã hội", "(Bài đọc thực tế)"},
+                    {"Cân bằng cảm xúc tuổi vị thành niên", "(Chuyên đề trải nghiệm)"},
+                    {"Viết nhật kí phản hồi về một vấn đề học đường", ""}
+                });
+
         log.info("Topics and Lessons created for Grade 10");
     }
 
@@ -1077,6 +1085,15 @@ public class DataSample implements CommandLineRunner {
                     {"Tú Uyên gặp Giáng Kiều (Trích Bích Câu kì ngộ – Vũ Quốc Trân)", ""},
                     {"Người ngồi đợi trước hiên nhà (Huỳnh Như Phương)", ""},
                     {"Thực hành tiếng Việt", ""}
+                });
+
+        createTopicWithLessons(grade11, semester1, 4, "Gia đình và sức khỏe tinh thần (Văn bản thông tin)", 12,
+                new String[][] {
+                    {"Đối thoại trong gia đình hiện đại", "(Bài đọc thực tế)"},
+                    {"Thấu hiểu cảm xúc tuổi vị thành niên", "(Văn bản thông tin)"},
+                    {"Tìm kiếm sự trợ giúp khi gặp khủng hoảng tâm lý", "(Chuyên đề trải nghiệm)"},
+                    {"Viết bài nghị luận về vấn đề sức khỏe tinh thần", ""},
+                    {"Thảo luận nhóm về xây dựng gia đình hạnh phúc", ""}
                 });
 
         // HỌC KỲ 2 - Lớp 11
@@ -1181,6 +1198,15 @@ public class DataSample implements CommandLineRunner {
                     {"Thực hành tiếng Việt", ""},
                     {"Trên đỉnh non Tản (Nguyễn Tuân)", ""},
                     {"Viết bài văn nghị luận so sánh, đánh giá hai tác phẩm truyện, kí hoặc kịch", ""}
+                });
+
+        createTopicWithLessons(grade12, semester1, 4, "Những vấn đề xã hội đương đại (Văn bản thông tin)", 12,
+                new String[][] {
+                    {"Giữ gìn bản sắc trong gia đình hiện đại", "(Văn bản thông tin)"},
+                    {"Áp lực tâm lý trước ngưỡng cửa đại học", "(Bài đọc thực tế)"},
+                    {"Ứng xử với tin giả và khủng hoảng truyền thông", "(Chuyên đề truyền thông)"},
+                    {"Viết bài nghị luận về một vấn đề xã hội đương đại", ""},
+                    {"Tọa đàm: Trách nhiệm công dân trẻ với cộng đồng", ""}
                 });
 
         // HỌC KỲ 2 - Lớp 12
@@ -1519,6 +1545,9 @@ public class DataSample implements CommandLineRunner {
             return;
         }
 
+        Map<Long, Grade> gradeCache = gradeRepository.findAll().stream()
+                .collect(Collectors.toMap(Grade::getGradeId, grade -> grade));
+
         Map<String, Level> levelsByName = levelRepository.findAll().stream()
                 .collect(Collectors.toMap(Level::getName, level -> level, (existing, replacement) -> existing));
 
@@ -1532,6 +1561,21 @@ public class DataSample implements CommandLineRunner {
             return;
         }
 
+        // Lấy skills từ repository
+        Skill readingSkill = skillRepository.findAll().stream()
+                .filter(s -> "READING".equals(s.getName()))
+                .findFirst()
+                .orElse(null);
+        Skill writingSkill = skillRepository.findAll().stream()
+                .filter(s -> "WRITING".equals(s.getName()))
+                .findFirst()
+                .orElse(null);
+
+        if (readingSkill == null || writingSkill == null) {
+            log.warn("Missing required skills (READING or WRITING) to seed sample questions");
+            return;
+        }
+
         Optional<Account> adminAccount = accountRepository.findByUsername(adminUsername);
         Account creator = adminAccount.orElseGet(() ->
                 accountRepository.findAll().stream().findFirst().orElse(null));
@@ -1541,102 +1585,135 @@ public class DataSample implements CommandLineRunner {
             return;
         }
 
-        List<Level> levelPattern = List.of(
-                nhanBiet,
-                nhanBiet,
-                thongHieu,
-                thongHieu,
-                vanDung,
-                vanDung,
-                vanDungCao,
-                nhanBiet,
-                thongHieu,
-                vanDungCao
-        );
-
         int totalQuestions = 0;
 
         for (Lesson lesson : lessons) {
+            Grade gradeRef = resolveLessonGrade(lesson);
+            if (gradeRef == null || gradeRef.getGradeId() == null) {
+                continue;
+            }
+            Grade gradeEntity = gradeCache.getOrDefault(gradeRef.getGradeId(), gradeRef);
+            String gradeLabel = Optional.ofNullable(gradeEntity.getGradeName()).orElse("Khối không xác định");
             String lessonName = Optional.ofNullable(lesson.getLessonName()).orElse("Bài học không tên");
-            Grade gradeRef = null;
-            Long gradeId = null;
-            if (lesson.getGrade() != null) {
-                gradeRef = lesson.getGrade();
-                gradeId = gradeRef.getGradeId();
-            } else if (lesson.getTopic() != null && lesson.getTopic().getGrade() != null) {
-                gradeRef = lesson.getTopic().getGrade();
-                gradeId = gradeRef.getGradeId();
-            }
-            String gradeLabel = gradeId != null ? "Khối " + gradeId : "Chung";
 
-            for (int i = 0; i < levelPattern.size(); i++) {
-                Level level = levelPattern.get(i);
-                QuestionTypeEnums questionType = i < 8 ? QuestionTypeEnums.MULTIPLE_CHOICE : QuestionTypeEnums.ESSAY;
+            // Multiple choice question (Đọc hiểu) - Skill: READING
+            QuestionEntity readingQuestion = QuestionEntity.builder()
+                    .questionType(QuestionTypeEnums.MULTIPLE_CHOICE)
+                    .questionText(String.format("[Đọc hiểu] %s - %s: Ý chính của đoạn trích là gì?", gradeLabel, lessonName))
+                    .explanationText("Chọn phương án mô tả chính xác nội dung trọng tâm của bài đọc.")
+                    .search((lessonName + " " + gradeLabel + " doc hieu").toLowerCase())
+                    .level(nhanBiet)
+                    .grade(gradeEntity)
+                    .lesson(lesson)
+                    .skill(readingSkill)
+                    .creator(creator)
+                    .build();
+            readingQuestion.setDeleted(false);
+            readingQuestion.setActive(true);
+            QuestionEntity savedReadingQuestion = questionRepository.save(readingQuestion);
+            createOptionsForQuestion(savedReadingQuestion, lessonName);
+            totalQuestions++;
 
-                String questionText = String.format(
-                        "(%s) %s - Câu hỏi %d (Mức %s)",
-                        gradeLabel,
-                        lessonName,
-                        i + 1,
-                        level.getName()
-                );
+            // Essay question (Viết) - Skill: WRITING
+            QuestionEntity writingQuestion = QuestionEntity.builder()
+                    .questionType(QuestionTypeEnums.ESSAY)
+                    .questionText(String.format("[Tự luận] %s - %s: Trình bày suy nghĩ của em về thông điệp chính của bài học.", gradeLabel, lessonName))
+                    .explanationText("Nêu rõ luận điểm, dẫn chứng sát với nội dung văn bản và liên hệ thực tế.")
+                    .search((lessonName + " " + gradeLabel + " tu luan").toLowerCase())
+                    .level(thongHieu)
+                    .grade(gradeEntity)
+                    .lesson(lesson)
+                    .skill(writingSkill)
+                    .creator(creator)
+                    .build();
+            writingQuestion.setDeleted(false);
+            writingQuestion.setActive(true);
+            questionRepository.save(writingQuestion);
+            totalQuestions++;
 
-                String searchText = (lessonName + " " + level.getName()).toLowerCase();
+            // Optional advanced reading/writing variations - Skill: READING
+            QuestionEntity appliedReadingQuestion = QuestionEntity.builder()
+                    .questionType(QuestionTypeEnums.MULTIPLE_CHOICE)
+                    .questionText(String.format("[Vận dụng] %s - %s: Chi tiết nào thể hiện rõ nhất cảm xúc của tác giả?", gradeLabel, lessonName))
+                    .explanationText("Phân tích kĩ chi tiết quan trọng, xác định cảm xúc và tác dụng nghệ thuật.")
+                    .search((lessonName + " " + gradeLabel + " phan tich doc").toLowerCase())
+                    .level(vanDung)
+                    .grade(gradeEntity)
+                    .lesson(lesson)
+                    .skill(readingSkill)
+                    .creator(creator)
+                    .build();
+            appliedReadingQuestion.setDeleted(false);
+            appliedReadingQuestion.setActive(true);
+            QuestionEntity savedAppliedReading = questionRepository.save(appliedReadingQuestion);
+            createOptionsForQuestion(savedAppliedReading, lessonName);
+            totalQuestions++;
 
-                QuestionEntity question = QuestionEntity.builder()
-                        .questionType(questionType)
-                        .questionText(questionText)
-                        .explanationText(questionType == QuestionTypeEnums.ESSAY
-                                ? "Trình bày quan điểm và dẫn chứng từ nội dung bài học."
-                                : "Chọn đáp án phù hợp nhất dựa trên kiến thức của bài học.")
-                        .search(searchText)
-                        .level(level)
-                        .grade(gradeRef)
-                        .lesson(lesson)
-                        .creator(creator)
-                        .build();
-                question.setDeleted(false);
-                question.setActive(true);
-                QuestionEntity savedQuestion = questionRepository.save(question);
-
-                if (questionType == QuestionTypeEnums.MULTIPLE_CHOICE) {
-                    List<String> optionTemplates = List.of(
-                            "Khẳng định nội dung chính của bài \"%s\".",
-                            "Nêu một chi tiết mở rộng liên quan tới bài \"%s\".",
-                            "Liên hệ kiến thức thực tế so với bài \"%s\".",
-                            "Trình bày cảm nhận cá nhân khi học bài \"%s\"."
-                    );
-
-                    for (int optionIndex = 0; optionIndex < optionTemplates.size(); optionIndex++) {
-                        String optionText = String.format(optionTemplates.get(optionIndex), lessonName);
-                        OptionEntity option = OptionEntity.builder()
-                                .optionText(optionText)
-                                .explanationOption(optionIndex == 0
-                                        ? "Đây là nội dung trọng tâm của bài học."
-                                        : "Lựa chọn mang tính tham khảo, chưa phản ánh đúng trọng tâm.")
-                                .isCorrect(optionIndex == 0)
-                                .orderIndex(optionIndex + 1)
-                                .build();
-                        option.setDeleted(false);
-                        option.setActive(true);
-                        OptionEntity savedOption = optionRepository.save(option);
-
-                        QuestionOption mapping = QuestionOption.builder()
-                                .question(savedQuestion)
-                                .option(savedOption)
-                                .orderIndex(optionIndex + 1)
-                                .build();
-                        mapping.setDeleted(false);
-                        mapping.setActive(true);
-                        questionOptionRepository.save(mapping);
-                    }
-                }
-
-                totalQuestions++;
-            }
+            // Advanced essay question (Vận dụng cao) - Skill: WRITING
+            QuestionEntity advancedEssayQuestion = QuestionEntity.builder()
+                    .questionType(QuestionTypeEnums.ESSAY)
+                    .questionText(String.format("[Vận dụng cao] %s - %s: Liên hệ giá trị bài học với vấn đề đời sống hiện nay.", gradeLabel, lessonName))
+                    .explanationText("Bài viết cần có mở bài, thân bài, kết bài; nêu rõ quan điểm và liên hệ thực tiễn.")
+                    .search((lessonName + " " + gradeLabel + " van dung cao").toLowerCase())
+                    .level(vanDungCao)
+                    .grade(gradeEntity)
+                    .lesson(lesson)
+                    .skill(writingSkill)
+                    .creator(creator)
+                    .build();
+            advancedEssayQuestion.setDeleted(false);
+            advancedEssayQuestion.setActive(true);
+            questionRepository.save(advancedEssayQuestion);
+            totalQuestions++;
         }
 
         log.info("Seeded {} sample questions across {} lessons", totalQuestions, lessons.size());
+    }
+
+    private Grade resolveLessonGrade(Lesson lesson) {
+        if (lesson.getGrade() != null) {
+            return lesson.getGrade();
+        }
+        if (lesson.getTopic() != null && lesson.getTopic().getGrade() != null) {
+            return lesson.getTopic().getGrade();
+        }
+        if (lesson.getCurriculumSemester() != null && lesson.getCurriculumSemester().getCurriculum() != null) {
+            return lesson.getCurriculumSemester().getCurriculum().getGrade();
+        }
+        return null;
+    }
+
+    private void createOptionsForQuestion(QuestionEntity question, String lessonName) {
+        List<String> optionTemplates = List.of(
+                "Nội dung chính đề cập đến %s và giá trị nhân văn của nó.",
+                "Chi tiết mang màu sắc kì ảo để tạo không khí cho bài %s.",
+                "Sự việc nhắc tới trong bài %s liên quan trực tiếp tới hiện tại.",
+                "Bài %s chủ yếu nói về cảm xúc cá nhân của tác giả trước thiên nhiên."
+        );
+
+        for (int optionIndex = 0; optionIndex < optionTemplates.size(); optionIndex++) {
+            String optionText = String.format(optionTemplates.get(optionIndex), lessonName);
+            OptionEntity option = OptionEntity.builder()
+                    .optionText(optionText)
+                    .explanationOption(optionIndex == 0
+                            ? "Đây là thông điệp trọng tâm được rút ra từ bài học."
+                            : "Chi tiết này không phản ánh đầy đủ nội dung chính.")
+                    .isCorrect(optionIndex == 0)
+                    .orderIndex(optionIndex + 1)
+                    .build();
+            option.setDeleted(false);
+            option.setActive(true);
+            OptionEntity savedOption = optionRepository.save(option);
+
+            QuestionOption mapping = QuestionOption.builder()
+                    .question(question)
+                    .option(savedOption)
+                    .orderIndex(optionIndex + 1)
+                    .build();
+            mapping.setDeleted(false);
+            mapping.setActive(true);
+            questionOptionRepository.save(mapping);
+        }
     }
 
     private void createMatrixDetailMultipleTopics(Matrix matrix, java.util.List<Topic> topics,

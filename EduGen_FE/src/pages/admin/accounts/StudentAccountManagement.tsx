@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, RefreshCcw, Edit, Trash2, X, User } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { useStudents } from '../../../hooks/useAccounts';
-import type { AccountResponse, AccountRequest, StudentRequest } from '../../../types/account';
+import type { AccountResponse, AccountRequest, AccountUpdateRequest, StudentRequest } from '../../../types/account';
 import { notify } from '../../../components/common/Toast';
 import { useAccounts } from '../../../hooks/useAccounts';
 
@@ -112,12 +112,15 @@ export const StudentAccountManagement = () => {
           setFormData({ username: '', password: '', email: '' });
         }
       } else if (editingStudent) {
-        const request: AccountRequest = {
+        const request: AccountUpdateRequest = {
           username: formData.username.trim(),
-          password: formData.password || '',
           email: formData.email.trim(),
           roleName: 'STUDENT',
         };
+        // Chỉ thêm password nếu có nhập
+        if (formData.password.trim()) {
+          request.password = formData.password.trim();
+        }
         await updateAccount(editingStudent.id, request);
         notify.success('Cập nhật tài khoản thành công!', { autoClose: 2000 });
         setIsFormOpen(false);

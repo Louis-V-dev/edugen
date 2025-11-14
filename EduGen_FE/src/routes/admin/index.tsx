@@ -14,10 +14,12 @@ import { ClassroomManagement } from "../../pages/admin/classrooms/ClassroomManag
 import { TeacherAccountManagement } from "../../pages/admin/accounts/TeacherAccountManagement";
 import { StudentAccountManagement } from "../../pages/admin/accounts/StudentAccountManagement";
 import { Profile } from "../../pages/admin/profile/Profile";
+import { EditProfile } from "../../pages/admin/profile/EditProfile";
 import { WalletManagement } from "../../pages/admin/wallet/WalletManagement";
 import { ExamManagement } from "../../pages/admin/exams/ExamManagement";
 import ExamCreatePage from "../../pages/admin/exams/ExamCreatePage";
 import { AdminWalletManagement } from "../../pages/admin/wallet/AdminWalletManagement";
+import { PassageManagement } from "../../pages/admin/passages/PassageManagement";
 
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
@@ -26,6 +28,7 @@ export const AdminRoutes: RouteObject[] = [
   { path: "lesson-plans", element: <LessonPlanManagement /> },
   { path: "topics", element: <TopicManagement /> },
   { path: "questions", element: <QuestionManagement /> },
+  { path: "passages", element: <PassageManagement /> },
   { path: "levels", element: <LevelManagement /> },
   { path: "matrices", element: <MatrixManagement /> },
   { path: "matrices/:matrixId", element: <MatrixDetailsPage /> },
@@ -38,4 +41,5 @@ export const AdminRoutes: RouteObject[] = [
   { path: "accounts/students", element: <StudentAccountManagement /> },
   { path: "wallet", element: <AdminWalletManagement /> },
   { path: "profile", element: <Profile /> },
+  { path: "profile/edit", element: <EditProfile /> },
 ];

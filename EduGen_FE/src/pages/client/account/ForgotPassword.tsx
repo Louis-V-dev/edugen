@@ -27,13 +27,28 @@ const ForgotPassword: React.FC = () => {
     try {
       setIsLoading(true);
       const response = await authService.forgotPassword(data);
+      
+      // Check response status and success flag
+      if (response.status >= 400) {
+        // Error response (4xx)
+        const errorMessage = response.data?.message || 'Không thể gửi mã OTP';
+        notify.error(errorMessage);
+        return;
+      }
+      
       if (response.data?.success) {
         notify.success(response.data.message || 'Mã OTP đã được gửi đến email của bạn.');
         // Navigate to verify OTP page with email
         navigate(`/verify-otp?email=${encodeURIComponent(data.email)}`);
+      } else {
+        // Response không thành công
+        const errorMessage = response.data?.message || 'Không thể gửi mã OTP';
+        notify.error(errorMessage);
       }
     } catch (error: any) {
-      notify.error(error.response?.data?.message || error.message || 'Không thể gửi mã OTP');
+      // Network errors or 5xx errors
+      const errorMessage = error.response?.data?.message || error.message || 'Không thể gửi mã OTP';
+      notify.error(errorMessage);
     } finally {
       setIsLoading(false);
     }

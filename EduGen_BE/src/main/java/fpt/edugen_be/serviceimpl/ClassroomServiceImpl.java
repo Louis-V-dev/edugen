@@ -373,6 +373,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         return ClassroomResponse.builder()
                 .id(classroom.getId())
                 .name(classroom.getName())
+                .teacherName(classroom.getTeacher() != null ? classroom.getTeacher().getUsername() : null)
                 .gradeId(classroom.getGrade() != null ? classroom.getGrade().getGradeId() : null)
                 .gradeName(classroom.getGrade() != null ? classroom.getGrade().getGradeName() : null)
                 .maxStudents(classroom.getMaxStudents())

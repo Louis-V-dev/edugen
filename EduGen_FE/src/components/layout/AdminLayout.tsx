@@ -20,6 +20,7 @@ import {
   User as UserIcon,
   FolderTree,
   Users,
+  FileText,
 } from "lucide-react";
 import { useAuthStore } from "../../store/useAuthStore";
 import { accountService } from "../../services/accountService";
@@ -191,6 +192,12 @@ export const AdminLayout: React.FC = () => {
       href: "/admin/questions",
       icon: HelpCircle,
       current: location.pathname.startsWith("/admin/questions"),
+    },
+    {
+      name: "Quản lý bài đọc",
+      href: "/admin/passages",
+      icon: FileText,
+      current: location.pathname.startsWith("/admin/passages"),
     },
     {
       name: "Quản lý mức độ",

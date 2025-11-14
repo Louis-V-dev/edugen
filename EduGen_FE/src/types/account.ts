@@ -13,9 +13,22 @@ export interface AccountRequest {
   roleName: string;
 }
 
+export interface AccountUpdateRequest {
+  username: string;
+  password?: string; // Optional for update
+  email: string;
+  roleName: string;
+}
+
 export interface StudentRequest {
   username: string;
   password: string;
   email: string;
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
 }
 

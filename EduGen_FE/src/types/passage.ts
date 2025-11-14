@@ -2,7 +2,9 @@ export interface Passage {
   id: number;
   title: string;
   content: string;
-  skillId?: number | null;
-  skillName?: string | null;
+  gradeId?: number | null;
+  gradeName?: string | null;
+  lessonId?: number | null;
+  lessonName?: string | null;
 }
 

@@ -1,7 +1,7 @@
 import type { ApiResponse } from '../types/api';
-import type { DashboardSummaryResponse, TimeSeriesChartResponse, ChartFilterType } from '../types/dashboard';
+import type { DashboardSummaryResponse, TimeSeriesChartResponse, ChartFilterType, StudentSubmissionResponse } from '../types/dashboard';
 import { apiClient } from './api';
-import { DASHBOARD, SUMMARY, CHARTS, LESSON_PLANS, QUESTIONS, USERS, EXAMS, CLASSROOMS, TOPICS, GRADES, CURRICULUMS, MATRICES, ACCOUNTS } from '../constants/dashboardConstant';
+import { DASHBOARD, SUMMARY, CHARTS, LESSON_PLANS, QUESTIONS, USERS, STUDENT, SUBMISSIONS, EXAMS, CLASSROOMS, TOPICS, GRADES, CURRICULUMS, MATRICES, ACCOUNTS } from '../constants/dashboardConstant';
 
 export const dashboardService = {
   /**
@@ -175,18 +175,18 @@ export const dashboardService = {
       if (endDate) params.append('endDate', endDate);
 
       const url = `/${DASHBOARD}/${CHARTS}/${EXAMS}?${params.toString()}`;
-      
+
       const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
-      
+
       if (response.status >= 400) {
         const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
         throw new Error(errorMessage);
       }
-      
+
       if (response.data?.success && response.data.data) {
         return response.data.data;
       }
-      
+
       throw new Error('Failed to get exams chart: Invalid response structure');
     } catch (error: any) {
       console.error(`❌ Error in getExamsChart:`, error);
@@ -210,18 +210,18 @@ export const dashboardService = {
       if (endDate) params.append('endDate', endDate);
 
       const url = `/${DASHBOARD}/${CHARTS}/${CLASSROOMS}?${params.toString()}`;
-      
+
       const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
-      
+
       if (response.status >= 400) {
         const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
         throw new Error(errorMessage);
       }
-      
+
       if (response.data?.success && response.data.data) {
         return response.data.data;
       }
-      
+
       throw new Error('Failed to get classrooms chart: Invalid response structure');
     } catch (error: any) {
       console.error(`❌ Error in getClassroomsChart:`, error);
@@ -245,18 +245,18 @@ export const dashboardService = {
       if (endDate) params.append('endDate', endDate);
 
       const url = `/${DASHBOARD}/${CHARTS}/${TOPICS}?${params.toString()}`;
-      
+
       const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
-      
+
       if (response.status >= 400) {
         const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
         throw new Error(errorMessage);
       }
-      
+
       if (response.data?.success && response.data.data) {
         return response.data.data;
       }
-      
+
       throw new Error('Failed to get topics chart: Invalid response structure');
     } catch (error: any) {
       console.error(`❌ Error in getTopicsChart:`, error);
@@ -280,18 +280,18 @@ export const dashboardService = {
       if (endDate) params.append('endDate', endDate);
 
       const url = `/${DASHBOARD}/${CHARTS}/${GRADES}?${params.toString()}`;
-      
+
       const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
-      
+
       if (response.status >= 400) {
         const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
         throw new Error(errorMessage);
       }
-      
+
       if (response.data?.success && response.data.data) {
         return response.data.data;
       }
-      
+
       throw new Error('Failed to get grades chart: Invalid response structure');
     } catch (error: any) {
       console.error(`❌ Error in getGradesChart:`, error);
@@ -315,18 +315,18 @@ export const dashboardService = {
       if (endDate) params.append('endDate', endDate);
 
       const url = `/${DASHBOARD}/${CHARTS}/${CURRICULUMS}?${params.toString()}`;
-      
+
       const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
-      
+
       if (response.status >= 400) {
         const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
         throw new Error(errorMessage);
       }
-      
+
       if (response.data?.success && response.data.data) {
         return response.data.data;
       }
-      
+
       throw new Error('Failed to get curriculums chart: Invalid response structure');
     } catch (error: any) {
       console.error(`❌ Error in getCurriculumsChart:`, error);
@@ -350,18 +350,18 @@ export const dashboardService = {
       if (endDate) params.append('endDate', endDate);
 
       const url = `/${DASHBOARD}/${CHARTS}/${MATRICES}?${params.toString()}`;
-      
+
       const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
-      
+
       if (response.status >= 400) {
         const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
         throw new Error(errorMessage);
       }
-      
+
       if (response.data?.success && response.data.data) {
         return response.data.data;
       }
-      
+
       throw new Error('Failed to get matrices chart: Invalid response structure');
     } catch (error: any) {
       console.error(`❌ Error in getMatricesChart:`, error);
@@ -385,21 +385,63 @@ export const dashboardService = {
       if (endDate) params.append('endDate', endDate);
 
       const url = `/${DASHBOARD}/${CHARTS}/${ACCOUNTS}?${params.toString()}`;
-      
+
       const response = await apiClient.get<ApiResponse<TimeSeriesChartResponse>>(url);
-      
+
       if (response.status >= 400) {
         const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
         throw new Error(errorMessage);
       }
-      
+
       if (response.data?.success && response.data.data) {
         return response.data.data;
       }
-      
+
       throw new Error('Failed to get accounts chart: Invalid response structure');
     } catch (error: any) {
       console.error(`❌ Error in getAccountsChart:`, error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy danh sách submissions/exams của học sinh
+   * GET /api/dashboard/student/submissions?filter=today|week|month|all&classroomId=xxx
+   */
+  getStudentSubmissions: async (filter: string = 'all', classroomId?: number): Promise<StudentSubmissionResponse[]> => {
+    try {
+      const params = new URLSearchParams();
+      params.append('filter', filter);
+      if (classroomId !== undefined && classroomId !== null) {
+        params.append('classroomId', classroomId.toString());
+      }
+
+      const url = `/${DASHBOARD}/${STUDENT}/${SUBMISSIONS}?${params.toString()}`;
+
+      if (import.meta.env.DEV) {
+        console.log(`📊 Fetching student submissions: ${url}`);
+      }
+
+      const response = await apiClient.get<ApiResponse<StudentSubmissionResponse[]>>(url);
+
+      if (import.meta.env.DEV) {
+        console.log(`📊 Student submissions response:`, response.data);
+      }
+
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        console.error(`❌ Error fetching student submissions:`, errorMessage);
+        throw new Error(errorMessage);
+      }
+
+      if (response.data?.success && response.data.data) {
+        return Array.isArray(response.data.data) ? response.data.data : [];
+      }
+
+      console.error(`❌ Invalid response structure:`, response.data);
+      throw new Error('Failed to get student submissions: Invalid response structure');
+    } catch (error: any) {
+      console.error(`❌ Error in getStudentSubmissions:`, error);
       throw error;
     }
   },

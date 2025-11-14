@@ -64,7 +64,7 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
     }`}>
       <div className="flex items-start justify-between mb-4">
         <div className="flex-1">
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex items-center gap-2 mb-2 flex-wrap">
             {index !== undefined && (
               <span className="text-xs font-medium text-gray-500 bg-gray-100 px-2 py-1 rounded">
                 Câu {index + 1}
@@ -76,6 +76,11 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
             <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded">
               {getQuestionTypeText(question.questionType)}
             </span>
+            {question.skillName && (
+              <span className="text-xs font-medium text-purple-600 bg-purple-50 px-2 py-1 rounded border border-purple-200">
+                Kỹ năng: {question.skillName}
+              </span>
+            )}
             {question.isDeleted && (
               <span className="text-xs font-medium text-red-600 bg-red-50 px-2 py-1 rounded">
                 Đã xóa
@@ -139,7 +144,10 @@ export const QuestionCard: React.FC<QuestionCardProps> = ({
 
       {/* Metadata */}
       <div className="flex items-center justify-between text-xs text-gray-500 mb-4 pb-4 border-b border-gray-200">
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
+          {question.skillName && (
+            <span className="font-medium text-purple-700">Kỹ năng: {question.skillName}</span>
+          )}
           {question.points && (
             <span className="font-medium text-gray-700">{question.points} điểm</span>
           )}

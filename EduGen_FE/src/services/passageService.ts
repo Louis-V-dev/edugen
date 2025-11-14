@@ -6,31 +6,24 @@ import type { Passage } from '../types/passage';
 const PASSAGES_RESOURCE = 'passages';
 const API_BASE = `${API_BASE_URL}/${PASSAGES_RESOURCE}`;
 
-export interface PassageQueryParams {
-  skillId?: number;
-}
-
 export interface CreatePassagePayload {
   title: string;
   content: string;
-  skillId?: number;
+  gradeId: number;
+  lessonId: number;
 }
 
 export interface UpdatePassagePayload {
   title: string;
   content: string;
-  skillId?: number;
+  gradeId: number;
+  lessonId: number;
 }
 
 export const passageService = {
-  getPassages: async (params?: PassageQueryParams): Promise<ApiResponse<Passage[]>> => {
+  getPassages: async (): Promise<ApiResponse<Passage[]>> => {
     try {
-      const queryParams = new URLSearchParams();
-      if (params?.skillId) {
-        queryParams.append('skillId', String(params.skillId));
-      }
-      const url = queryParams.toString() ? `${API_BASE}?${queryParams.toString()}` : API_BASE;
-      const response = await apiClient.get<ApiResponse<Passage[]>>(url);
+      const response = await apiClient.get<ApiResponse<Passage[]>>(API_BASE);
       
       // Axios response structure: response.data contains ApiResponse
       if (response.status >= 400) {

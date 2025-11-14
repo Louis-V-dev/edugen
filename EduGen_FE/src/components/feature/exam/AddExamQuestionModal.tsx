@@ -50,7 +50,7 @@ export const AddExamQuestionModal: React.FC<AddExamQuestionModalProps> = ({
   const requirementQuestionCounts = useMemo(() => {
     const map = new Map<number, number>();
     examQuestions.forEach((question) => {
-      const requirementId = question.examRequirementId ?? question.requirementId ?? null;
+      const requirementId = question.examRequirementId ?? null;
       if (requirementId == null) return;
       map.set(requirementId, (map.get(requirementId) ?? 0) + 1);
     });
