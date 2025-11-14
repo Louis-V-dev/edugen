@@ -5,7 +5,7 @@ import fpt.edugen_be.dto.request.MatrixImportRequest;
 import fpt.edugen_be.dto.response.ExamImportResponse;
 import fpt.edugen_be.dto.response.ExamResponse;
 import fpt.edugen_be.dto.response.MatrixImportResponse;
-import fpt.edugen_be.dto.response.MatrixResponse;
+import fpt.edugen_be.dto.response.MatrixTableResponse;
 import fpt.edugen_be.entity.*;
 import fpt.edugen_be.enums.AssessmentType;
 import fpt.edugen_be.enums.QuestionTypeEnums;
@@ -22,6 +22,7 @@ import fpt.edugen_be.util.ScormManifestGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.apache.poi.xwpf.usermodel.XWPFDocument;
 import org.apache.poi.xwpf.usermodel.XWPFParagraph;
@@ -36,6 +37,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -270,8 +272,8 @@ public class ImportExportServiceImpl implements ImportExportService {
         matrixRepository.findById(matrixId)
                 .orElseThrow(() -> new ResourceNotFoundException("Matrix not found with id: " + matrixId));
 
-        MatrixResponse matrix = matrixService.getById(matrixId);
-        return excelGenerator.generateMatrixExcel(matrix);
+        MatrixTableResponse matrixTable = matrixService.getMatrixTable(matrixId);
+        return excelGenerator.generateMatrixExcel(matrixTable);
     }
 
     // ========== Matrix Import Methods ==========
@@ -282,53 +284,64 @@ public class ImportExportServiceImpl implements ImportExportService {
         entityMatcher.resetCounter();
 
         try (XSSFWorkbook workbook = new XSSFWorkbook(file.getInputStream())) {
-            // Read matrix information from first sheet
-            Sheet infoSheet = workbook.getSheetAt(0);
-            if (infoSheet == null) {
+            // Read matrix table from first sheet
+            Sheet sheet = workbook.getSheetAt(0);
+            if (sheet == null) {
                 throw new IllegalArgumentException("Excel file must contain at least one sheet");
             }
 
-            // Extract matrix information
-            // Excel format: Row 0 = Title, Row 1 = empty, Row 2 = "Tên ma trận:", Row 3 = "Khối:", etc.
-            // Values are in column 1 (index 1)
-            String matrixName = extractCellValue(infoSheet, 2, 1); // Row 2, Col 1 (value after "Tên ma trận:")
-            String gradeName = extractCellValue(infoSheet, 3, 1); // Row 3, Col 1 (value after "Khối:")
-            String assessmentTypeStr = extractCellValue(infoSheet, 4, 1); // Row 4, Col 1 (value after "Loại đánh giá:")
-            String totalQuestionsStr = extractCellValue(infoSheet, 5, 1); // Row 5, Col 1 (value after "Tổng số câu hỏi:")
+            // Find table start row (header row with "TT" or "Kĩ năng")
+            int tableStartRow = findTableStartRow(sheet);
+            if (tableStartRow == -1) {
+                throw new IllegalArgumentException("Could not find matrix table in Excel file");
+            }
 
-            // Find or create Grade
+            // Parse matrix metadata from sheet name or first rows (if available)
+            String matrixName = extractCellValue(sheet, 0, 0);
+            if (matrixName == null || matrixName.isBlank()) {
+                matrixName = "Imported Matrix";
+            }
+
+            // Find or create Grade - try to extract from sheet
             Grade grade = null;
+            String gradeName = extractCellValue(sheet, 0, 1);
             if (gradeName != null && !gradeName.isBlank()) {
                 grade = entityMatcher.findOrCreateGrade(gradeName);
             }
 
             if (grade == null) {
-                throw new IllegalArgumentException("Grade is required for matrix import");
+                throw new IllegalArgumentException("Grade is required for matrix import. Please ensure grade information is in the Excel file.");
             }
 
-            // Parse assessment type - map Vietnamese display names to enum
-            AssessmentType assessmentType = parseAssessmentType(assessmentTypeStr);
+            // Parse assessment type - default to PERIOD
+            AssessmentType assessmentType = AssessmentType.PERIOD;
 
-            // Parse total questions
-            Integer totalQuestions = parseTotalQuestions(totalQuestionsStr);
+            // Parse table structure and extract levels
+            List<LevelInfo> levels = parseLevelsFromTable(sheet, tableStartRow);
+            
+            // Parse total questions from summary row or use default
+            Integer totalQuestions = parseTotalQuestionsFromTable(sheet, tableStartRow, levels);
+            if (totalQuestions == null) {
+                totalQuestions = 10; // Default
+            }
 
             // Create Matrix
             Matrix matrix = Matrix.builder()
                     .grade(grade)
-                    .name(matrixName != null ? matrixName : "Imported Matrix")
+                    .name(matrixName)
                     .assessmentType(assessmentType)
                     .totalQuestions(totalQuestions)
                     .build();
             matrix.setDeleted(false);
             matrix.setActive(true);
 
-            // Parse percentages from percentage sheet if available
-            MatrixPercentage percentage = parsePercentages(workbook);
-            matrix.setPercentage(percentage);
-
-            // Parse details from details sheet
-            List<MatrixDetail> details = parseMatrixDetails(workbook, matrix, grade);
+            // Parse details from table
+            List<MatrixDetail> details = parseMatrixDetailsFromTable(sheet, tableStartRow, matrix, grade, levels);
             matrix.setDetails(details);
+
+            // Parse percentages from summary rows
+            MatrixPercentage percentage = parsePercentagesFromTable(sheet, tableStartRow, levels, details, totalQuestions);
+            matrix.setPercentage(percentage);
 
             Matrix savedMatrix = matrixRepository.save(matrix);
 
@@ -611,6 +624,503 @@ public class ImportExportServiceImpl implements ImportExportService {
             result.getPercentageReading(), result.getPercentageWriting(),
             result.getPercentageRecognition(), result.getPercentageUnderstanding());
         return result;
+    }
+
+    // Helper class for level information
+    private static class LevelInfo {
+        int levelId;
+        String levelName;
+        int tnCol; // Trắc nghiệm column
+        int tlCol; // Tự luận column
+    }
+    
+    /**
+     * Find the table start row (header row with "TT" or "Kĩ năng")
+     */
+    private int findTableStartRow(Sheet sheet) {
+        for (int i = 0; i <= sheet.getLastRowNum() && i < 20; i++) {
+            Row row = sheet.getRow(i);
+            if (row == null) continue;
+            
+            String firstCell = getCellValueAsString(row.getCell(0));
+            if (firstCell != null && (firstCell.contains("TT") || firstCell.contains("Kĩ năng") || firstCell.contains("Kỹ năng"))) {
+                return i;
+            }
+        }
+        return -1;
+    }
+    
+    /**
+     * Parse levels from table header (row 2 contains level names)
+     */
+    private List<LevelInfo> parseLevelsFromTable(Sheet sheet, int tableStartRow) {
+        List<LevelInfo> levels = new ArrayList<>();
+        
+        // Row 2 (tableStartRow + 2) contains level headers
+        Row levelRow = sheet.getRow(tableStartRow + 1);
+        if (levelRow == null) return levels;
+        
+        // Row 3 (tableStartRow + 2) contains question type headers
+        Row questionTypeRow = sheet.getRow(tableStartRow + 2);
+        if (questionTypeRow == null) return levels;
+        
+        // Start from column 3 (index 3) - after TT, Kĩ năng, Nội dung columns
+        int currentCol = 3;
+        
+        while (currentCol < 100) { // Safety limit
+            Cell levelCell = levelRow.getCell(currentCol);
+            if (levelCell == null) break;
+            
+            String levelName = getCellValueAsString(levelCell);
+            if (levelName == null || levelName.isBlank()) break;
+            
+            // Check if this is merged (spans 2 columns for TN and TL)
+            boolean isMerged = false;
+            for (CellRangeAddress mergedRegion : sheet.getMergedRegions()) {
+                if (mergedRegion.getFirstRow() == tableStartRow + 1 && 
+                    mergedRegion.getFirstColumn() == currentCol) {
+                    isMerged = true;
+                    break;
+                }
+            }
+            
+            if (isMerged) {
+                LevelInfo levelInfo = new LevelInfo();
+                levelInfo.levelName = levelName.trim();
+                levelInfo.tnCol = currentCol; // TN is first column
+                levelInfo.tlCol = currentCol + 1; // TL is second column
+                levels.add(levelInfo);
+                currentCol += 2; // Move to next level
+            } else {
+                // Not merged, might be end of levels
+                break;
+            }
+        }
+        
+        // Find or create Level entities
+        for (LevelInfo levelInfo : levels) {
+            Level level = entityMatcher.findOrCreateLevel(levelInfo.levelName);
+            levelInfo.levelId = level.getId().intValue();
+        }
+        
+        return levels;
+    }
+    
+    /**
+     * Parse total questions from summary row
+     */
+    private Integer parseTotalQuestionsFromTable(Sheet sheet, int tableStartRow, List<LevelInfo> levels) {
+        // Find "Tỉ lệ %" row
+        for (int i = tableStartRow + 3; i <= sheet.getLastRowNum(); i++) {
+            Row row = sheet.getRow(i);
+            if (row == null) continue;
+            
+            String firstCell = getCellValueAsString(row.getCell(0));
+            if (firstCell != null && firstCell.contains("Tỉ lệ %")) {
+                // Get total from last column (Tổng % điểm column)
+                int totalCol = 3 + (levels.size() * 2);
+                String totalStr = getCellValueAsString(row.getCell(totalCol));
+                if (totalStr != null && !totalStr.isBlank()) {
+                    // Extract number before newline or %
+                    totalStr = totalStr.split("\n")[0].replace("%", "").trim();
+                    try {
+                        return Integer.parseInt(totalStr);
+                    } catch (NumberFormatException e) {
+                        log.warn("Could not parse total questions: {}", totalStr);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+    
+    /**
+     * Check if a row is a summary row
+     */
+    private boolean isSummaryRow(Row row) {
+        if (row == null) return false;
+        String firstCell = getCellValueAsString(row.getCell(0));
+        return firstCell != null && (firstCell.contains("Tỉ lệ %") || firstCell.contains("Tổng"));
+    }
+    
+    /**
+     * Parse quantity from cell (handle asterisks and formatting)
+     */
+    private Integer parseQuantityFromCell(Cell cell) {
+        if (cell == null) return 0;
+        
+        String value = getCellValueAsString(cell);
+        if (value == null || value.isBlank()) return 0;
+        
+        // Remove asterisks and whitespace
+        value = value.replace("*", "").trim();
+        
+        try {
+            // Try to parse as integer
+            return Integer.parseInt(value);
+        } catch (NumberFormatException e) {
+            // Try to parse as double and convert
+            try {
+                return (int) Double.parseDouble(value);
+            } catch (NumberFormatException e2) {
+                log.warn("Could not parse quantity from cell: {}", value);
+                return 0;
+            }
+        }
+    }
+    
+    /**
+     * Parse matrix details from table format
+     */
+    private List<MatrixDetail> parseMatrixDetailsFromTable(Sheet sheet, int tableStartRow, 
+            Matrix matrix, Grade grade, List<LevelInfo> levels) {
+        List<MatrixDetail> details = new ArrayList<>();
+        
+        // Find default curriculum semester for grade
+        CurriculumSemester curriculumSemester = curriculumSemesterRepository.findAll().stream()
+                .filter(cs -> !cs.isDeleted() 
+                        && cs.getCurriculum() != null 
+                        && cs.getCurriculum().getGrade() != null 
+                        && cs.getCurriculum().getGrade().getGradeId().equals(grade.getGradeId()))
+                .findFirst()
+                .orElse(null);
+        
+        // Data rows start from row 3 (tableStartRow + 3)
+        int dataStartRow = tableStartRow + 3;
+        Long currentSkillId = null;
+        
+        for (int i = dataStartRow; i <= sheet.getLastRowNum(); i++) {
+            Row row = sheet.getRow(i);
+            if (row == null) continue;
+            
+            // Skip summary rows
+            if (isSummaryRow(row)) {
+                break;
+            }
+            
+            // Check for merged cells to detect skill grouping
+            Cell skillCell = row.getCell(1); // Kĩ năng column
+            String skillName = getCellValueAsString(skillCell);
+            
+            if (skillName != null && !skillName.isBlank()) {
+                // New skill group
+                Skill skill = entityMatcher.findOrCreateSkill(skillName);
+                currentSkillId = skill.getId();
+            }
+            
+            if (currentSkillId == null) continue; // Skip if no skill found
+            
+            // Get content (topics) from column 2
+            String contentStr = getCellValueAsString(row.getCell(2));
+            if (contentStr == null || contentStr.isBlank()) continue;
+            
+            // Parse topics (may be comma-separated or newline-separated)
+            List<String> topicNames = new ArrayList<>();
+            if (contentStr.contains("\n")) {
+                String[] lines = contentStr.split("\n");
+                for (String line : lines) {
+                    line = line.trim();
+                    if (!line.isBlank()) {
+                        topicNames.add(line);
+                    }
+                }
+            } else if (contentStr.contains(",")) {
+                String[] parts = contentStr.split(",");
+                for (String part : parts) {
+                    part = part.trim();
+                    if (!part.isBlank()) {
+                        topicNames.add(part);
+                    }
+                }
+            } else {
+                topicNames.add(contentStr.trim());
+            }
+            
+            if (topicNames.isEmpty()) continue;
+            
+            // Find or create topics
+            List<Topic> topics = entityMatcher.findOrCreateTopics(topicNames, grade, curriculumSemester);
+            
+            // Parse quantities from level/question type cells
+            for (LevelInfo levelInfo : levels) {
+                // Parse TN (Trắc nghiệm) cell
+                Cell tnCell = row.getCell(levelInfo.tnCol);
+                Integer tnQuantity = parseQuantityFromCell(tnCell);
+                
+                if (tnQuantity != null && tnQuantity > 0) {
+                    MatrixDetail detail = MatrixDetail.builder()
+                            .matrix(matrix)
+                            .level(levelRepository.findById((long) levelInfo.levelId)
+                                    .orElseThrow(() -> new ResourceNotFoundException("Level not found")))
+                            .questionType(QuestionTypeEnums.MULTIPLE_CHOICE)
+                            .skill(skillRepository.findById(currentSkillId)
+                                    .orElseThrow(() -> new ResourceNotFoundException("Skill not found")))
+                            .quantity(tnQuantity)
+                            .build();
+                    detail.setDeleted(false);
+                    detail.setActive(true);
+                    detail.setTopics(topics);
+                    details.add(detail);
+                }
+                
+                // Parse TL (Tự luận) cell
+                Cell tlCell = row.getCell(levelInfo.tlCol);
+                Integer tlQuantity = parseQuantityFromCell(tlCell);
+                
+                if (tlQuantity != null && tlQuantity > 0) {
+                    MatrixDetail detail = MatrixDetail.builder()
+                            .matrix(matrix)
+                            .level(levelRepository.findById((long) levelInfo.levelId)
+                                    .orElseThrow(() -> new ResourceNotFoundException("Level not found")))
+                            .questionType(QuestionTypeEnums.ESSAY)
+                            .skill(skillRepository.findById(currentSkillId)
+                                    .orElseThrow(() -> new ResourceNotFoundException("Skill not found")))
+                            .quantity(tlQuantity)
+                            .build();
+                    detail.setDeleted(false);
+                    detail.setActive(true);
+                    detail.setTopics(topics);
+                    details.add(detail);
+                }
+            }
+        }
+        
+        return details;
+    }
+    
+    /**
+     * Parse percentages from summary rows in table
+     */
+    private MatrixPercentage parsePercentagesFromTable(Sheet sheet, int tableStartRow, 
+            List<LevelInfo> levels, List<MatrixDetail> details, Integer totalQuestions) {
+        MatrixPercentage.MatrixPercentageBuilder builder = MatrixPercentage.builder();
+        
+        // Find "Tỉ lệ %" row
+        Row summaryRow = null;
+        int summaryRowIndex = -1;
+        for (int i = tableStartRow + 3; i <= sheet.getLastRowNum(); i++) {
+            Row row = sheet.getRow(i);
+            if (row == null) continue;
+            
+            String firstCell = getCellValueAsString(row.getCell(0));
+            if (firstCell != null && firstCell.contains("Tỉ lệ %")) {
+                summaryRow = row;
+                summaryRowIndex = i;
+                break;
+            }
+        }
+        
+        if (summaryRow == null) {
+            // Calculate from details if summary row not found
+            return calculatePercentagesFromDetails(details, totalQuestions);
+        }
+        
+        // Parse percentages from "Tỉ lệ %" row
+        // Calculate question type percentages from cells
+        int totalMC = 0;
+        int totalEssay = 0;
+        
+        for (LevelInfo levelInfo : levels) {
+            // TN cell
+            Cell tnCell = summaryRow.getCell(levelInfo.tnCol);
+            String tnValue = getCellValueAsString(tnCell);
+            if (tnValue != null && !tnValue.isBlank()) {
+                // Extract percentage (after newline)
+                String[] parts = tnValue.split("\n");
+                if (parts.length > 1) {
+                    String percentStr = parts[1].replace("%", "").trim();
+                    try {
+                        double percent = Double.parseDouble(percentStr);
+                        // Calculate quantity from percentage
+                        if (totalQuestions != null && totalQuestions > 0) {
+                            totalMC += (int) Math.round((percent / 100.0) * totalQuestions);
+                        }
+                    } catch (NumberFormatException e) {
+                        // Try to extract quantity from first part
+                        try {
+                            totalMC += Integer.parseInt(parts[0].trim());
+                        } catch (NumberFormatException e2) {
+                            log.warn("Could not parse TN value: {}", tnValue);
+                        }
+                    }
+                } else {
+                    // Try to parse as quantity
+                    try {
+                        totalMC += Integer.parseInt(tnValue.replace("%", "").trim());
+                    } catch (NumberFormatException e) {
+                        log.warn("Could not parse TN value: {}", tnValue);
+                    }
+                }
+            }
+            
+            // TL cell
+            Cell tlCell = summaryRow.getCell(levelInfo.tlCol);
+            String tlValue = getCellValueAsString(tlCell);
+            if (tlValue != null && !tlValue.isBlank()) {
+                String[] parts = tlValue.split("\n");
+                if (parts.length > 1) {
+                    String percentStr = parts[1].replace("%", "").trim();
+                    try {
+                        double percent = Double.parseDouble(percentStr);
+                        if (totalQuestions != null && totalQuestions > 0) {
+                            totalEssay += (int) Math.round((percent / 100.0) * totalQuestions);
+                        }
+                    } catch (NumberFormatException e) {
+                        try {
+                            totalEssay += Integer.parseInt(parts[0].trim());
+                        } catch (NumberFormatException e2) {
+                            log.warn("Could not parse TL value: {}", tlValue);
+                        }
+                    }
+                } else {
+                    try {
+                        totalEssay += Integer.parseInt(tlValue.replace("%", "").trim());
+                    } catch (NumberFormatException e) {
+                        log.warn("Could not parse TL value: {}", tlValue);
+                    }
+                }
+            }
+        }
+        
+        // Calculate percentages
+        if (totalQuestions != null && totalQuestions > 0) {
+            builder.percentageMultipleChoice((totalMC * 100.0) / totalQuestions);
+            builder.percentageEssay((totalEssay * 100.0) / totalQuestions);
+        }
+        
+        // Find "Tổng" row for level percentages
+        Row totalRow = null;
+        if (summaryRowIndex >= 0) {
+            totalRow = sheet.getRow(summaryRowIndex + 1);
+        }
+        
+        if (totalRow != null) {
+            String firstCell = getCellValueAsString(totalRow.getCell(0));
+            if (firstCell != null && firstCell.contains("Tổng")) {
+                // Parse level percentages from merged cells
+                int currentCol = 3;
+                for (LevelInfo levelInfo : levels) {
+                    Cell levelCell = totalRow.getCell(currentCol);
+                    String levelPercentStr = getCellValueAsString(levelCell);
+                    if (levelPercentStr != null && !levelPercentStr.isBlank()) {
+                        levelPercentStr = levelPercentStr.replace("%", "").trim();
+                        try {
+                            double percent = Double.parseDouble(levelPercentStr);
+                            // Map to level based on level name
+                            String levelName = levelInfo.levelName.toLowerCase();
+                            if (levelName.contains("nhận biết") || levelName.contains("nhan biet")) {
+                                builder.percentageRecognition(percent);
+                            } else if (levelName.contains("thông hiểu") || levelName.contains("thong hieu")) {
+                                builder.percentageUnderstanding(percent);
+                            } else if (levelName.contains("vận dụng") && !levelName.contains("cao")) {
+                                builder.percentageApplication(percent);
+                            } else if (levelName.contains("vận dụng cao") || levelName.contains("van dung cao")) {
+                                builder.percentageHighApplication(percent);
+                            }
+                        } catch (NumberFormatException e) {
+                            log.warn("Could not parse level percentage: {}", levelPercentStr);
+                        }
+                    }
+                    currentCol += 2; // Move to next level
+                }
+            }
+        }
+        
+        // Calculate skill percentages from details
+        Map<Long, Integer> skillTotals = new java.util.HashMap<>();
+        for (MatrixDetail detail : details) {
+            if (detail.getSkill() != null) {
+                Long skillId = detail.getSkill().getId();
+                skillTotals.put(skillId, skillTotals.getOrDefault(skillId, 0) + detail.getQuantity());
+            }
+        }
+        
+        for (Map.Entry<Long, Integer> entry : skillTotals.entrySet()) {
+            Skill skill = skillRepository.findById(entry.getKey())
+                    .orElse(null);
+            if (skill != null && totalQuestions != null && totalQuestions > 0) {
+                double percent = (entry.getValue() * 100.0) / totalQuestions;
+                String skillName = skill.getName().toLowerCase();
+                if (skillName.contains("đọc") || skillName.contains("doc") || skillName.contains("reading")) {
+                    builder.percentageReading(percent);
+                } else if (skillName.contains("viết") || skillName.contains("viet") || skillName.contains("writing")) {
+                    builder.percentageWriting(percent);
+                }
+            }
+        }
+        
+        return builder.build();
+    }
+    
+    /**
+     * Calculate percentages from details if summary rows not available
+     */
+    private MatrixPercentage calculatePercentagesFromDetails(List<MatrixDetail> details, Integer totalQuestions) {
+        if (totalQuestions == null || totalQuestions == 0) {
+            return MatrixPercentage.builder().build();
+        }
+        
+        MatrixPercentage.MatrixPercentageBuilder builder = MatrixPercentage.builder();
+        
+        int totalMC = 0;
+        int totalEssay = 0;
+        Map<Long, Integer> skillTotals = new java.util.HashMap<>();
+        Map<Long, Integer> levelTotals = new java.util.HashMap<>();
+        
+        for (MatrixDetail detail : details) {
+            if (detail.getQuestionType() == QuestionTypeEnums.MULTIPLE_CHOICE) {
+                totalMC += detail.getQuantity();
+            } else if (detail.getQuestionType() == QuestionTypeEnums.ESSAY) {
+                totalEssay += detail.getQuantity();
+            }
+            
+            if (detail.getSkill() != null) {
+                Long skillId = detail.getSkill().getId();
+                skillTotals.put(skillId, skillTotals.getOrDefault(skillId, 0) + detail.getQuantity());
+            }
+            
+            if (detail.getLevel() != null) {
+                Long levelId = detail.getLevel().getId();
+                levelTotals.put(levelId, levelTotals.getOrDefault(levelId, 0) + detail.getQuantity());
+            }
+        }
+        
+        builder.percentageMultipleChoice((totalMC * 100.0) / totalQuestions);
+        builder.percentageEssay((totalEssay * 100.0) / totalQuestions);
+        
+        // Calculate skill percentages
+        for (Map.Entry<Long, Integer> entry : skillTotals.entrySet()) {
+            Skill skill = skillRepository.findById(entry.getKey()).orElse(null);
+            if (skill != null) {
+                double percent = (entry.getValue() * 100.0) / totalQuestions;
+                String skillName = skill.getName().toLowerCase();
+                if (skillName.contains("đọc") || skillName.contains("doc") || skillName.contains("reading")) {
+                    builder.percentageReading(percent);
+                } else if (skillName.contains("viết") || skillName.contains("viet") || skillName.contains("writing")) {
+                    builder.percentageWriting(percent);
+                }
+            }
+        }
+        
+        // Calculate level percentages
+        for (Map.Entry<Long, Integer> entry : levelTotals.entrySet()) {
+            Level level = levelRepository.findById(entry.getKey()).orElse(null);
+            if (level != null) {
+                double percent = (entry.getValue() * 100.0) / totalQuestions;
+                String levelName = level.getName().toLowerCase();
+                if (levelName.contains("nhận biết") || levelName.contains("nhan biet")) {
+                    builder.percentageRecognition(percent);
+                } else if (levelName.contains("thông hiểu") || levelName.contains("thong hieu")) {
+                    builder.percentageUnderstanding(percent);
+                } else if (levelName.contains("vận dụng") && !levelName.contains("cao")) {
+                    builder.percentageApplication(percent);
+                } else if (levelName.contains("vận dụng cao") || levelName.contains("van dung cao")) {
+                    builder.percentageHighApplication(percent);
+                }
+            }
+        }
+        
+        return builder.build();
     }
 
     private List<MatrixDetail> parseMatrixDetails(XSSFWorkbook workbook, Matrix matrix, Grade grade) {
