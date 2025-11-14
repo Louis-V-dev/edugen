@@ -22,10 +22,10 @@ public class OptionEntity extends BaseEntity {
     @Column(name = "option_id")
     Long optionId;
 
-    @Column(name = "option_text")
+    @Column(name = "option_text", columnDefinition = "TEXT")
     String optionText;
 
-    @Column(name = "explanation_option")
+    @Column(name = "explanation_option", columnDefinition = "TEXT")
     String explanationOption;
 
     @Column(name = "is_correct")

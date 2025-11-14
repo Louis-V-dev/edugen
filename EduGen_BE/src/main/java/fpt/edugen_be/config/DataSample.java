@@ -70,7 +70,7 @@ public class DataSample implements CommandLineRunner {
         addTopicsAndLessons();
         addMatrices();
         addMatrixDetails();
-        addSampleQuestions();
+//        addSampleQuestions();
         addSettings();
     }
 
@@ -130,53 +130,8 @@ public class DataSample implements CommandLineRunner {
             }
         }
 
-        // Tạo tài khoản học sinh mẫu
-        Role roleStudent = roleRepository.findByRoleName(RoleEnum.STUDENT.name());
-        if (roleStudent != null) {
-            // Học sinh 1
-            if (accountRepository.findByUsername("student1").isEmpty()) {
-                Account student1 = Account.builder()
-                        .email("student1@gmail.com")
-                        .username("student1")
-                        .password(passwordEncoder.encode("student123"))
-                        .role(roleStudent)
-                        .isDeleted(false)
-                        .build();
-                Account savedStudent1 = accountRepository.save(student1);
-                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
-                log.info("Student account created: student1");
-            }
 
-            // Học sinh 2
-            if (accountRepository.findByUsername("student2").isEmpty()) {
-                Account student2 = Account.builder()
-                        .email("student2@gmail.com")
-                        .username("student2")
-                        .password(passwordEncoder.encode("student123"))
-                        .role(roleStudent)
-                        .isDeleted(false)
-                        .build();
-                Account savedStudent2 = accountRepository.save(student2);
-                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
-                log.info("Student account created: student2");
-            }
-
-            // Học sinh 3
-            if (accountRepository.findByUsername("student3").isEmpty()) {
-                Account student3 = Account.builder()
-                        .email("student3@gmail.com")
-                        .username("student3")
-                        .password(passwordEncoder.encode("student123"))
-                        .role(roleStudent)
-                        .isDeleted(false)
-                        .build();
-                Account savedStudent3 = accountRepository.save(student3);
-                // Học sinh không có wallet - wallet chỉ dành cho giáo viên
-                log.info("Student account created: student3");
-            }
-        }
     }
-
     private void addSettings() {
         // Header
         settingsRepository.findBySectionKey("header").ifPresentOrElse(existing -> {

@@ -1,6 +1,30 @@
 // Question types matching backend
 import type { LevelResponse } from './level';
 
+/**
+ * Question Type Enum - 2 loại câu hỏi cố định
+ */
+export enum QuestionType {
+  MULTIPLE_CHOICE = 'MULTIPLE_CHOICE',
+  ESSAY = 'ESSAY',
+}
+
+/**
+ * Question Type Display Names
+ */
+export const QUESTION_TYPE_DISPLAY_NAMES: Record<QuestionType, string> = {
+  [QuestionType.MULTIPLE_CHOICE]: 'Trắc nghiệm',
+  [QuestionType.ESSAY]: 'Tự luận',
+};
+
+/**
+ * Question Type Options cho select
+ */
+export const QUESTION_TYPE_OPTIONS = [
+  { value: QuestionType.MULTIPLE_CHOICE, label: QUESTION_TYPE_DISPLAY_NAMES[QuestionType.MULTIPLE_CHOICE] },
+  { value: QuestionType.ESSAY, label: QUESTION_TYPE_DISPLAY_NAMES[QuestionType.ESSAY] },
+];
+
 export interface QuestionOption {
   optionId: number;
   optionText: string;
@@ -15,7 +39,7 @@ export interface QuestionOption {
 
 export interface Question {
   questionId: number;
-  questionType: 'MULTIPLE_CHOICE' | 'ESSAY';
+  questionType: QuestionType | 'MULTIPLE_CHOICE' | 'ESSAY';
   questionText: string;
   explanationText?: string;
   imgUrl?: string;

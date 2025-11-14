@@ -1,13 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Plus, RefreshCcw } from 'lucide-react';
+import { Plus, RefreshCcw, Sparkles } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { QuestionFilters } from '../../../components/feature/question/QuestionFilters';
 import { QuestionList } from '../../../components/feature/question/QuestionList';
 import { QuestionFormModal } from '../../../components/feature/question/QuestionFormModal';
+import { GenerateQuestionModal } from '../../../components/feature/question/GenerateQuestionModal';
 import { useQuestions } from '../../../hooks/useQuestions';
 import { useQuestionMetadata } from '../../../hooks/useQuestionMetadata';
 import { useGrades } from '../../../hooks/useGrades';
-import type { Question, QuestionForm, QuestionFilters as FilterType, GradeResponse } from '../../../types';
+import type { Question, QuestionForm, QuestionFilters as FilterType } from '../../../types';
 
 export const QuestionManagement = () => {
   const {
@@ -31,9 +32,10 @@ export const QuestionManagement = () => {
     clearError,
   } = useQuestions();
 
-  const { questionLevels, questionTypeDetails, isLoading: isMetadataLoading, error: metadataError, reload: reloadMetadata } = useQuestionMetadata();
+  const { questionLevels, questionTypeDetails, error: metadataError } = useQuestionMetadata();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingQuestion, setEditingQuestion] = useState<Question | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -71,13 +73,31 @@ export const QuestionManagement = () => {
       page,
       size,
       gradeId: activeGradeId,
+      questionType: filters.type ? String(filters.type) : undefined,
+      levelId: filters.difficulty ? Number(filters.difficulty) : undefined,
     });
-  }, [page, size, searchKeyword, keyword, fetchQuestions, selectedGradeId, grades]);
+  }, [page, size, searchKeyword, keyword, fetchQuestions, selectedGradeId, grades, filters]);
 
   const handleCreate = () => {
     setFormMode('create');
     setEditingQuestion(null);
     setIsFormOpen(true);
+  };
+
+  const handleGenerate = () => {
+    setIsGenerateModalOpen(true);
+  };
+
+  const handleGenerateSuccess = () => {
+    // Refresh questions list after successful generation
+    fetchQuestions({
+      keyword: searchKeyword || keyword || '',
+      page: 0,
+      size,
+      gradeId: selectedGradeId ?? undefined,
+      questionType: filters.type ? String(filters.type) : undefined,
+      levelId: filters.difficulty ? Number(filters.difficulty) : undefined,
+    });
   };
 
   const handleEdit = async (question: Question) => {
@@ -185,18 +205,19 @@ export const QuestionManagement = () => {
       size,
       gradeId: selectedGradeId ?? undefined,
     });
-    await reloadMetadata();
     setIsRefreshing(false);
   };
 
   const handleFilterChange = (newFilters: FilterType) => {
     setFilters(newFilters);
-    // Apply filters (can be implemented with additional API params)
+    // Apply filters với questionType và levelId
     fetchQuestions({
       keyword: searchKeyword || keyword,
       page: 0,
       size,
       gradeId: selectedGradeId ?? undefined,
+      questionType: newFilters.type ? String(newFilters.type) : undefined,
+      levelId: newFilters.difficulty ? Number(newFilters.difficulty) : undefined,
     });
   };
 
@@ -206,20 +227,12 @@ export const QuestionManagement = () => {
     changePage(0);
   };
 
-  const selectedGrade = useMemo(
-    () =>
-      selectedGradeId !== null && selectedGradeId !== undefined
-        ? grades.find((grade) => grade.gradeId === selectedGradeId) ?? null
-        : null,
-    [grades, selectedGradeId],
-  );
-
-  const visibleQuestions = useMemo(() => {
-    if (selectedGradeId === null || selectedGradeId === undefined) {
-      return questions;
-    }
-    return questions.filter((question) => (question.gradeId ?? selectedGradeId) === selectedGradeId);
-  }, [questions, selectedGradeId]);
+  // API đã filter theo gradeId, không cần filter client-side nữa
+  const selectedGrade = useMemo(() => {
+    return selectedGradeId !== null && selectedGradeId !== undefined
+      ? grades.find((g) => g.gradeId === selectedGradeId) ?? null
+      : null;
+  }, [grades, selectedGradeId]);
 
   return (
     <div className="space-y-6">
@@ -259,6 +272,14 @@ export const QuestionManagement = () => {
           >
             <RefreshCcw className={`h-4 w-4 ${isRefreshing ? 'animate-spin' : ''}`} />
             Làm mới
+          </Button>
+          <Button
+            variant="outline"
+            onClick={handleGenerate}
+            className="flex items-center gap-2 border-purple-500 text-purple-600 hover:bg-purple-50"
+          >
+            <Sparkles className="h-4 w-4" />
+            Generate bằng AI
           </Button>
           <Button
             onClick={handleCreate}
@@ -331,11 +352,11 @@ export const QuestionManagement = () => {
                 {selectedGrade.gradeName} (Khối {selectedGrade.gradeLevel})
               </div>
               <div className="text-xs text-gray-500">
-                Tổng câu hỏi: {visibleQuestions.length}
+                Tổng câu hỏi: {total}
               </div>
             </div>
             <QuestionList
-              questions={visibleQuestions}
+              questions={questions}
               isLoading={isLoading}
               onEdit={handleEdit}
               onDelete={handleDelete}
@@ -367,6 +388,15 @@ export const QuestionManagement = () => {
         submitting={submitting}
         questionLevels={questionLevels}
         questionTypeDetails={questionTypeDetails}
+        defaultGradeId={selectedGradeId}
+      />
+
+      {/* Generate Question Modal */}
+      <GenerateQuestionModal
+        isOpen={isGenerateModalOpen}
+        onClose={() => setIsGenerateModalOpen(false)}
+        onSuccess={handleGenerateSuccess}
+        defaultGradeId={selectedGradeId}
       />
     </div>
   );
