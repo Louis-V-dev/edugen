@@ -1,6 +1,12 @@
 package fpt.edugen_be.dto.response;
 
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+
+import java.util.List;
 
 @Getter
 @Setter
@@ -22,5 +28,7 @@ public class ExamRequirementResponse {
     private Integer currentQuantity;
     private Boolean fulfilled;
     private Integer remainingQuantity;
+    private List<Long> lessonIds;
+    private List<String> lessonNames;
 }
 

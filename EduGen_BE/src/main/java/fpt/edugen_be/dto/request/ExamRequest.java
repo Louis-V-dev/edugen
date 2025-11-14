@@ -8,6 +8,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDateTime;
+import java.util.List;
+
 @Getter
 @Setter
 @NoArgsConstructor
@@ -24,6 +27,10 @@ public class ExamRequest {
     private Long lessonPlanId;
 
     private Long classroomId;
+
+    private String assessmentType;
+
+    private List<ExamTopicSelectionRequest> topicSelections;
     
     @Size(max = 255, message = "Tên đề thi không được vượt quá 255 ký tự")
     private String name;
@@ -33,7 +40,13 @@ public class ExamRequest {
     
     @Min(value = 1, message = "Thời gian làm bài phải lớn hơn 0")
     private Integer durationMinutes;
-    
-    @Min(value = 0, message = "Tổng điểm phải lớn hơn hoặc bằng 0")
-    private Integer totalPoints;
+
+    private String password;
+    private LocalDateTime startTime;
+    private LocalDateTime endTime;
+    private Boolean alwaysOpen;
+    private Boolean shuffleQuestions;
+    private Boolean shuffleAnswers;
+    private Boolean allowReviewAnswers;
+    private Boolean allowInstantResult;
 }

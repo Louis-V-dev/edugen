@@ -70,6 +70,13 @@ export interface MatrixRequest {
 export interface TopicInfo {
   topicId: number;
   topicName: string;
+  lessons?: TopicLesson[];
+}
+
+export interface TopicLesson {
+  lessonId: number;
+  lessonName: string;
+  lessonOrder?: number | null;
 }
 
 /**

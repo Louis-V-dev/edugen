@@ -5,6 +5,7 @@ import fpt.edugen_be.dto.response.ExamQuestionResponse;
 import fpt.edugen_be.entity.Exam;
 import fpt.edugen_be.entity.ExamQuestion;
 import fpt.edugen_be.entity.ExamRequirement;
+import fpt.edugen_be.entity.Lesson;
 import fpt.edugen_be.entity.QuestionEntity;
 import fpt.edugen_be.entity.Topic;
 import fpt.edugen_be.enums.QuestionTypeEnums;
@@ -365,6 +366,23 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
             Long requirementTopicId = requirement.getTopic().getId();
             if (requirementTopicId != null && (resolvedQuestionTopicId == null || !requirementTopicId.equals(resolvedQuestionTopicId))) {
                 throw new IllegalArgumentException("Câu hỏi không thuộc chủ đề đã được cấu hình trong ma trận");
+            }
+        }
+
+        List<Lesson> requirementLessons = requirement.getLessons();
+        if (requirementLessons != null && !requirementLessons.isEmpty()) {
+            Long questionLessonId = question.getLesson() != null ? question.getLesson().getId() : null;
+            boolean lessonMatches = questionLessonId != null && requirementLessons.stream()
+                    .anyMatch(lesson -> lesson != null && lesson.getId() != null && lesson.getId().equals(questionLessonId));
+            if (!lessonMatches) {
+                throw new IllegalArgumentException("Câu hỏi không thuộc các bài học đã được cấu hình cho đề thi.");
+            }
+            if (selectedLessonId != null) {
+                boolean selectedAllowed = requirementLessons.stream()
+                        .anyMatch(lesson -> lesson != null && lesson.getId() != null && lesson.getId().equals(selectedLessonId));
+                if (!selectedAllowed) {
+                    throw new IllegalArgumentException("Bài học đã chọn không nằm trong phạm vi chủ đề được cấu hình cho đề thi.");
+                }
             }
         }
 
