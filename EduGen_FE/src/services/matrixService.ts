@@ -188,5 +188,51 @@ export const matrixService = {
 
     return apiResponse.data;
   },
+
+  // Export function
+  exportToExcel: async (matrixId: number): Promise<void> => {
+    const response = await apiClient.get(`${API_BASE}/${matrixId}/export/excel`, {
+      responseType: 'blob',
+    });
+    if (response.status >= 400) {
+      throw new Error('Không thể xuất ma trận');
+    }
+    const blob = new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `matrix_${matrixId}.xlsx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  // Import function
+  importFromExcel: async (file: File): Promise<{ matrixId: number; matrixName: string; detailsImported: number; entitiesCreated: number; message: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+
+    const response = await apiClient.post<ApiResponse<{ matrixId: number; matrixName: string; detailsImported: number; entitiesCreated: number; message: string }>>(
+      `${API_BASE}/import/excel`,
+      formData,
+      {
+        headers: {
+          'Content-Type': 'multipart/form-data',
+        },
+      }
+    );
+
+    if (response.status >= 400) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    const apiResponse = response.data;
+    if (!apiResponse?.success || !apiResponse.data) {
+      throw new Error(apiResponse?.message || 'Không thể nhập ma trận');
+    }
+
+    return apiResponse.data;
+  },
 };
 

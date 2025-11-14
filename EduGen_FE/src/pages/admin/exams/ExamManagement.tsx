@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, RefreshCcw, ClipboardList, Timer, Hash, Target, Eye } from 'lucide-react';
+import { Plus, RefreshCcw, ClipboardList, Timer, Hash, Target, Eye, Upload } from 'lucide-react';
 import { examService } from '../../../services/examService';
 import type { ExamResponseDto } from '../../../types';
 import { ExamDetailsDrawer } from '../../../components/feature/exam/ExamDetailsDrawer';
+import { ExamExportMenu } from '../../../components/feature/exam/ExamExportMenu';
+import { ExamImportModal } from '../../../components/feature/exam/ExamImportModal';
 import { Button } from '../../../components/common/Button';
 import { getAssessmentTypeLabel } from '../../../constants/assessmentTypes';
 
@@ -15,6 +17,7 @@ export const ExamManagement: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [selectedExamId, setSelectedExamId] = useState<number | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   const fetchExams = useCallback(async () => {
     try {
@@ -95,6 +98,14 @@ export const ExamManagement: React.FC = () => {
           >
             <RefreshCcw className="h-4 w-4" />
             Làm mới
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Nhập đề thi
           </Button>
           <Button
             onClick={() => navigate('/admin/exams/create')}
@@ -278,14 +289,17 @@ export const ExamManagement: React.FC = () => {
                         <div className="mt-1 text-xs text-gray-400">Cập nhật: {formatDateTime(exam.updatedAt)}</div>
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600">
-                        <Button
-                          variant="outline"
-                          className="flex items-center gap-2"
-                          onClick={() => handleOpenDetails(exam.id)}
-                        >
-                          <Eye className="h-4 w-4" />
-                          Xem chi tiết
-                        </Button>
+                        <div className="flex items-center gap-2">
+                          <ExamExportMenu examId={exam.id} examName={exam.name} />
+                          <Button
+                            variant="outline"
+                            className="flex items-center gap-2"
+                            onClick={() => handleOpenDetails(exam.id)}
+                          >
+                            <Eye className="h-4 w-4" />
+                            Xem chi tiết
+                          </Button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -301,6 +315,12 @@ export const ExamManagement: React.FC = () => {
         open={isDetailOpen}
         onClose={handleCloseDetails}
         onUpdated={handleDetailUpdated}
+      />
+
+      <ExamImportModal
+        open={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSuccess={handleDetailUpdated}
       />
     </div>
   );

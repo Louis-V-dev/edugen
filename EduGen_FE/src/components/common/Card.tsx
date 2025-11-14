@@ -7,6 +7,7 @@ interface CardProps {
   padding?: 'sm' | 'md' | 'lg';
   shadow?: 'sm' | 'md' | 'lg';
   hover?: boolean;
+  onClick?: () => void;
 }
 
 export const Card: React.FC<CardProps> = ({
@@ -14,7 +15,8 @@ export const Card: React.FC<CardProps> = ({
   className,
   padding = 'md',
   shadow = 'md',
-  hover = false
+  hover = false,
+  onClick
 }) => {
   const paddingClasses = {
     sm: 'p-4',
@@ -30,11 +32,13 @@ export const Card: React.FC<CardProps> = ({
 
   return (
     <div
+      onClick={onClick}
       className={cn(
         'bg-white rounded-xl border border-gray-200',
         paddingClasses[padding],
         shadowClasses[shadow],
         hover && 'hover:shadow-lg transition-shadow duration-200',
+        onClick && 'cursor-pointer',
         className
       )}
     >

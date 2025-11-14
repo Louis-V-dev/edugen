@@ -34,5 +34,24 @@ public class ClassroomConstant {
     public static final String MESSAGE_FAILED_MAX_STUDENTS = "Lớp học đã đạt số lượng học sinh tối đa";
     public static final String MESSAGE_FAILED_STUDENT_NOT_FOUND = "Không tìm thấy học sinh trong lớp học";
     public static final String MESSAGE_FAILED_STUDENT_EMAIL_NOT_FOUND = "Không tìm thấy học sinh với email cung cấp";
+    
+    public static final String MESSAGE_FAILED_MAX_STUDENTS_EXCEEDED = "Số lượng học sinh tối đa không được nhỏ hơn số học sinh hiện tại";
+    public static final String MESSAGE_FAILED_CLASSROOM_INACTIVE = "Lớp học hiện không hoạt động";
+    public static final String MESSAGE_FAILED_ALREADY_JOINED = "Bạn đã tham gia lớp học này";
+    public static final String MESSAGE_FAILED_NOT_STUDENT = "Tài khoản này không phải học sinh";
+    public static final String MESSAGE_FAILED_TEACHER_CANNOT_BE_STUDENT = "Giáo viên không thể là học sinh của lớp này";
+    public static final String MESSAGE_FAILED_STUDENT_ALREADY_IN_CLASS = "Học sinh đã ở trong lớp học này";
+    public static final String MESSAGE_FAILED_ACCOUNT_NOT_FOUND = "Không tìm thấy tài khoản hiện tại";
+    public static final String MESSAGE_FAILED_NO_PERMISSION = "Tài khoản không có quyền phù hợp";
+    public static final String MESSAGE_FAILED_ONLY_TEACHER = "Chỉ giáo viên mới có thể thực hiện thao tác này";
+    public static final String MESSAGE_FAILED_ONLY_STUDENT = "Chỉ học sinh mới có thể tham gia lớp học";
+    
+    // Log messages
+    public static final String LOG_CLASSROOM_CREATED = "Classroom created with id {}";
+    public static final String LOG_CLASSROOM_UPDATED = "Classroom updated with id {}";
+    public static final String LOG_CLASSROOM_DELETED = "Classroom soft-deleted with id {}";
+    public static final String LOG_STUDENT_JOINED = "Student {} joined classroom {}";
+    public static final String LOG_STUDENT_ADDED = "Teacher {} added student {} to classroom {}";
+    public static final String LOG_STUDENT_REMOVED = "Teacher {} removed student {} from classroom {}";
 }
 

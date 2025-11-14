@@ -87,8 +87,9 @@ public class MatrixServiceImpl implements MatrixService {
     @Override
     public MatrixResponse getById(Long id) {
         log.info(MatrixConstant.LOG_INFO_SHOWING_MATRIX, id);
-        Matrix matrix = getMatrixEntityById(id);
-        return toResponse(matrix);
+        Matrix matrix = getMatrixEntityByIdWithDetails(id);
+        // Use toResponseWithDetails to include matrix details for export
+        return toResponseWithDetails(matrix);
     }
 
     @Override
@@ -290,6 +291,24 @@ public class MatrixServiceImpl implements MatrixService {
                 });
     }
 
+    /**
+     * Get matrix entity with details eagerly loaded for export operations
+     */
+    private Matrix getMatrixEntityByIdWithDetails(Long id) {
+        Matrix matrix = getMatrixEntityById(id);
+        // Initialize lazy-loaded details collection
+        if (matrix.getDetails() != null) {
+            matrix.getDetails().size(); // Force initialization
+            // Also initialize nested collections (topics, etc.)
+            matrix.getDetails().forEach(detail -> {
+                if (detail.getTopics() != null) {
+                    detail.getTopics().size(); // Force initialization
+                }
+            });
+        }
+        return matrix;
+    }
+
     private MatrixResponse toResponse(Matrix matrix) {
         return MatrixResponse.builder()
                 .id(matrix.getId())
@@ -322,6 +341,8 @@ public class MatrixServiceImpl implements MatrixService {
                 .gradeId(matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null)
                 .gradeName(matrix.getGrade() != null ? matrix.getGrade().getGradeName() : null)
                 .name(matrix.getName())
+                .assessmentType(matrix.getAssessmentType() != null ? matrix.getAssessmentType().name() : null)
+                .assessmentTypeLabel(matrix.getAssessmentType() != null ? matrix.getAssessmentType().getDisplayName() : null)
                 .totalQuestions(matrix.getTotalQuestions())
                 .percentage(matrix.getPercentage() != null ? toResponsePercentage(matrix.getPercentage()) : null)
                 .details(detailResponses)

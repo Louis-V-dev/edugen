@@ -101,5 +101,16 @@ export const accountService = {
     }
     throw new Error(response.data?.message || 'Không thể tải thông tin tài khoản');
   },
+
+  updateCurrentUserEmail: async (email: string): Promise<AccountResponse> => {
+    const response = await apiClient.put<ApiResponse<AccountResponse>>(`${API_BASE}/me/email`, { email });
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+    if (response.data?.success && response.data.data) {
+      return response.data.data;
+    }
+    throw new Error(response.data?.message || 'Không thể cập nhật email');
+  },
 };
 

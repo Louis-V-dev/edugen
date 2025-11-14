@@ -1,23 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useForm, Controller } from 'react-hook-form';
-import {
-  Box,
-  Card,
-  CardContent,
-  Typography,
-  TextField,
-  Button,
-  CircularProgress,
-  Container,
-} from '@mui/material';
-import {
-  Login as LoginIcon,
-} from '@mui/icons-material';
+import { useNavigate } from 'react-router-dom';
+import { LogIn, User, Lock, Eye, EyeOff, BookOpen, Shield } from 'lucide-react';
+import { Button } from '../../../components/common/Button';
+import { Input } from '../../../components/common/Input';
+import { Card } from '../../../components/common/Card';
 import { useAuth } from '../../../hooks/useAuth';
 import type { LoginRequest } from '../../../types/admin/auth';
 
 export const LoginPage: React.FC = () => {
   const { login, isLoading } = useAuth({ type: 'admin' });
+  const navigate = useNavigate();
+  const [showPassword, setShowPassword] = useState(false);
   
   const {
     control,
@@ -35,246 +29,148 @@ export const LoginPage: React.FC = () => {
       await login(data);
     } catch (err: any) {
       console.error('Error logging in:', err);
-      // Error handling is done by useAuth hook via notify
     }
   };
 
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        width: '100vw',
-        background: `
-          linear-gradient(rgba(0, 0, 0, 0.4), rgba(0, 0, 0, 0.4)),
-          url('/src/assets/background_login.jpg')
-        `,
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundRepeat: 'no-repeat',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        margin: 0,
-        padding: 0,
-        position: 'fixed',
-        top: 0,
-        left: 0
-      }}
-    >
-      <Container component="main" maxWidth="sm">
-        <Box
-          sx={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center'
-          }}
-        >
-          {/* Logo/Brand Section */}
-          <Box sx={{ textAlign: 'center', mb: 2 }}>
-            <Typography 
-              variant="h4" 
-              component="h1"
-              sx={{ 
-                color: 'white',
-                fontWeight: 'bold',
-                mb: 1,
-                textShadow: '0 2px 4px rgba(0,0,0,0.5)'
-              }}
-            >
-              EduGen Admin
-            </Typography>
-          </Box>
+    <div className="min-h-screen animated-gradient flex auth-page">
+      {/* Left Panel - Welcome Section */}
+      <div className="hidden lg:flex lg:w-1/2 bg-gradient-to-br from-primary-500 via-primary-600 to-primary-700 relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10">
+          <div className="absolute top-20 left-20 w-72 h-72 bg-white rounded-full blur-3xl"></div>
+          <div className="absolute bottom-20 right-20 w-96 h-96 bg-white rounded-full blur-3xl"></div>
+          <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-white rounded-full blur-3xl"></div>
+        </div>
+        <div className="relative z-10 flex flex-col justify-center items-center px-12 text-white">
+          <div className="mb-8">
+            <div className="flex items-center space-x-3 mb-6">
+              <div className="p-3 bg-white rounded-xl shadow-lg">
+                <BookOpen className="h-8 w-8 text-primary-600" />
+              </div>
+              <div>
+                <span className="text-3xl font-bold">EduGen</span>
+                <div className="mt-1">
+                  <span className="text-sm bg-white/20 px-3 py-1 rounded-full">ADMIN PANEL</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <h1 className="text-5xl font-bold mb-4">
+            Welcome Back! 👋
+          </h1>
+          <p className="text-lg text-white/90 max-w-md text-center">
+            Quản lý hệ thống EduGen một cách chuyên nghiệp và hiệu quả
+          </p>
+        </div>
+      </div>
 
-          <Card 
-            sx={{ 
-              width: '100%', 
-              maxWidth: 350,
-              backgroundColor: 'rgba(0, 0, 0, 0.3)',
-              backdropFilter: 'blur(10px)',
-              borderRadius: 2,
-              boxShadow: '0 8px 32px rgba(0, 0, 0, 0.3)',
-              border: '1px solid rgba(255, 255, 255, 0.1)'
-            }}
-          >
-            <CardContent sx={{ p: 1.5 }}>
-              {/* Header */}
-              <Box sx={{ textAlign: 'center', mb: 0.5 }}>
-                <Box
-                  sx={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    width: 35,
-                    height: 35,
-                    borderRadius: '50%',
-                    background: 'linear-gradient(135deg, #e91e63, #ff6b35)',
-                    mb: 0.3,
-                  }}
-                >
-                  <LoginIcon sx={{ fontSize: 18, color: 'white' }} />
-                </Box>
-                <Typography 
-                  variant="subtitle1" 
-                  component="h2" 
-                  gutterBottom 
-                  sx={{ 
-                    fontWeight: 'bold', 
-                    color: 'white',
-                    textShadow: '0 2px 4px rgba(0,0,0,0.5)',
-                    fontSize: '1.1rem'
-                  }}
-                >
-                  Đăng nhập Admin
-                </Typography>
-                <Typography variant="body2" sx={{ color: 'rgba(255, 255, 255, 0.8)', fontSize: '0.75rem' }}>
-                  Đăng nhập vào hệ thống quản trị
-                </Typography>
-              </Box>
+      {/* Right Panel - Login Form */}
+      <div className="flex-1 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+        <div className="w-full max-w-md">
+          <Card className="p-8 shadow-xl border-0">
+            {/* Icon Header */}
+            <div className="text-center mb-6">
+              <div className="inline-flex items-center justify-center w-14 h-14 bg-primary-600 rounded-xl mb-4">
+                <Shield className="h-7 w-7 text-white" />
+              </div>
+              <h2 className="text-2xl font-bold text-gray-900 mb-1">Admin Login</h2>
+              <p className="text-sm text-gray-600">Sign in to your admin account</p>
+            </div>
 
-              {/* Form */}
-              <Box component="form" onSubmit={handleSubmit(onSubmit)} sx={{ display: 'flex', flexDirection: 'column', gap: 0.8 }}>
-                {/* Username */}
-                <Controller
-                  name="username"
-                  control={control}
-                  rules={{ required: 'Vui lòng nhập tên đăng nhập' }}
-                  render={({ field }) => (
-                    <TextField
-                      {...field}
-                      fullWidth
-                      required
-                      placeholder="Tên đăng nhập admin"
-                      disabled={isLoading}
-                      error={!!errors.username}
-                      helperText={errors.username?.message}
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 2,
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                          border: 'none',
-                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                          '&:hover': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                          },
-                          '&.Mui-focused': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                          },
-                          '& fieldset': {
-                            border: 'none'
-                          }
-                        },
-                        '& .MuiInputBase-input': {
-                          color: 'white',
-                          '&::placeholder': {
-                            color: 'rgba(255, 255, 255, 0.7)',
-                            opacity: 1
-                          }
-                        },
-                        '& .MuiFormHelperText-root': {
-                          color: 'rgba(255, 255, 255, 0.8)'
-                        }
-                      }}
-                    />
-                  )}
-                />
+            {/* Form */}
+            <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+              {/* Username */}
+              <Controller
+                name="username"
+                control={control}
+                rules={{ required: 'Vui lòng nhập tên đăng nhập' }}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    label="Email"
+                    placeholder="staff@gmail.com"
+                    disabled={isLoading}
+                    error={errors.username?.message}
+                    leftIcon={<User className="h-5 w-5 text-gray-400" />}
+                  />
+                )}
+              />
 
-                {/* Password */}
-                <Controller
-                  name="password"
-                  control={control}
-                  rules={{ required: 'Vui lòng nhập mật khẩu' }}
-                  render={({ field }) => (
-                    <TextField
-                      {...field}
-                      fullWidth
-                      type="password"
-                      required
-                      placeholder="Mật khẩu admin"
-                      disabled={isLoading}
-                      error={!!errors.password}
-                      helperText={errors.password?.message}
-                      sx={{
-                        '& .MuiOutlinedInput-root': {
-                          borderRadius: 2,
-                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                          border: 'none',
-                          borderBottom: '1px solid rgba(255, 255, 255, 0.3)',
-                          '&:hover': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.15)',
-                            borderBottom: '1px solid rgba(255, 255, 255, 0.5)'
-                          },
-                          '&.Mui-focused': {
-                            backgroundColor: 'rgba(255, 255, 255, 0.2)',
-                            borderBottom: (theme) => `2px solid ${theme.palette.primary.main}`
-                          },
-                          '& fieldset': {
-                            border: 'none'
-                          }
-                        },
-                        '& .MuiInputBase-input': {
-                          color: 'white',
-                          '&::placeholder': {
-                            color: 'rgba(255, 255, 255, 0.7)',
-                            opacity: 1
-                          }
-                        },
-                        '& .MuiFormHelperText-root': {
-                          color: 'rgba(255, 255, 255, 0.8)'
-                        }
-                      }}
-                    />
-                  )}
-                />
+              {/* Password */}
+              <Controller
+                name="password"
+                control={control}
+                rules={{ required: 'Vui lòng nhập mật khẩu' }}
+                render={({ field }) => (
+                  <Input
+                    {...field}
+                    type={showPassword ? 'text' : 'password'}
+                    label="Password"
+                    placeholder="••••••"
+                    disabled={isLoading}
+                    error={errors.password?.message}
+                    leftIcon={<Lock className="h-5 w-5 text-gray-400" />}
+                    rightIcon={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword(!showPassword)}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        {showPassword ? (
+                          <EyeOff className="h-5 w-5" />
+                        ) : (
+                          <Eye className="h-5 w-5" />
+                        )}
+                      </button>
+                    }
+                  />
+                )}
+              />
 
-                {/* Submit Button */}
+              {/* Submit Button */}
+              <div className="pt-2">
                 <Button
                   type="submit"
-                  fullWidth
-                  variant="contained"
-                  size="large"
-                  disabled={isLoading}
-                  startIcon={isLoading ? <CircularProgress size={20} /> : <LoginIcon />}
-                  sx={{
-                    py: 0.6,
-                    fontSize: '0.85rem',
-                    fontWeight: 'bold',
-                    borderRadius: 2,
-                    textTransform: 'none',
-                    backgroundColor: (theme) => theme.palette.primary.main,
-                    boxShadow: (theme) => `0 4px 15px ${theme.palette.primary.main}4D`,
-                    '&:hover': {
-                      backgroundColor: (theme) => theme.palette.primary.dark || theme.palette.primary.main,
-                      boxShadow: (theme) => `0 6px 20px ${theme.palette.primary.main}66`
-                    },
-                    '&:disabled': {
-                      backgroundColor: '#ccc',
-                      boxShadow: 'none'
-                    }
-                  }}
+                  variant="primary"
+                  size="lg"
+                  className="w-full shadow-lg hover:shadow-xl transition-shadow bg-gradient-to-r from-primary-600 to-primary-700"
+                  loading={isLoading}
                 >
-                  {isLoading ? 'Đang đăng nhập...' : 'Đăng nhập Admin'}
+                  <LogIn className="mr-2 h-5 w-5" />
+                  Sign In
                 </Button>
-              </Box>
-            </CardContent>
+              </div>
+
+              {/* Divider */}
+              <div className="relative my-6">
+                <div className="absolute inset-0 flex items-center">
+                  <div className="w-full border-t border-gray-200"></div>
+                </div>
+                <div className="relative flex justify-center text-sm">
+                  <span className="px-4 bg-white text-gray-500">OR</span>
+                </div>
+              </div>
+
+              {/* Login as Customer Button */}
+              <div>
+                <button
+                  type="button"
+                  onClick={() => navigate('/login')}
+                  className="w-full flex items-center justify-center px-4 py-3 border border-gray-300 rounded-lg bg-white text-gray-700 hover:bg-gray-50 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
+                >
+                  <User className="h-5 w-5 mr-2 text-gray-500" />
+                  Login as Customer
+                </button>
+              </div>
+            </form>
           </Card>
 
           {/* Footer */}
-          <Typography 
-            variant="body2" 
-            align="center" 
-            sx={{ 
-              mt: 1, 
-              color: 'rgba(255, 255, 255, 0.7)',
-              fontSize: '0.7rem',
-              textShadow: '0 1px 2px rgba(0,0,0,0.5)'
-            }}
-          >
+          <p className="text-center text-xs text-gray-400 mt-6">
             © 2025 EduGen Admin. All rights reserved | Design by SBA Education
-          </Typography>
-        </Box>
-      </Container>
-    </Box>
+          </p>
+        </div>
+      </div>
+    </div>
   );
 };

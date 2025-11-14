@@ -68,7 +68,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         classroom.setStudentsCount(0);
 
         Classroom saved = classroomRepository.save(classroom);
-        log.info("Classroom created with id {}", saved.getId());
+        log.info(ClassroomConstant.LOG_CLASSROOM_CREATED, saved.getId());
         return toResponse(saved);
     }
 
@@ -88,7 +88,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         if (request.getMaxStudents() != null) {
             int currentStudents = Optional.ofNullable(classroom.getStudentsCount()).orElse(0);
             if (request.getMaxStudents() < currentStudents) {
-                throw new IllegalArgumentException("Số lượng học sinh tối đa không được nhỏ hơn số học sinh hiện tại");
+                throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_MAX_STUDENTS_EXCEEDED);
             }
             classroom.setMaxStudents(request.getMaxStudents());
         }
@@ -99,7 +99,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         }
 
         Classroom saved = classroomRepository.save(classroom);
-        log.info("Classroom updated with id {}", saved.getId());
+        log.info(ClassroomConstant.LOG_CLASSROOM_UPDATED, saved.getId());
         return toResponse(saved);
     }
 
@@ -111,7 +111,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         classroom.setDeleted(true);
         classroom.setActive(false);
         classroomRepository.save(classroom);
-        log.info("Classroom soft-deleted with id {}", id);
+        log.info(ClassroomConstant.LOG_CLASSROOM_DELETED, id);
     }
 
     @Override
@@ -172,7 +172,7 @@ public class ClassroomServiceImpl implements ClassroomService {
                 .orElseThrow(() -> new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_NOT_FOUND));
 
         if (!classroom.isActive()) {
-            throw new IllegalArgumentException("Lớp học hiện không hoạt động");
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_CLASSROOM_INACTIVE);
         }
 
         if (!passwordEncoder.matches(request.getPassword(), classroom.getPasswordHash())) {
@@ -183,7 +183,7 @@ public class ClassroomServiceImpl implements ClassroomService {
                 classEnrollmentRepository.findByClassroom_IdAndStudent_Id(classroom.getId(), currentUser.getId());
 
         if (existingEnrollmentOpt.isPresent() && !existingEnrollmentOpt.get().isDeleted()) {
-            throw new IllegalArgumentException("Bạn đã tham gia lớp học này");
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_ALREADY_JOINED);
         }
 
         ensureClassroomHasCapacity(classroom);
@@ -196,7 +196,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         enrollment.setClassroom(classroom);
         enrollment.setStudent(currentUser);
 
-        if (!existingEnrollmentOpt.isPresent() || enrollment.isDeleted()) {
+        if (existingEnrollmentOpt.isEmpty() || enrollment.isDeleted()) {
             enrollment.setJoinedAt(LocalDateTime.now());
         }
 
@@ -210,7 +210,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         classroom.setStudentsCount((int) updatedCount);
         classroomRepository.save(classroom);
 
-        log.info("Student {} joined classroom {}", currentUser.getId(), classroomId);
+        log.info(ClassroomConstant.LOG_STUDENT_JOINED, currentUser.getId(), classroomId);
     }
 
     @Override
@@ -246,18 +246,18 @@ public class ClassroomServiceImpl implements ClassroomService {
 
         if (student.getRole() == null ||
                 !RoleEnum.STUDENT.name().equalsIgnoreCase(student.getRole().getRoleName())) {
-            throw new IllegalArgumentException("Tài khoản này không phải học sinh");
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_NOT_STUDENT);
         }
 
         if (student.getId().equals(classroom.getTeacher().getId())) {
-            throw new IllegalArgumentException("Giáo viên không thể là học sinh của lớp này");
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_TEACHER_CANNOT_BE_STUDENT);
         }
 
         Optional<ClassEnrollment> existingEnrollmentOpt =
                 classEnrollmentRepository.findByClassroom_IdAndStudent_Id(classroom.getId(), student.getId());
 
         if (existingEnrollmentOpt.isPresent() && !existingEnrollmentOpt.get().isDeleted()) {
-            throw new IllegalArgumentException("Học sinh đã ở trong lớp học này");
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_STUDENT_ALREADY_IN_CLASS);
         }
 
         ensureClassroomHasCapacity(classroom);
@@ -280,7 +280,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         classroom.setStudentsCount((int) updatedCount);
         classroomRepository.save(classroom);
 
-        log.info("Teacher {} added student {} to classroom {}", currentUser.getId(), student.getId(), classroomId);
+        log.info(ClassroomConstant.LOG_STUDENT_ADDED, currentUser.getId(), student.getId(), classroomId);
         return toEnrollmentResponse(saved);
     }
 
@@ -305,7 +305,7 @@ public class ClassroomServiceImpl implements ClassroomService {
         classroom.setStudentsCount((int) updatedCount);
         classroomRepository.save(classroom);
 
-        log.info("Teacher {} removed student {} from classroom {}", currentUser.getId(), studentId, classroomId);
+        log.info(ClassroomConstant.LOG_STUDENT_REMOVED, currentUser.getId(), studentId, classroomId);
     }
 
     private Classroom getClassroomForTeacher(Long id, Account teacher) {
@@ -343,29 +343,29 @@ public class ClassroomServiceImpl implements ClassroomService {
         }
 
         return accountRepository.findById(account.getId())
-                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản hiện tại"));
+                .orElseThrow(() -> new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND));
     }
 
     private void validateTeacher(Account account) {
         if (account.getRole() == null) {
-            throw new ForbiddenException("Tài khoản không có quyền phù hợp");
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_NO_PERMISSION);
         }
 
         String roleName = account.getRole().getRoleName();
         if (!RoleEnum.TEACHER.name().equalsIgnoreCase(roleName) &&
                 !RoleEnum.ADMIN.name().equalsIgnoreCase(roleName)) {
-            throw new ForbiddenException("Chỉ giáo viên mới có thể thực hiện thao tác này");
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_ONLY_TEACHER);
         }
     }
 
     private void validateStudent(Account account) {
         if (account.getRole() == null) {
-            throw new ForbiddenException("Tài khoản không có quyền phù hợp");
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_NO_PERMISSION);
         }
 
         String roleName = account.getRole().getRoleName();
         if (!RoleEnum.STUDENT.name().equalsIgnoreCase(roleName)) {
-            throw new ForbiddenException("Chỉ học sinh mới có thể tham gia lớp học");
+            throw new ForbiddenException(ClassroomConstant.MESSAGE_FAILED_ONLY_STUDENT);
         }
     }
 
