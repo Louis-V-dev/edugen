@@ -28,3 +28,49 @@ export interface GenerateQuestionResponse {
   timestamp?: string;
 }
 
+/**
+ * Generate Lesson Plan Request - matches BE GenerateLessonPlanRequest
+ * POST /api/gemini/lesson-plan/generate
+ */
+export interface GenerateLessonPlanRequest {
+  gradeId: number; // Required
+  lessonId: number; // Required
+  duration?: number; // Optional, in minutes
+  students?: number; // Optional, number of students
+  subject?: string; // Optional, default "Ngữ văn"
+}
+
+/**
+ * Generate Lesson Plan Response - matches BE ApiResponse<LessonPlanResponse>
+ */
+export interface GenerateLessonPlanResponse {
+  success: boolean;
+  message: string;
+  data?: {
+    id: string;
+    gradeId?: number;
+    lessonId?: number;
+    title: string;
+    duration?: number;
+    students?: number;
+    objectives: string[];
+    materials: string[];
+    activities: Array<{
+      uid?: string;
+      title: string;
+      description?: string;
+      duration?: number;
+      type: string;
+      order: number;
+    }>;
+    assessment?: {
+      type: string;
+      questions: string[];
+      criteria: string[];
+      points?: number;
+    };
+    status: string;
+  };
+  timestamp?: string;
+}
+

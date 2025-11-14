@@ -2,7 +2,9 @@ package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.GeminiConstant;
+import fpt.edugen_be.dto.request.GenerateLessonPlanRequest;
 import fpt.edugen_be.dto.request.GenerateRequest;
+import fpt.edugen_be.dto.response.LessonPlanResponse;
 import fpt.edugen_be.service.GeminiService;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.AllArgsConstructor;
@@ -29,5 +31,11 @@ public class GeminiController {
         return ResponseEntity.ok(ApiResponse.success(message));
     }
 
+    @PostMapping("/lesson-plan/generate")
+    public ResponseEntity<ApiResponse<LessonPlanResponse>> generateLessonPlan(
+            @RequestBody GenerateLessonPlanRequest generateRequest) {
+        LessonPlanResponse response = geminiService.generateAndSaveLessonPlan(generateRequest);
+        return ResponseEntity.ok(ApiResponse.success(GeminiConstant.MESSAGE_SUCCESS_GENERATE_LESSON_PLAN, response));
+    }
 
 }

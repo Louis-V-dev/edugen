@@ -25,11 +25,13 @@ public class GeminiConstant {
 
     // Success messages
     public static final String MESSAGE_SUCCESS_GENERATE_QUESTIONS = "Đã gửi yêu cầu tạo %d câu hỏi thành công!";
+    public static final String MESSAGE_SUCCESS_GENERATE_LESSON_PLAN = "Đã tạo giáo án thành công!";
 
     // Log messages - Info
     public static final String LOG_INFO_GENERATE_SUCCESS = "Tạo thành công câu hỏi #{}: Lớp {} - {}";
     public static final String LOG_INFO_TOTAL_SUCCESS = "Tạo thành công {}/{} câu hỏi";
     public static final String LOG_INFO_TOKEN_GENERATED = "Token generated successfully for username: {}";
+    public static final String LOG_INFO_GENERATE_LESSON_PLAN_SUCCESS = "Tạo thành công giáo án: Lớp {} - {}";
 
     // Log messages - Debug
     public static final String LOG_DEBUG_START_GENERATE = "Bắt đầu generate câu hỏi #{} (lần thử {}/{})";
@@ -39,6 +41,8 @@ public class GeminiConstant {
     public static final String LOG_DEBUG_ADD_GRADE_PREFIX = "Đã tự động thêm prefix '(Khối {})' vào câu hỏi";
     public static final String LOG_DEBUG_FIX_GRADE_PREFIX = "Đã sửa prefix '(Khối X)' thành '(Khối {})'";
     public static final String LOG_DEBUG_FIX_OPTIONS = "Đã fix options từ object thành array: {} options";
+    public static final String LOG_DEBUG_START_GENERATE_LESSON_PLAN = "Bắt đầu generate giáo án (lần thử {}/{})";
+    public static final String LOG_DEBUG_PARSE_LESSON_PLAN_SUCCESS = "Đã parse thành công giáo án: title length={}";
 
     // Log messages - Warn
     public static final String LOG_WARN_RETRY_FAILED = "Lần {} thất bại #{}: {}";
@@ -134,5 +138,107 @@ public class GeminiConstant {
 
         === CÂU HỎI THỨ %d ===
         Hãy tạo câu hỏi và trả về JSON theo format trên. LƯU Ý: questionText PHẢI bắt đầu bằng "(Khối %d) ".
+        """;
+
+    public static final String PROMPT_LESSON_PLAN = """
+        Bạn là giáo viên ngữ văn THPT chuyên nghiệp. Tạo một giáo án chi tiết cho lớp %d, bài học: "%s".
+
+        === THÔNG TIN ĐẦU VÀO ===
+        - Khối lớp: %d
+        - Tên bài học: %s
+        - Thời lượng: %d phút
+        - Số học sinh: %d
+        - Môn học: %s
+
+        === YÊU CẦU ===
+        - CHỈ TRẢ VỀ JSON THUẦN, KHÔNG thêm ```json, KHÔNG giải thích
+        - Giáo án phải phù hợp với chương trình giáo dục phổ thông Việt Nam
+        - Nội dung phải cụ thể, chi tiết và có thể thực hiện ngay
+        - Hoạt động phải được sắp xếp theo thứ tự logic: GIỚI THIỆU → HOẠT ĐỘNG CHÍNH → THỰC HÀNH → ĐÁNH GIÁ → KẾT THÚC
+
+        === FORMAT JSON BẮT BUỘC ===
+        {
+          "title": "Tên giáo án (phải liên quan đến bài học)",
+          "subject": "%s",
+          "duration": %d,
+          "students": %d,
+          "objectives": [
+            "Mục tiêu học tập 1 (kiến thức) - phải cụ thể, đo lường được",
+            "Mục tiêu học tập 2 (kỹ năng) - phải cụ thể, đo lường được",
+            "Mục tiêu học tập 3 (thái độ) - phải cụ thể, đo lường được"
+          ],
+          "materials": [
+            "Sách giáo khoa Ngữ văn lớp %d",
+            "Tài liệu tham khảo cụ thể",
+            "Đồ dùng dạy học (nếu có): máy chiếu, bảng phụ, v.v."
+          ],
+          "activities": [
+            {
+              "uid": "act-0",
+              "title": "Hoạt động 1: Giới thiệu bài học",
+              "description": "Mô tả chi tiết: Giáo viên làm gì, học sinh làm gì, nội dung cụ thể, phương pháp, thời gian",
+              "duration": 5,
+              "type": "INTRODUCTION",
+              "order": 0
+            },
+            {
+              "uid": "act-1",
+              "title": "Hoạt động 2: Hoạt động chính",
+              "description": "Mô tả chi tiết: Nội dung giảng dạy, cách thức tổ chức, hoạt động của GV và HS, thời gian",
+              "duration": 30,
+              "type": "MAIN_ACTIVITY",
+              "order": 1
+            },
+            {
+              "uid": "act-2",
+              "title": "Hoạt động 3: Thực hành/Luyện tập",
+              "description": "Mô tả chi tiết: Bài tập cụ thể, nhiệm vụ của học sinh, cách đánh giá",
+              "duration": 15,
+              "type": "PRACTICE",
+              "order": 2
+            },
+            {
+              "uid": "act-3",
+              "title": "Hoạt động 4: Đánh giá",
+              "description": "Mô tả chi tiết: Hình thức đánh giá, cách thức thực hiện",
+              "duration": 10,
+              "type": "ASSESSMENT",
+              "order": 3
+            },
+            {
+              "uid": "act-4",
+              "title": "Hoạt động 5: Kết thúc",
+              "description": "Mô tả chi tiết: Tóm tắt bài học, giao bài tập về nhà cụ thể",
+              "duration": 5,
+              "type": "CONCLUSION",
+              "order": 4
+            }
+          ],
+          "assessment": {
+            "type": "FORMATIVE",
+            "questions": [
+              "Câu hỏi đánh giá 1 (phải cụ thể, liên quan đến mục tiêu)",
+              "Câu hỏi đánh giá 2 (phải cụ thể, liên quan đến mục tiêu)"
+            ],
+            "criteria": [
+              "Tiêu chí đánh giá 1 (phải cụ thể, đo lường được)",
+              "Tiêu chí đánh giá 2 (phải cụ thể, đo lường được)"
+            ],
+            "points": 10
+          }
+        }
+
+        === LƯU Ý QUAN TRỌNG ===
+        1. Tổng thời lượng các hoạt động phải bằng hoặc gần bằng %d phút (có thể chênh lệch ±5 phút)
+        2. Mỗi activity.type PHẢI là một trong: INTRODUCTION, MAIN_ACTIVITY, PRACTICE, ASSESSMENT, CONCLUSION
+        3. Activities PHẢI có order tăng dần: 0, 1, 2, 3, 4 (không được bỏ qua số)
+        4. UID cho mỗi activity PHẢI là string duy nhất, format: "act-{order}"
+        5. Assessment.type PHẢI là một trong: ORAL, FIFTEEN_MINUTE, PERIOD, MIDTERM, FINAL, FORMATIVE, SUMMATIVE
+        6. Objectives PHẢI cụ thể, đo lường được (VD: "HS nêu được...", "HS phân tích được...", "HS thể hiện thái độ...")
+        7. Materials PHẢI thực tế, có thể chuẩn bị được
+        8. Activities.description PHẢI chi tiết, bao gồm: nội dung, phương pháp, hoạt động của GV và HS
+        9. Title PHẢI liên quan trực tiếp đến bài học "%s"
+
+        Hãy tạo giáo án và trả về JSON theo format trên.
         """;
 }

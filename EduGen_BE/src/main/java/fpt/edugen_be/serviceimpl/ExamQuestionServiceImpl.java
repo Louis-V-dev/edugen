@@ -8,6 +8,7 @@ import fpt.edugen_be.entity.ExamRequirement;
 import fpt.edugen_be.entity.Lesson;
 import fpt.edugen_be.entity.QuestionEntity;
 import fpt.edugen_be.entity.Topic;
+import fpt.edugen_be.enums.QuestionStatus;
 import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.repository.ExamQuestionRepository;
 import fpt.edugen_be.repository.ExamRepository;
@@ -68,6 +69,12 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
 
         if (question.isDeleted()) {
             throw new IllegalStateException("Không thể sử dụng câu hỏi đã bị xóa");
+        }
+
+        // Validate question status - only APPROVED questions can be added to exams
+        if (question.getStatus() == null || question.getStatus() != QuestionStatus.APPROVED) {
+            throw new IllegalStateException("Chỉ có thể thêm câu hỏi đã được duyệt vào đề thi. Trạng thái hiện tại: " 
+                    + (question.getStatus() != null ? question.getStatus() : "null"));
         }
 
         validateQuestionMatchesRequirement(question, requirement, request.getLessonId());
