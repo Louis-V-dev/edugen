@@ -45,14 +45,16 @@ public class MatrixPercentageRequest {
     @DecimalMax(value = "100.0", message = "Tỉ lệ % Vận dụng cao phải nhỏ hơn hoặc bằng 100")
     private Double percentageHighApplication; // % Vận dụng cao
 
-    // Tỉ lệ % theo Loại câu hỏi (QuestionType)
-    @DecimalMin(value = "0.0", message = "Tỉ lệ % Trắc nghiệm phải lớn hơn hoặc bằng 0")
-    @DecimalMax(value = "100.0", message = "Tỉ lệ % Trắc nghiệm phải nhỏ hơn hoặc bằng 100")
-    private Double percentageMultipleChoice; // % Trắc nghiệm
+    // Tỉ lệ % theo Nhóm độ khó (Tổng hợp)
+    // 70% Cơ bản = Nhận biết (30%) + Thông hiểu (40%)
+    @DecimalMin(value = "0.0", message = "Tỉ lệ % Cơ bản phải lớn hơn hoặc bằng 0")
+    @DecimalMax(value = "100.0", message = "Tỉ lệ % Cơ bản phải nhỏ hơn hoặc bằng 100")
+    private Double percentageBasic; // % Cơ bản
 
-    @DecimalMin(value = "0.0", message = "Tỉ lệ % Tự luận phải lớn hơn hoặc bằng 0")
-    @DecimalMax(value = "100.0", message = "Tỉ lệ % Tự luận phải nhỏ hơn hoặc bằng 100")
-    private Double percentageEssay; // % Tự luận
+    // 30% Nâng cao = Vận dụng (20%) + Vận dụng cao (10%)
+    @DecimalMin(value = "0.0", message = "Tỉ lệ % Nâng cao phải lớn hơn hoặc bằng 0")
+    @DecimalMax(value = "100.0", message = "Tỉ lệ % Nâng cao phải nhỏ hơn hoặc bằng 100")
+    private Double percentageAdvanced; // % Nâng cao
 
     // Tổng điểm của đề thi
     @Min(value = 1, message = "Tổng điểm đề thi phải lớn hơn 0")

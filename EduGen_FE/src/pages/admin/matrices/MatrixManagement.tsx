@@ -1,52 +1,34 @@
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { Plus, RefreshCcw, Edit, Trash2, X, FileText, Search, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
-import { Button } from '../../../components/common/Button';
-import { Input } from '../../../components/common/Input';
-import { useMatrices } from '../../../hooks/useMatrices';
-import { useGrades } from '../../../hooks/useGrades';
-import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from '../../../constants/assessmentTypes';
-import { MatrixExportButton } from '../../../components/feature/matrix/MatrixExportButton';
-import { MatrixImportModal } from '../../../components/feature/matrix/MatrixImportModal';
-import type { MatrixResponse, MatrixRequest, MatrixPercentageRequest } from '../../../types';
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Plus, RefreshCcw, Edit, Trash2, X, FileText, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Button } from "../../../components/common/Button";
+import { Input } from "../../../components/common/Input";
+import { notify } from "../../../components/common/Toast";
+import { useMatrices } from "../../../hooks/useMatrices";
+import { useGrades } from "../../../hooks/useGrades";
+import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from "../../../constants/assessmentTypes";
+import type { MatrixResponse, MatrixRequest, MatrixPercentageRequest } from "../../../types";
 
 interface MatrixForm extends MatrixRequest {
   id?: number;
 }
 
 export const MatrixManagement = () => {
-  const {
-    matrices,
-    pageData,
-    isLoading,
-    error,
-    fetchMatrices,
-    searchMatrices,
-    createMatrix,
-    updateMatrix,
-    deleteMatrix,
-    clearError,
-  } = useMatrices();
+  const { matrices, pageData, isLoading, error, searchMatrices, createMatrix, updateMatrix, deleteMatrix, clearError } =
+    useMatrices();
 
   const { grades, fetchGrades } = useGrades();
   const navigate = useNavigate();
 
-  const DEFAULT_ASSESSMENT_TYPE = 'FIFTEEN_MINUTE';
-  const resolveAssessmentTypeValue = (value?: string | null, label?: string | null): string => {
-    if (value) return value;
-    if (!label) return DEFAULT_ASSESSMENT_TYPE;
-    const match = ASSESSMENT_TYPES.find((option) => option.label === label);
-    return match?.value ?? DEFAULT_ASSESSMENT_TYPE;
-  };
+  const DEFAULT_ASSESSMENT_TYPE = "FIFTEEN_MINUTE";
 
   const [isFormOpen, setIsFormOpen] = useState(false);
-  const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
+  const [formMode, setFormMode] = useState<"create" | "edit">("create");
   const [editingMatrix, setEditingMatrix] = useState<MatrixResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [formData, setFormData] = useState<MatrixForm>({
     gradeId: 0,
-    name: '',
+    name: "",
     assessmentType: DEFAULT_ASSESSMENT_TYPE,
     totalQuestions: 0,
     percentage: null,
@@ -60,8 +42,6 @@ export const MatrixManagement = () => {
     percentageUnderstanding: null,
     percentageApplication: null,
     percentageHighApplication: null,
-    percentageMultipleChoice: null,
-    percentageEssay: null,
     totalScore: null,
   });
 
@@ -69,11 +49,11 @@ export const MatrixManagement = () => {
   const [showPercentageForm, setShowPercentageForm] = useState(false);
 
   // Search and pagination state
-  const [searchKeyword, setSearchKeyword] = useState('');
+  const [searchKeyword, setSearchKeyword] = useState("");
   const [filterGradeId, setFilterGradeId] = useState<number | undefined>(undefined);
   const [currentPage, setCurrentPage] = useState(0);
   const [pageSize, setPageSize] = useState(10);
-  const [sortBy, setSortBy] = useState('id,asc');
+  const [sortBy] = useState("id,asc");
 
   useEffect(() => {
     fetchGrades();
@@ -120,11 +100,11 @@ export const MatrixManagement = () => {
   };
 
   const handleCreate = () => {
-    setFormMode('create');
+    setFormMode("create");
     setEditingMatrix(null);
     setFormData({
       gradeId: 0,
-      name: '',
+      name: "",
       assessmentType: DEFAULT_ASSESSMENT_TYPE,
       totalQuestions: 0,
       percentage: null,
@@ -136,8 +116,6 @@ export const MatrixManagement = () => {
       percentageUnderstanding: null,
       percentageApplication: null,
       percentageHighApplication: null,
-      percentageMultipleChoice: null,
-      percentageEssay: null,
       totalScore: null,
     });
     setShowPercentageForm(false);
@@ -145,12 +123,12 @@ export const MatrixManagement = () => {
   };
 
   const handleEdit = (matrix: MatrixResponse) => {
-    setFormMode('edit');
+    setFormMode("edit");
     setEditingMatrix(matrix);
     setFormData({
       gradeId: matrix.gradeId,
       name: matrix.name,
-      assessmentType: resolveAssessmentTypeValue(matrix.assessmentType, matrix.assessmentTypeLabel),
+      assessmentType: matrix.assessmentType || DEFAULT_ASSESSMENT_TYPE,
       totalQuestions: matrix.totalQuestions,
       percentage: matrix.percentage || null,
     });
@@ -162,8 +140,6 @@ export const MatrixManagement = () => {
         percentageUnderstanding: matrix.percentage.percentageUnderstanding || null,
         percentageApplication: matrix.percentage.percentageApplication || null,
         percentageHighApplication: matrix.percentage.percentageHighApplication || null,
-        percentageMultipleChoice: matrix.percentage.percentageMultipleChoice || null,
-        percentageEssay: matrix.percentage.percentageEssay || null,
         totalScore: matrix.percentage.totalScore || null,
       });
       setShowPercentageForm(true);
@@ -175,8 +151,6 @@ export const MatrixManagement = () => {
         percentageUnderstanding: null,
         percentageApplication: null,
         percentageHighApplication: null,
-        percentageMultipleChoice: null,
-        percentageEssay: null,
         totalScore: null,
       });
       setShowPercentageForm(false);
@@ -185,13 +159,12 @@ export const MatrixManagement = () => {
   };
 
   const handleDelete = async (id: number) => {
-    if (window.confirm('Bạn có chắc chắn muốn xóa ma trận này?')) {
-      try {
-        await deleteMatrix(id);
-      } catch (err) {
-        console.error('Error deleting matrix:', err);
-        alert(err instanceof Error ? err.message : 'Không thể xóa ma trận');
-      }
+    try {
+      await deleteMatrix(id);
+      notify.success("Xóa ma trận thành công");
+    } catch (err) {
+      console.error("Error deleting matrix:", err);
+      notify.error(err instanceof Error ? err.message : "Không thể xóa ma trận");
     }
   };
 
@@ -206,7 +179,7 @@ export const MatrixManagement = () => {
     // Validate tổng % theo Kỹ năng
     const totalSkill = (percentage.percentageReading || 0) + (percentage.percentageWriting || 0);
     if (Math.abs(totalSkill - 100) > 0.01) {
-      alert(`Tổng tỉ lệ % theo Kỹ năng phải bằng 100%. Hiện tại: ${totalSkill.toFixed(2)}%`);
+      notify.error(`Tổng tỉ lệ % theo Kỹ năng phải bằng 100%. Hiện tại: ${totalSkill.toFixed(2)}%`);
       return false;
     }
 
@@ -217,14 +190,7 @@ export const MatrixManagement = () => {
       (percentage.percentageApplication || 0) +
       (percentage.percentageHighApplication || 0);
     if (Math.abs(totalLevel - 100) > 0.01) {
-      alert(`Tổng tỉ lệ % theo Mức độ nhận thức phải bằng 100%. Hiện tại: ${totalLevel.toFixed(2)}%`);
-      return false;
-    }
-
-    // Validate tổng % theo Loại câu hỏi
-    const totalQuestionType = (percentage.percentageMultipleChoice || 0) + (percentage.percentageEssay || 0);
-    if (Math.abs(totalQuestionType - 100) > 0.01) {
-      alert(`Tổng tỉ lệ % theo Loại câu hỏi phải bằng 100%. Hiện tại: ${totalQuestionType.toFixed(2)}%`);
+      notify.error(`Tổng tỉ lệ % theo Mức độ nhận thức phải bằng 100%. Hiện tại: ${totalLevel.toFixed(2)}%`);
       return false;
     }
 
@@ -235,22 +201,22 @@ export const MatrixManagement = () => {
     e.preventDefault();
 
     if (!formData.name.trim()) {
-      alert('Vui lòng nhập tên ma trận');
+      notify.error("Vui lòng nhập tên ma trận");
       return;
     }
 
     if (formData.gradeId === 0) {
-      alert('Vui lòng chọn khối lớp');
+      notify.error("Vui lòng chọn khối lớp");
       return;
     }
 
     if (!formData.assessmentType) {
-      alert('Vui lòng chọn loại bài kiểm tra');
+      notify.error("Vui lòng chọn loại bài kiểm tra");
       return;
     }
 
     if (formData.totalQuestions <= 0) {
-      alert('Tổng số câu hỏi phải lớn hơn 0');
+      notify.error("Tổng số câu hỏi phải lớn hơn 0");
       return;
     }
 
@@ -280,12 +246,12 @@ export const MatrixManagement = () => {
         percentage: percentageToSend,
       };
 
-      if (formMode === 'create') {
+      if (formMode === "create") {
         const created = await createMatrix(requestData);
         if (created) {
           setIsFormOpen(false);
           setEditingMatrix(null);
-          setFormData({ gradeId: 0, name: '', totalQuestions: 0, percentage: null });
+          setFormData({ gradeId: 0, name: "", totalQuestions: 0, percentage: null });
           setPercentageData({
             percentageReading: null,
             percentageWriting: null,
@@ -293,19 +259,23 @@ export const MatrixManagement = () => {
             percentageUnderstanding: null,
             percentageApplication: null,
             percentageHighApplication: null,
-            percentageMultipleChoice: null,
-            percentageEssay: null,
             totalScore: null,
           });
           setShowPercentageForm(false);
-          setFormData({ gradeId: 0, name: '', assessmentType: DEFAULT_ASSESSMENT_TYPE, totalQuestions: 0 });
+          setFormData({ gradeId: 0, name: "", assessmentType: DEFAULT_ASSESSMENT_TYPE, totalQuestions: 0 });
         }
       } else if (editingMatrix) {
         const updated = await updateMatrix(editingMatrix.id, requestData);
         if (updated) {
           setIsFormOpen(false);
           setEditingMatrix(null);
-          setFormData({ gradeId: 0, name: '', assessmentType: DEFAULT_ASSESSMENT_TYPE, totalQuestions: 0, percentage: null });
+          setFormData({
+            gradeId: 0,
+            name: "",
+            assessmentType: DEFAULT_ASSESSMENT_TYPE,
+            totalQuestions: 0,
+            percentage: null,
+          });
           setPercentageData({
             percentageReading: null,
             percentageWriting: null,
@@ -313,16 +283,14 @@ export const MatrixManagement = () => {
             percentageUnderstanding: null,
             percentageApplication: null,
             percentageHighApplication: null,
-            percentageMultipleChoice: null,
-            percentageEssay: null,
             totalScore: null,
           });
           setShowPercentageForm(false);
         }
       }
     } catch (err) {
-      console.error('Error submitting matrix:', err);
-      alert(err instanceof Error ? err.message : 'Có lỗi xảy ra');
+      console.error("Error submitting matrix:", err);
+      notify.error(err instanceof Error ? err.message : "Có lỗi xảy ra");
     } finally {
       setSubmitting(false);
     }
@@ -342,16 +310,10 @@ export const MatrixManagement = () => {
     );
   };
 
-  const calculateQuestionTypeTotal = () => {
-    return (percentageData.percentageMultipleChoice || 0) + (percentageData.percentageEssay || 0);
-  };
-
   const getGradeName = (gradeId: number) => {
-    const grade = grades.find(g => g.gradeId === gradeId);
+    const grade = grades.find((g) => g.gradeId === gradeId);
     return grade ? grade.gradeName : `ID: ${gradeId}`;
   };
-
-  const filteredMatrices = matrices;
 
   return (
     <div className="space-y-6">
@@ -359,32 +321,14 @@ export const MatrixManagement = () => {
       <div className="flex justify-between items-center">
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Quản lý ma trận đề</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            Quản lý các ma trận đề thi theo khối lớp
-          </p>
+          <p className="mt-2 text-sm text-gray-600">Quản lý các ma trận đề thi theo khối lớp</p>
         </div>
         <div className="flex gap-3">
-          <Button
-            variant="outline"
-            onClick={handleRefresh}
-            disabled={isLoading}
-            className="flex items-center gap-2"
-          >
-            <RefreshCcw className={`h-4 w-4 ${isLoading ? 'animate-spin' : ''}`} />
+          <Button variant="outline" onClick={handleRefresh} disabled={isLoading} className="flex items-center gap-2">
+            <RefreshCcw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
             Làm mới
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => setIsImportModalOpen(true)}
-            className="flex items-center gap-2"
-          >
-            <Upload className="h-4 w-4" />
-            Nhập ma trận
-          </Button>
-          <Button
-            onClick={handleCreate}
-            className="flex items-center gap-2"
-          >
+          <Button onClick={handleCreate} className="flex items-center gap-2">
             <Plus className="h-5 w-5" />
             Thêm ma trận
           </Button>
@@ -395,11 +339,7 @@ export const MatrixManagement = () => {
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg">
           <p>{error}</p>
-          <Button
-            variant="ghost"
-            onClick={clearError}
-            className="mt-2 text-sm"
-          >
+          <Button variant="ghost" onClick={clearError} className="mt-2 text-sm">
             Đóng
           </Button>
         </div>
@@ -422,16 +362,18 @@ export const MatrixManagement = () => {
           </div>
           <div className="w-full md:w-64">
             <select
-              value={filterGradeId || ''}
+              value={filterGradeId || ""}
               onChange={(e) => handleFilterGrade(e.target.value ? Number(e.target.value) : undefined)}
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             >
               <option value="">Tất cả khối lớp</option>
-              {grades.filter(g => g.status === 'active').map(grade => (
-                <option key={grade.gradeId} value={grade.gradeId}>
-                  {grade.gradeName}
-                </option>
-              ))}
+              {grades
+                .filter((g) => g.status === "active")
+                .map((grade) => (
+                  <option key={grade.gradeId} value={grade.gradeId}>
+                    {grade.gradeName}
+                  </option>
+                ))}
             </select>
           </div>
         </div>
@@ -441,15 +383,11 @@ export const MatrixManagement = () => {
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Tổng ma trận</div>
-          <div className="text-2xl font-bold text-gray-900 mt-1">
-            {pageData?.totalElements || 0}
-          </div>
+          <div className="text-2xl font-bold text-gray-900 mt-1">{pageData?.totalElements || 0}</div>
         </div>
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Hiển thị</div>
-          <div className="text-2xl font-bold text-gray-900 mt-1">
-            {matrices.length}
-          </div>
+          <div className="text-2xl font-bold text-gray-900 mt-1">{matrices.length}</div>
         </div>
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Tổng câu hỏi</div>
@@ -460,7 +398,7 @@ export const MatrixManagement = () => {
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Trang</div>
           <div className="text-2xl font-bold text-gray-900 mt-1">
-            {pageData ? `${pageData.page + 1}/${pageData.totalPages}` : '0/0'}
+            {pageData ? `${pageData.page + 1}/${pageData.totalPages}` : "0/0"}
           </div>
         </div>
       </div>
@@ -508,21 +446,16 @@ export const MatrixManagement = () => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {currentPage * pageSize + index + 1}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
-                        {matrix.name}
-                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{matrix.name}</td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {getGradeName(matrix.gradeId)}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {getAssessmentTypeLabel(matrix.assessmentType ?? matrix.assessmentTypeLabel)}
+                        {getAssessmentTypeLabel(matrix.assessmentType)}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {matrix.totalQuestions} câu
-                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{matrix.totalQuestions} câu</td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">
-                          <MatrixExportButton matrixId={matrix.id} matrixName={matrix.name} />
                           <Button
                             variant="ghost"
                             size="sm"
@@ -563,7 +496,9 @@ export const MatrixManagement = () => {
               <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <span className="text-sm text-gray-700">
-                    Hiển thị {currentPage * pageSize + 1} - {Math.min((currentPage + 1) * pageSize, pageData.totalElements)} trong tổng số {pageData.totalElements}
+                    Hiển thị {currentPage * pageSize + 1} -{" "}
+                    {Math.min((currentPage + 1) * pageSize, pageData.totalElements)} trong tổng số{" "}
+                    {pageData.totalElements}
                   </span>
                   <select
                     value={pageSize}
@@ -605,7 +540,7 @@ export const MatrixManagement = () => {
                       return (
                         <Button
                           key={pageNum}
-                          variant={currentPage === pageNum ? 'default' : 'outline'}
+                          variant={currentPage === pageNum ? "primary" : "outline"}
                           size="sm"
                           onClick={() => handlePageChange(pageNum)}
                           className="min-w-[2.5rem]"
@@ -637,14 +572,17 @@ export const MatrixManagement = () => {
       {isFormOpen && (
         <div className="fixed inset-0 z-50 overflow-y-auto">
           <div className="flex items-center justify-center min-h-screen px-4 pt-4 pb-20 text-center sm:block sm:p-0">
-            <div className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75" onClick={() => setIsFormOpen(false)} />
+            <div
+              className="fixed inset-0 transition-opacity bg-gray-500 bg-opacity-75"
+              onClick={() => setIsFormOpen(false)}
+            />
 
             <div className="inline-block align-bottom bg-white rounded-lg text-left overflow-hidden shadow-xl transform transition-all sm:my-8 sm:align-middle sm:max-w-2xl sm:w-full">
               <form onSubmit={handleSubmit}>
                 {/* Header */}
                 <div className="bg-gray-50 px-6 py-4 border-b border-gray-200 flex items-center justify-between">
                   <h3 className="text-lg font-semibold text-gray-900">
-                    {formMode === 'create' ? 'Thêm ma trận mới' : 'Chỉnh sửa ma trận'}
+                    {formMode === "create" ? "Thêm ma trận mới" : "Chỉnh sửa ma trận"}
                   </h3>
                   <button
                     type="button"
@@ -668,11 +606,13 @@ export const MatrixManagement = () => {
                       required
                     >
                       <option value={0}>Chọn khối lớp</option>
-                      {grades.filter(g => g.status === 'active').map(grade => (
-                        <option key={grade.gradeId} value={grade.gradeId}>
-                          {grade.gradeName}
-                        </option>
-                      ))}
+                      {grades
+                        .filter((g) => g.status === "active")
+                        .map((grade) => (
+                          <option key={grade.gradeId} value={grade.gradeId}>
+                            {grade.gradeName}
+                          </option>
+                        ))}
                     </select>
                   </div>
 
@@ -694,7 +634,7 @@ export const MatrixManagement = () => {
                       Loại bài kiểm tra <span className="text-red-500">*</span>
                     </label>
                     <select
-                      value={formData.assessmentType}
+                      value={formData.assessmentType || DEFAULT_ASSESSMENT_TYPE}
                       onChange={(e) => setFormData({ ...formData, assessmentType: e.target.value })}
                       className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                       required
@@ -730,9 +670,7 @@ export const MatrixManagement = () => {
                         onChange={(e) => setShowPercentageForm(e.target.checked)}
                         className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
                       />
-                      <span className="text-sm font-medium text-gray-700">
-                        Thiết lập tỉ lệ phần trăm thủ công
-                      </span>
+                      <span className="text-sm font-medium text-gray-700">Thiết lập tỉ lệ phần trăm thủ công</span>
                     </label>
                     <p className="text-xs text-gray-500 mt-1 ml-6">
                       Nếu không chọn, hệ thống sẽ tự động tính phần trăm dựa trên số lượng câu hỏi đã phân bổ
@@ -751,15 +689,13 @@ export const MatrixManagement = () => {
                         <label className="text-xs font-semibold text-gray-700">Theo Kỹ năng:</label>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-xs text-gray-600 mb-1">
-                              % Đọc
-                            </label>
+                            <label className="block text-xs text-gray-600 mb-1">% Đọc</label>
                             <Input
                               type="number"
                               min={0}
                               max={100}
                               step={0.1}
-                              value={percentageData.percentageReading || ''}
+                              value={percentageData.percentageReading || ""}
                               onChange={(e) =>
                                 setPercentageData({
                                   ...percentageData,
@@ -771,15 +707,13 @@ export const MatrixManagement = () => {
                             />
                           </div>
                           <div>
-                            <label className="block text-xs text-gray-600 mb-1">
-                              % Viết
-                            </label>
+                            <label className="block text-xs text-gray-600 mb-1">% Viết</label>
                             <Input
                               type="number"
                               min={0}
                               max={100}
                               step={0.1}
-                              value={percentageData.percentageWriting || ''}
+                              value={percentageData.percentageWriting || ""}
                               onChange={(e) =>
                                 setPercentageData({
                                   ...percentageData,
@@ -792,7 +726,12 @@ export const MatrixManagement = () => {
                           </div>
                         </div>
                         <div className="text-xs text-gray-600">
-                          Tổng: <span className={`font-semibold ${Math.abs(calculateSkillTotal() - 100) < 0.01 ? 'text-green-600' : 'text-red-600'}`}>
+                          Tổng:{" "}
+                          <span
+                            className={`font-semibold ${
+                              Math.abs(calculateSkillTotal() - 100) < 0.01 ? "text-green-600" : "text-red-600"
+                            }`}
+                          >
                             {calculateSkillTotal().toFixed(2)}%
                           </span>
                         </div>
@@ -803,15 +742,13 @@ export const MatrixManagement = () => {
                         <label className="text-xs font-semibold text-gray-700">Theo Mức độ nhận thức:</label>
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-xs text-gray-600 mb-1">
-                              % Nhận biết
-                            </label>
+                            <label className="block text-xs text-gray-600 mb-1">% Nhận biết</label>
                             <Input
                               type="number"
                               min={0}
                               max={100}
                               step={0.1}
-                              value={percentageData.percentageRecognition || ''}
+                              value={percentageData.percentageRecognition || ""}
                               onChange={(e) =>
                                 setPercentageData({
                                   ...percentageData,
@@ -823,15 +760,13 @@ export const MatrixManagement = () => {
                             />
                           </div>
                           <div>
-                            <label className="block text-xs text-gray-600 mb-1">
-                              % Thông hiểu
-                            </label>
+                            <label className="block text-xs text-gray-600 mb-1">% Thông hiểu</label>
                             <Input
                               type="number"
                               min={0}
                               max={100}
                               step={0.1}
-                              value={percentageData.percentageUnderstanding || ''}
+                              value={percentageData.percentageUnderstanding || ""}
                               onChange={(e) =>
                                 setPercentageData({
                                   ...percentageData,
@@ -843,15 +778,13 @@ export const MatrixManagement = () => {
                             />
                           </div>
                           <div>
-                            <label className="block text-xs text-gray-600 mb-1">
-                              % Vận dụng
-                            </label>
+                            <label className="block text-xs text-gray-600 mb-1">% Vận dụng</label>
                             <Input
                               type="number"
                               min={0}
                               max={100}
                               step={0.1}
-                              value={percentageData.percentageApplication || ''}
+                              value={percentageData.percentageApplication || ""}
                               onChange={(e) =>
                                 setPercentageData({
                                   ...percentageData,
@@ -863,15 +796,13 @@ export const MatrixManagement = () => {
                             />
                           </div>
                           <div>
-                            <label className="block text-xs text-gray-600 mb-1">
-                              % Vận dụng cao
-                            </label>
+                            <label className="block text-xs text-gray-600 mb-1">% Vận dụng cao</label>
                             <Input
                               type="number"
                               min={0}
                               max={100}
                               step={0.1}
-                              value={percentageData.percentageHighApplication || ''}
+                              value={percentageData.percentageHighApplication || ""}
                               onChange={(e) =>
                                 setPercentageData({
                                   ...percentageData,
@@ -884,73 +815,50 @@ export const MatrixManagement = () => {
                           </div>
                         </div>
                         <div className="text-xs text-gray-600">
-                          Tổng: <span className={`font-semibold ${Math.abs(calculateLevelTotal() - 100) < 0.01 ? 'text-green-600' : 'text-red-600'}`}>
+                          Tổng:{" "}
+                          <span
+                            className={`font-semibold ${
+                              Math.abs(calculateLevelTotal() - 100) < 0.01 ? "text-green-600" : "text-red-600"
+                            }`}
+                          >
                             {calculateLevelTotal().toFixed(2)}%
                           </span>
                         </div>
-                      </div>
 
-                      {/* Theo Loại câu hỏi */}
-                      <div className="space-y-2">
-                        <label className="text-xs font-semibold text-gray-700">Theo Loại câu hỏi:</label>
-                        <div className="grid grid-cols-2 gap-3">
-                          <div>
-                            <label className="block text-xs text-gray-600 mb-1">
-                              % Trắc nghiệm
-                            </label>
-                            <Input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step={0.1}
-                              value={percentageData.percentageMultipleChoice || ''}
-                              onChange={(e) =>
-                                setPercentageData({
-                                  ...percentageData,
-                                  percentageMultipleChoice: e.target.value ? Number(e.target.value) : null,
-                                })
-                              }
-                              className="text-sm"
-                              placeholder="0.0"
-                            />
+                        {/* Hiển thị % Cơ bản và % Nâng cao */}
+                        <div className="grid grid-cols-2 gap-3 pt-2 border-t border-gray-200">
+                          <div className="bg-blue-50 p-2 rounded">
+                            <label className="block text-xs text-gray-600 mb-1">% Cơ bản</label>
+                            <div className="text-sm font-semibold text-blue-700">
+                              {(
+                                (percentageData.percentageRecognition || 0) +
+                                (percentageData.percentageUnderstanding || 0)
+                              ).toFixed(2)}
+                              %
+                            </div>
+                            <div className="text-xs text-gray-500 mt-1">= Nhận biết + Thông hiểu</div>
                           </div>
-                          <div>
-                            <label className="block text-xs text-gray-600 mb-1">
-                              % Tự luận
-                            </label>
-                            <Input
-                              type="number"
-                              min={0}
-                              max={100}
-                              step={0.1}
-                              value={percentageData.percentageEssay || ''}
-                              onChange={(e) =>
-                                setPercentageData({
-                                  ...percentageData,
-                                  percentageEssay: e.target.value ? Number(e.target.value) : null,
-                                })
-                              }
-                              className="text-sm"
-                              placeholder="0.0"
-                            />
+                          <div className="bg-purple-50 p-2 rounded">
+                            <label className="block text-xs text-gray-600 mb-1">% Nâng cao</label>
+                            <div className="text-sm font-semibold text-purple-700">
+                              {(
+                                (percentageData.percentageApplication || 0) +
+                                (percentageData.percentageHighApplication || 0)
+                              ).toFixed(2)}
+                              %
+                            </div>
+                            <div className="text-xs text-gray-500 mt-1">= Vận dụng + Vận dụng cao</div>
                           </div>
-                        </div>
-                        <div className="text-xs text-gray-600">
-                          Tổng: <span className={`font-semibold ${Math.abs(calculateQuestionTypeTotal() - 100) < 0.01 ? 'text-green-600' : 'text-red-600'}`}>
-                            {calculateQuestionTypeTotal().toFixed(2)}%
-                          </span>
                         </div>
                       </div>
 
                       {/* Tổng điểm */}
                       <div>
-                        <label className="block text-xs font-semibold text-gray-700 mb-1">
-                          Tổng điểm đề thi
-                        </label>
+                        <label className="block text-xs font-semibold text-gray-700 mb-1">Tổng điểm đề thi</label>
                         <Input
                           type="number"
                           min={1}
-                          value={percentageData.totalScore || ''}
+                          value={percentageData.totalScore || ""}
                           onChange={(e) =>
                             setPercentageData({
                               ...percentageData,
@@ -967,20 +875,11 @@ export const MatrixManagement = () => {
 
                 {/* Footer */}
                 <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex items-center justify-end gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsFormOpen(false)}
-                    disabled={submitting}
-                  >
+                  <Button type="button" variant="outline" onClick={() => setIsFormOpen(false)} disabled={submitting}>
                     Hủy
                   </Button>
-                  <Button
-                    type="submit"
-                    disabled={submitting}
-                    className="flex items-center gap-2"
-                  >
-                    {submitting ? 'Đang lưu...' : formMode === 'create' ? 'Tạo ma trận' : 'Cập nhật'}
+                  <Button type="submit" disabled={submitting} className="flex items-center gap-2">
+                    {submitting ? "Đang lưu..." : formMode === "create" ? "Tạo ma trận" : "Cập nhật"}
                   </Button>
                 </div>
               </form>
@@ -988,21 +887,6 @@ export const MatrixManagement = () => {
           </div>
         </div>
       )}
-
-      <MatrixImportModal
-        open={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onSuccess={() => {
-          searchMatrices({
-            keyword: searchKeyword,
-            gradeId: filterGradeId,
-            page: currentPage,
-            size: pageSize,
-            sort: sortBy,
-          });
-        }}
-      />
     </div>
   );
 };
-

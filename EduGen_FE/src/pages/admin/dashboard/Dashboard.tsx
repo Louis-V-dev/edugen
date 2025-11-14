@@ -5,7 +5,6 @@ import { DashboardTabContent } from '../../../components/dashboard/DashboardTabC
 import { Chart } from '../../../components/dashboard/Chart';
 import { useDashboard } from '../../../hooks/useDashboard';
 import { useDashboardChart } from '../../../hooks/useDashboardChart';
-import type { ChartType } from '../../../hooks/useDashboardChart';
 import { 
   BookOpen, 
   HelpCircle, 
@@ -27,7 +26,8 @@ import {
   UserCheck,
   Wallet,
   Target,
-  MessageSquare
+  MessageSquare,
+  Sparkles
 } from 'lucide-react';
 
 type TabType = 'overview' | 'content' | 'users' | 'assessments';
@@ -37,6 +37,8 @@ interface StatCard {
   value: string;
   icon: React.ReactNode;
   color: string;
+  bgGradient: string;
+  iconBg: string;
 }
 
 export const Dashboard: React.FC = () => {
@@ -79,14 +81,16 @@ export const Dashboard: React.FC = () => {
     return `${num.toFixed(1)}%`;
   };
 
-  // Group stats by category
+  // Group stats by category with enhanced styling
   const contentStats = useMemo<StatCard[]>(() => {
     if (!dashboardSummary) {
       return Array(10).fill(null).map(() => ({
         title: '...',
         value: '0',
         icon: <BookOpen className="h-6 w-6" />,
-        color: 'text-gray-400'
+        color: 'text-gray-400',
+        bgGradient: 'from-gray-50 to-gray-100',
+        iconBg: 'bg-gray-100'
       }));
     }
 
@@ -94,62 +98,82 @@ export const Dashboard: React.FC = () => {
       {
         title: 'Khối lớp',
         value: formatNumber(dashboardSummary.totalGrades),
-        icon: <GraduationCap className="h-6 w-6 text-blue-600" />,
-        color: 'text-blue-600'
+        icon: <GraduationCap className="h-6 w-6 text-white" />,
+        color: 'text-blue-700',
+        bgGradient: 'from-blue-50 via-blue-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-blue-500 to-blue-600'
       },
       {
         title: 'Chủ đề',
         value: formatNumber(dashboardSummary.totalTopics),
-        icon: <FolderOpen className="h-6 w-6 text-purple-600" />,
-        color: 'text-purple-600'
+        icon: <FolderOpen className="h-6 w-6 text-white" />,
+        color: 'text-purple-700',
+        bgGradient: 'from-purple-50 via-purple-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-purple-500 to-purple-600'
       },
       {
         title: 'Khung chương trình',
         value: formatNumber(dashboardSummary.totalCurriculums),
-        icon: <BookMarked className="h-6 w-6 text-indigo-600" />,
-        color: 'text-indigo-600'
+        icon: <BookMarked className="h-6 w-6 text-white" />,
+        color: 'text-indigo-700',
+        bgGradient: 'from-indigo-50 via-indigo-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-indigo-500 to-indigo-600'
       },
       {
         title: 'Giáo án',
         value: formatNumber(dashboardSummary.totalLessonPlans),
-        icon: <BookOpen className="h-6 w-6 text-primary-600" />,
-        color: 'text-primary-600'
+        icon: <BookOpen className="h-6 w-6 text-white" />,
+        color: 'text-primary-700',
+        bgGradient: 'from-primary-50 via-primary-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-primary-500 to-primary-600'
       },
       {
         title: 'Bài học',
         value: formatNumber(dashboardSummary.totalLessons),
-        icon: <BookText className="h-6 w-6 text-teal-600" />,
-        color: 'text-teal-600'
+        icon: <BookText className="h-6 w-6 text-white" />,
+        color: 'text-teal-700',
+        bgGradient: 'from-teal-50 via-teal-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-teal-500 to-teal-600'
       },
       {
         title: 'Câu hỏi',
         value: formatNumber(dashboardSummary.totalQuestions),
-        icon: <HelpCircle className="h-6 w-6 text-cyan-600" />,
-        color: 'text-cyan-600'
+        icon: <HelpCircle className="h-6 w-6 text-white" />,
+        color: 'text-cyan-700',
+        bgGradient: 'from-cyan-50 via-cyan-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-cyan-500 to-cyan-600'
       },
       {
         title: 'Đoạn văn',
         value: formatNumber(dashboardSummary.totalPassages),
-        icon: <FileText className="h-6 w-6 text-amber-600" />,
-        color: 'text-amber-600'
+        icon: <FileText className="h-6 w-6 text-white" />,
+        color: 'text-amber-700',
+        bgGradient: 'from-amber-50 via-amber-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-amber-500 to-amber-600'
       },
       {
         title: 'Mức độ',
         value: formatNumber(dashboardSummary.totalLevels),
-        icon: <Layers className="h-6 w-6 text-green-600" />,
-        color: 'text-green-600'
+        icon: <Layers className="h-6 w-6 text-white" />,
+        color: 'text-green-700',
+        bgGradient: 'from-green-50 via-green-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-green-500 to-green-600'
       },
       {
         title: 'Ma trận',
         value: formatNumber(dashboardSummary.totalMatrices),
-        icon: <Grid3x3 className="h-6 w-6 text-red-600" />,
-        color: 'text-red-600'
+        icon: <Grid3x3 className="h-6 w-6 text-white" />,
+        color: 'text-red-700',
+        bgGradient: 'from-red-50 via-red-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-red-500 to-red-600'
       },
       {
         title: 'Chi tiết ma trận',
         value: formatNumber(dashboardSummary.totalMatrixDetails),
-        icon: <Eye className="h-6 w-6 text-pink-600" />,
-        color: 'text-pink-600'
+        icon: <Eye className="h-6 w-6 text-white" />,
+        color: 'text-pink-700',
+        bgGradient: 'from-pink-50 via-pink-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-pink-500 to-pink-600'
       },
     ];
   }, [dashboardSummary]);
@@ -160,7 +184,9 @@ export const Dashboard: React.FC = () => {
         title: '...',
         value: '0',
         icon: <Users className="h-6 w-6" />,
-        color: 'text-gray-400'
+        color: 'text-gray-400',
+        bgGradient: 'from-gray-50 to-gray-100',
+        iconBg: 'bg-gray-100'
       }));
     }
 
@@ -168,20 +194,26 @@ export const Dashboard: React.FC = () => {
       {
         title: 'Tổng người dùng',
         value: formatNumber(dashboardSummary.activeUsers),
-        icon: <Users className="h-6 w-6 text-green-600" />,
-        color: 'text-green-600'
+        icon: <Users className="h-6 w-6 text-white" />,
+        color: 'text-green-700',
+        bgGradient: 'from-green-50 via-emerald-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-green-500 to-emerald-600'
       },
       {
         title: 'Giáo viên',
         value: formatNumber(dashboardSummary.totalTeachers),
-        icon: <UserCheck className="h-6 w-6 text-blue-600" />,
-        color: 'text-blue-600'
+        icon: <UserCheck className="h-6 w-6 text-white" />,
+        color: 'text-blue-700',
+        bgGradient: 'from-blue-50 via-sky-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-blue-500 to-sky-600'
       },
       {
         title: 'Học sinh',
         value: formatNumber(dashboardSummary.totalStudents),
-        icon: <User className="h-6 w-6 text-purple-600" />,
-        color: 'text-purple-600'
+        icon: <User className="h-6 w-6 text-white" />,
+        color: 'text-purple-700',
+        bgGradient: 'from-purple-50 via-violet-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-purple-500 to-violet-600'
       },
     ];
   }, [dashboardSummary]);
@@ -192,7 +224,9 @@ export const Dashboard: React.FC = () => {
         title: '...',
         value: '0',
         icon: <ClipboardList className="h-6 w-6" />,
-        color: 'text-gray-400'
+        color: 'text-gray-400',
+        bgGradient: 'from-gray-50 to-gray-100',
+        iconBg: 'bg-gray-100'
       }));
     }
 
@@ -200,32 +234,42 @@ export const Dashboard: React.FC = () => {
       {
         title: 'Lớp học',
         value: formatNumber(dashboardSummary.totalClassrooms),
-        icon: <School className="h-6 w-6 text-blue-600" />,
-        color: 'text-blue-600'
+        icon: <School className="h-6 w-6 text-white" />,
+        color: 'text-blue-700',
+        bgGradient: 'from-blue-50 via-blue-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-blue-500 to-blue-600'
       },
       {
         title: 'Đề thi',
         value: formatNumber(dashboardSummary.totalExams),
-        icon: <ClipboardList className="h-6 w-6 text-orange-600" />,
-        color: 'text-orange-600'
+        icon: <ClipboardList className="h-6 w-6 text-white" />,
+        color: 'text-orange-700',
+        bgGradient: 'from-orange-50 via-amber-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-orange-500 to-amber-600'
       },
       {
         title: 'Lần làm bài',
         value: formatNumber(dashboardSummary.totalExamAttempts),
-        icon: <Target className="h-6 w-6 text-red-600" />,
-        color: 'text-red-600'
+        icon: <Target className="h-6 w-6 text-white" />,
+        color: 'text-red-700',
+        bgGradient: 'from-red-50 via-rose-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-red-500 to-rose-600'
       },
       {
         title: 'Câu trả lời',
         value: formatNumber(dashboardSummary.totalStudentAnswers),
-        icon: <MessageSquare className="h-6 w-6 text-teal-600" />,
-        color: 'text-teal-600'
+        icon: <MessageSquare className="h-6 w-6 text-white" />,
+        color: 'text-teal-700',
+        bgGradient: 'from-teal-50 via-cyan-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-teal-500 to-cyan-600'
       },
       {
         title: 'Giao dịch ví',
         value: formatNumber(dashboardSummary.totalWalletTransactions),
-        icon: <Wallet className="h-6 w-6 text-yellow-600" />,
-        color: 'text-yellow-600'
+        icon: <Wallet className="h-6 w-6 text-white" />,
+        color: 'text-yellow-700',
+        bgGradient: 'from-yellow-50 via-amber-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-yellow-500 to-amber-600'
       },
     ];
   }, [dashboardSummary]);
@@ -233,10 +277,10 @@ export const Dashboard: React.FC = () => {
   const overviewStats = useMemo<StatCard[]>(() => {
     if (!dashboardSummary) {
       return [
-        { title: 'Giáo án', value: '0', icon: <BookOpen className="h-8 w-8 text-primary-600" />, color: 'text-primary-600' },
-        { title: 'Câu hỏi', value: '0', icon: <HelpCircle className="h-8 w-8 text-blue-600" />, color: 'text-blue-600' },
-        { title: 'Người dùng', value: '0', icon: <Users className="h-8 w-8 text-green-600" />, color: 'text-green-600' },
-        { title: 'Tỷ lệ hoàn thành', value: '0%', icon: <TrendingUp className="h-8 w-8 text-purple-600" />, color: 'text-purple-600' },
+        { title: 'Giáo án', value: '0', icon: <BookOpen className="h-8 w-8 text-white" />, color: 'text-primary-700', bgGradient: 'from-primary-50 to-white', iconBg: 'bg-gradient-to-br from-primary-500 to-primary-600' },
+        { title: 'Câu hỏi', value: '0', icon: <HelpCircle className="h-8 w-8 text-white" />, color: 'text-blue-700', bgGradient: 'from-blue-50 to-white', iconBg: 'bg-gradient-to-br from-blue-500 to-blue-600' },
+        { title: 'Người dùng', value: '0', icon: <Users className="h-8 w-8 text-white" />, color: 'text-green-700', bgGradient: 'from-green-50 to-white', iconBg: 'bg-gradient-to-br from-green-500 to-green-600' },
+        { title: 'Tỷ lệ hoàn thành', value: '0%', icon: <TrendingUp className="h-8 w-8 text-white" />, color: 'text-purple-700', bgGradient: 'from-purple-50 to-white', iconBg: 'bg-gradient-to-br from-purple-500 to-purple-600' },
       ];
     }
 
@@ -244,43 +288,51 @@ export const Dashboard: React.FC = () => {
       {
         title: 'Giáo án',
         value: formatNumber(dashboardSummary.totalLessonPlans),
-        icon: <BookOpen className="h-8 w-8 text-primary-600" />,
-        color: 'text-primary-600'
+        icon: <BookOpen className="h-8 w-8 text-white" />,
+        color: 'text-primary-700',
+        bgGradient: 'from-primary-50 via-primary-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-primary-500 to-primary-600'
       },
       {
         title: 'Câu hỏi',
         value: formatNumber(dashboardSummary.totalQuestions),
-        icon: <HelpCircle className="h-8 w-8 text-blue-600" />,
-        color: 'text-blue-600'
+        icon: <HelpCircle className="h-8 w-8 text-white" />,
+        color: 'text-blue-700',
+        bgGradient: 'from-blue-50 via-blue-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-blue-500 to-blue-600'
       },
       {
         title: 'Người dùng',
         value: formatNumber(dashboardSummary.activeUsers),
-        icon: <Users className="h-8 w-8 text-green-600" />,
-        color: 'text-green-600'
+        icon: <Users className="h-8 w-8 text-white" />,
+        color: 'text-green-700',
+        bgGradient: 'from-green-50 via-emerald-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-green-500 to-emerald-600'
       },
       {
         title: 'Tỷ lệ hoàn thành',
         value: formatPercentage(dashboardSummary.completionRate),
-        icon: <TrendingUp className="h-8 w-8 text-purple-600" />,
-        color: 'text-purple-600'
+        icon: <TrendingUp className="h-8 w-8 text-white" />,
+        color: 'text-purple-700',
+        bgGradient: 'from-purple-50 via-violet-50/50 to-white',
+        iconBg: 'bg-gradient-to-br from-purple-500 to-violet-600'
       },
     ];
   }, [dashboardSummary]);
 
   const quickActions = [
-    { title: 'Khối lớp', icon: <GraduationCap className="h-6 w-6" />, href: '/admin/grades', color: 'text-blue-600' },
-    { title: 'Chủ đề', icon: <FolderOpen className="h-6 w-6" />, href: '/admin/topics', color: 'text-purple-600' },
-    { title: 'Lớp học', icon: <School className="h-6 w-6" />, href: '/admin/classrooms', color: 'text-green-600' },
-    { title: 'Khung chương trình', icon: <BookMarked className="h-6 w-6" />, href: '/admin/curriculum', color: 'text-indigo-600' },
-    { title: 'Mức độ', icon: <Layers className="h-6 w-6" />, href: '/admin/levels', color: 'text-teal-600' },
-    { title: 'Ma trận', icon: <Grid3x3 className="h-6 w-6" />, href: '/admin/matrices', color: 'text-red-600' },
-    { title: 'Đề thi', icon: <ClipboardList className="h-6 w-6" />, href: '/admin/exams', color: 'text-orange-600' },
-    { title: 'Giáo án', icon: <BookOpen className="h-6 w-6" />, href: '/admin/lesson-plans', color: 'text-primary-600' },
-    { title: 'Câu hỏi', icon: <HelpCircle className="h-6 w-6" />, href: '/admin/questions', color: 'text-cyan-600' },
-    { title: 'Giáo viên', icon: <UserCheck className="h-6 w-6" />, href: '/admin/accounts/teachers', color: 'text-blue-600' },
-    { title: 'Học sinh', icon: <User className="h-6 w-6" />, href: '/admin/accounts/students', color: 'text-purple-600' },
-    { title: 'Wallet', icon: <Wallet className="h-6 w-6" />, href: '/admin/wallet', color: 'text-yellow-600' },
+    { title: 'Khối lớp', icon: GraduationCap, href: '/admin/grades', color: 'text-blue-600', bgColor: 'bg-blue-50 hover:bg-blue-100' },
+    { title: 'Chủ đề', icon: FolderOpen, href: '/admin/topics', color: 'text-purple-600', bgColor: 'bg-purple-50 hover:bg-purple-100' },
+    { title: 'Lớp học', icon: School, href: '/admin/classrooms', color: 'text-green-600', bgColor: 'bg-green-50 hover:bg-green-100' },
+    { title: 'Khung chương trình', icon: BookMarked, href: '/admin/curriculum', color: 'text-indigo-600', bgColor: 'bg-indigo-50 hover:bg-indigo-100' },
+    { title: 'Mức độ', icon: Layers, href: '/admin/levels', color: 'text-teal-600', bgColor: 'bg-teal-50 hover:bg-teal-100' },
+    { title: 'Ma trận', icon: Grid3x3, href: '/admin/matrices', color: 'text-red-600', bgColor: 'bg-red-50 hover:bg-red-100' },
+    { title: 'Đề thi', icon: ClipboardList, href: '/admin/exams', color: 'text-orange-600', bgColor: 'bg-orange-50 hover:bg-orange-100' },
+    { title: 'Giáo án', icon: BookOpen, href: '/admin/lesson-plans', color: 'text-primary-600', bgColor: 'bg-primary-50 hover:bg-primary-100' },
+    { title: 'Câu hỏi', icon: HelpCircle, href: '/admin/questions', color: 'text-cyan-600', bgColor: 'bg-cyan-50 hover:bg-cyan-100' },
+    { title: 'Giáo viên', icon: UserCheck, href: '/admin/accounts/teachers', color: 'text-blue-600', bgColor: 'bg-blue-50 hover:bg-blue-100' },
+    { title: 'Học sinh', icon: User, href: '/admin/accounts/students', color: 'text-purple-600', bgColor: 'bg-purple-50 hover:bg-purple-100' },
+    { title: 'Wallet', icon: Wallet, href: '/admin/wallet', color: 'text-yellow-600', bgColor: 'bg-yellow-50 hover:bg-yellow-100' },
   ];
 
   const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
@@ -291,272 +343,333 @@ export const Dashboard: React.FC = () => {
   ];
 
   const renderStatCard = (stat: StatCard, index: number) => (
-    <Card key={index} className="relative overflow-hidden hover:shadow-lg transition-shadow">
-      <div className="flex items-center justify-between">
+    <div
+      key={index}
+      className={`relative overflow-hidden rounded-2xl border border-gray-200/60 bg-gradient-to-br ${stat.bgGradient} p-6 shadow-lg hover:shadow-xl transition-all duration-300 transform hover:-translate-y-1 group`}
+      style={{ animationDelay: `${index * 50}ms` }}
+    >
+      {/* Decorative elements */}
+      <div className="absolute top-0 right-0 w-32 h-32 bg-gradient-to-br from-white/20 to-transparent rounded-full -mr-16 -mt-16"></div>
+      <div className="absolute bottom-0 left-0 w-24 h-24 bg-gradient-to-tr from-white/10 to-transparent rounded-full -ml-12 -mb-12"></div>
+      
+      <div className="relative flex items-center justify-between">
         <div className="flex-1 min-w-0">
-          <p className="text-sm font-medium text-gray-600 truncate">{stat.title}</p>
-          <p className="text-2xl font-bold text-gray-900 mt-1">{stat.value}</p>
+          <p className={`text-sm font-semibold ${stat.color} mb-2 opacity-90`}>{stat.title}</p>
+          <p className={`text-3xl font-bold ${stat.color} tracking-tight`}>{stat.value}</p>
         </div>
-        <div className="flex-shrink-0 ml-4">
+        <div className={`flex-shrink-0 ml-4 ${stat.iconBg} p-4 rounded-2xl shadow-lg group-hover:scale-110 transition-transform duration-300`}>
           {stat.icon}
         </div>
       </div>
-    </Card>
+      
+      {/* Hover effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-br from-white/0 to-white/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300 rounded-2xl"></div>
+    </div>
   );
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">Tổng quan hệ thống</h1>
-        <p className="mt-2 text-sm sm:text-base text-gray-600">
-          Chào mừng trở lại! Đây là tổng quan về hoạt động của hệ thống EduGen.
-        </p>
-      </div>
-
-      {/* Tabs Navigation */}
-      <Card>
-        <div className="border-b border-gray-200">
-          <nav className="-mb-px flex space-x-4 overflow-x-auto" aria-label="Tabs">
-            {tabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => setActiveTab(tab.id)}
-                className={`
-                  group inline-flex items-center px-4 py-3 border-b-2 font-medium text-sm whitespace-nowrap
-                  ${
-                    activeTab === tab.id
-                      ? 'border-primary-500 text-primary-600'
-                      : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300'
-                  }
-                `}
-              >
-                <span className="mr-2">{tab.icon}</span>
-                {tab.label}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </Card>
-
-      {/* Tab Content */}
-      {activeTab === 'overview' && (
-        <>
-          {/* Overview Stats */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
-            {isLoading ? (
-              Array.from({ length: 4 }).map((_, index) => (
-                <Card key={index} className="relative overflow-hidden">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1 min-w-0">
-                      <div className="h-4 bg-gray-200 rounded w-24 mb-2 animate-pulse"></div>
-                      <div className="h-8 bg-gray-200 rounded w-16 mb-2 animate-pulse"></div>
-                    </div>
-                    <div className="flex-shrink-0 ml-4">
-                      <div className="h-8 w-8 bg-gray-200 rounded animate-pulse"></div>
-                    </div>
-                  </div>
-                </Card>
-              ))
-            ) : error ? (
-              <div className="col-span-4">
-                <Card>
-                  <div className="text-center py-4">
-                    <AlertCircle className="h-8 w-8 text-red-500 mx-auto mb-2" />
-                    <p className="text-sm text-red-600">Lỗi khi tải dữ liệu dashboard: {error}</p>
-                  </div>
-                </Card>
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 via-blue-50/30 to-purple-50/30 pb-12">
+      <div className="space-y-8 px-4 sm:px-6 lg:px-8 py-8">
+        {/* Enhanced Header */}
+        <div className="relative">
+          <div className="absolute inset-0 bg-gradient-to-r from-primary-500/10 via-blue-500/10 to-purple-500/10 rounded-3xl blur-3xl"></div>
+          <div className="relative bg-white/80 backdrop-blur-sm rounded-2xl p-8 border border-white/50 shadow-xl">
+            <div className="flex items-center gap-4 mb-4">
+              <div className="p-3 bg-gradient-to-br from-primary-500 to-primary-600 rounded-xl shadow-lg">
+                <Sparkles className="h-8 w-8 text-white" />
               </div>
-            ) : (
-              overviewStats.map((stat, index) => renderStatCard(stat, index))
-            )}
-          </div>
-
-          {/* Quick Actions */}
-          <Card>
-            <h2 className="text-lg sm:text-xl font-semibold text-gray-900 mb-6">Thao tác nhanh</h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
-              {quickActions.map((action, index) => (
-                <Link
-                  key={index}
-                  to={action.href}
-                  className="flex flex-col items-center justify-center p-4 rounded-lg border border-gray-200 hover:border-primary-500 hover:bg-primary-50 transition-colors group"
-                >
-                  <div className={`flex-shrink-0 mb-3 ${action.color}`}>
-                    {action.icon}
-                  </div>
-                  <div className="text-center">
-                    <p className="text-sm font-medium text-gray-900 group-hover:text-primary-600">
-                      {action.title}
-                    </p>
-                  </div>
-                </Link>
-              ))}
+              <div>
+                <h1 className="text-3xl sm:text-4xl font-bold bg-gradient-to-r from-gray-900 via-primary-600 to-purple-600 bg-clip-text text-transparent">
+                  Tổng quan hệ thống
+                </h1>
+                <p className="mt-2 text-base text-gray-600 font-medium">
+                  Chào mừng trở lại! Đây là tổng quan về hoạt động của hệ thống EduGen.
+                </p>
+              </div>
             </div>
-          </Card>
+          </div>
+        </div>
 
-          {/* Charts Section */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Card>
+        {/* Enhanced Tabs Navigation */}
+        <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl">
+          <div className="border-b border-gray-200/60">
+            <nav className="-mb-px flex space-x-2 overflow-x-auto" aria-label="Tabs">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setActiveTab(tab.id)}
+                  className={`
+                    group relative inline-flex items-center px-6 py-4 border-b-3 font-semibold text-sm whitespace-nowrap rounded-t-xl transition-all duration-300
+                    ${
+                      activeTab === tab.id
+                        ? 'border-primary-500 text-primary-600 bg-primary-50/50 shadow-sm'
+                        : 'border-transparent text-gray-500 hover:text-gray-700 hover:bg-gray-50/50'
+                    }
+                  `}
+                >
+                  <span className={`mr-2 transition-transform duration-300 ${activeTab === tab.id ? 'scale-110' : 'group-hover:scale-110'}`}>
+                    {tab.icon}
+                  </span>
+                  {tab.label}
+                  {activeTab === tab.id && (
+                    <div className="absolute bottom-0 left-0 right-0 h-1 bg-gradient-to-r from-primary-500 to-purple-500 rounded-full"></div>
+                  )}
+                </button>
+              ))}
+            </nav>
+          </div>
+        </Card>
+
+        {/* Tab Content */}
+        {activeTab === 'overview' && (
+          <>
+            {/* Overview Stats */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              {isLoading ? (
+                Array.from({ length: 4 }).map((_, index) => (
+                  <div key={index} className="rounded-2xl bg-white p-6 shadow-lg animate-pulse">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0">
+                        <div className="h-4 bg-gray-200 rounded w-24 mb-3"></div>
+                        <div className="h-8 bg-gray-200 rounded w-20"></div>
+                      </div>
+                      <div className="h-12 w-12 bg-gray-200 rounded-xl"></div>
+                    </div>
+                  </div>
+                ))
+              ) : error ? (
+                <div className="col-span-4">
+                  <Card className="bg-red-50 border-red-200">
+                    <div className="text-center py-8">
+                      <div className="inline-flex p-4 bg-red-100 rounded-full mb-4">
+                        <AlertCircle className="h-8 w-8 text-red-600" />
+                      </div>
+                      <p className="text-base font-semibold text-red-800">Lỗi khi tải dữ liệu dashboard</p>
+                      <p className="text-sm text-red-600 mt-2">{error}</p>
+                    </div>
+                  </Card>
+                </div>
+              ) : (
+                overviewStats.map((stat, index) => renderStatCard(stat, index))
+              )}
+            </div>
+
+            {/* Enhanced Quick Actions */}
+            <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl">
+              <div className="flex items-center gap-3 mb-6">
+                <div className="p-2 bg-gradient-to-br from-primary-500 to-primary-600 rounded-lg">
+                  <Sparkles className="h-5 w-5 text-white" />
+                </div>
+                <h2 className="text-2xl font-bold text-gray-900">Thao tác nhanh</h2>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
+                {quickActions.map((action, index) => {
+                  const IconComponent = action.icon;
+                  return (
+                    <Link
+                      key={index}
+                      to={action.href}
+                      className={`
+                        group relative flex flex-col items-center justify-center p-6 rounded-2xl border-2 border-gray-200/60 
+                        ${action.bgColor} transition-all duration-300 transform hover:-translate-y-2 hover:shadow-xl overflow-hidden
+                      `}
+                    >
+                      {/* Background gradient on hover */}
+                      <div className="absolute inset-0 bg-gradient-to-br from-white/0 to-white/40 opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                      
+                      <div className={`relative flex-shrink-0 mb-3 ${action.color} transform group-hover:scale-110 transition-transform duration-300`}>
+                        <IconComponent className="h-8 w-8" />
+                      </div>
+                      <div className="relative text-center">
+                        <p className={`text-sm font-bold ${action.color} group-hover:text-gray-900 transition-colors duration-300`}>
+                          {action.title}
+                        </p>
+                      </div>
+                      
+                      {/* Corner accent */}
+                      <div className="absolute top-2 right-2 w-3 h-3 bg-gradient-to-br from-white/60 to-transparent rounded-full opacity-0 group-hover:opacity-100 transition-opacity duration-300"></div>
+                    </Link>
+                  );
+                })}
+              </div>
+            </Card>
+
+            {/* Enhanced Charts Section */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <Chart
+                  data={lessonPlansChart?.data || []}
+                  title="Biểu đồ giáo án"
+                  isLoading={isLoadingLessonPlansChart}
+                  error={lessonPlansChartError}
+                  color="#3b82f6"
+                  variant="area"
+                />
+              </Card>
+              <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
+                <Chart
+                  data={questionsChart?.data || []}
+                  title="Biểu đồ câu hỏi"
+                  isLoading={isLoadingQuestionsChart}
+                  error={questionsChartError}
+                  color="#10b981"
+                  variant="composed"
+                />
+              </Card>
+            </div>
+            
+            <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:-translate-y-1">
               <Chart
-                data={lessonPlansChart?.data || []}
-                title="Biểu đồ giáo án (Tháng hiện tại)"
-                isLoading={isLoadingLessonPlansChart}
-                error={lessonPlansChartError}
+                data={accountsChart?.data || []}
+                title="Biểu đồ tài khoản"
+                isLoading={isLoadingAccountsChart}
+                error={accountsChartError}
+                color="#8b5cf6"
+                variant="line"
+              />
+            </Card>
+          </>
+        )}
+
+        {activeTab === 'content' && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+              {isLoading ? (
+                Array.from({ length: 10 }).map((_, index) => (
+                  <div key={index} className="rounded-2xl bg-white p-6 shadow-lg animate-pulse">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0">
+                        <div className="h-4 bg-gray-200 rounded w-20 mb-2"></div>
+                        <div className="h-6 bg-gray-200 rounded w-12"></div>
+                      </div>
+                      <div className="h-10 w-10 bg-gray-200 rounded-xl"></div>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                contentStats.map((stat, index) => renderStatCard(stat, index))
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+              <DashboardTabContent
+                chartType="lesson-plans"
+                title="Giáo án"
+                showFilter={true}
+                defaultFilter="MONTH"
+                chartVariant="area"
                 color="#3b82f6"
               />
-            </Card>
-            <Card>
-              <Chart
-                data={questionsChart?.data || []}
-                title="Biểu đồ câu hỏi (Tháng hiện tại)"
-                isLoading={isLoadingQuestionsChart}
-                error={questionsChartError}
+              <DashboardTabContent
+                chartType="questions"
+                title="Câu hỏi"
+                showFilter={true}
+                defaultFilter="MONTH"
+                chartVariant="composed"
                 color="#10b981"
               />
-            </Card>
-          </div>
-          
-          <Card>
-            <Chart
-              data={accountsChart?.data || []}
-              title="Biểu đồ tài khoản (Tháng hiện tại)"
-              isLoading={isLoadingAccountsChart}
-              error={accountsChartError}
-              color="#8b5cf6"
-            />
-          </Card>
-        </>
-      )}
+              <DashboardTabContent
+                chartType="topics"
+                title="Chủ đề"
+                showFilter={true}
+                defaultFilter="MONTH"
+                chartVariant="bar"
+                color="#a855f7"
+              />
+              <DashboardTabContent
+                chartType="curriculums"
+                title="Khung chương trình"
+                showFilter={true}
+                defaultFilter="MONTH"
+                chartVariant="radar"
+                color="#6366f1"
+              />
+            </div>
+          </>
+        )}
 
-      {activeTab === 'content' && (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-6">
-            {isLoading ? (
-              Array.from({ length: 10 }).map((_, index) => (
-                <Card key={index} className="relative overflow-hidden">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1 min-w-0">
-                      <div className="h-4 bg-gray-200 rounded w-20 mb-2 animate-pulse"></div>
-                      <div className="h-6 bg-gray-200 rounded w-12 animate-pulse"></div>
-                    </div>
-                    <div className="flex-shrink-0 ml-2">
-                      <div className="h-6 w-6 bg-gray-200 rounded animate-pulse"></div>
-                    </div>
-                  </div>
-                </Card>
-              ))
-            ) : (
-              contentStats.map((stat, index) => renderStatCard(stat, index))
-            )}
-          </div>
-
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-            <DashboardTabContent
-              chartType="lesson-plans"
-              title="Giáo án"
-              showFilter={true}
-              defaultFilter="MONTH"
-            />
-            <DashboardTabContent
-              chartType="questions"
-              title="Câu hỏi"
-              showFilter={true}
-              defaultFilter="MONTH"
-            />
-            <DashboardTabContent
-              chartType="topics"
-              title="Chủ đề"
-              showFilter={true}
-              defaultFilter="MONTH"
-            />
-            <DashboardTabContent
-              chartType="curriculums"
-              title="Khung chương trình"
-              showFilter={true}
-              defaultFilter="MONTH"
-            />
-          </div>
-        </>
-      )}
-
-      {activeTab === 'users' && (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 sm:gap-6">
-            {isLoading ? (
-              Array.from({ length: 3 }).map((_, index) => (
-                <Card key={index} className="relative overflow-hidden">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1 min-w-0">
-                      <div className="h-4 bg-gray-200 rounded w-24 mb-2 animate-pulse"></div>
-                      <div className="h-8 bg-gray-200 rounded w-16 animate-pulse"></div>
-                    </div>
-                    <div className="flex-shrink-0 ml-4">
-                      <div className="h-8 w-8 bg-gray-200 rounded animate-pulse"></div>
+        {activeTab === 'users' && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+              {isLoading ? (
+                Array.from({ length: 3 }).map((_, index) => (
+                  <div key={index} className="rounded-2xl bg-white p-6 shadow-lg animate-pulse">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0">
+                        <div className="h-4 bg-gray-200 rounded w-24 mb-2"></div>
+                        <div className="h-8 bg-gray-200 rounded w-16"></div>
+                      </div>
+                      <div className="h-12 w-12 bg-gray-200 rounded-xl"></div>
                     </div>
                   </div>
-                </Card>
-              ))
-            ) : (
-              userStats.map((stat, index) => renderStatCard(stat, index))
-            )}
-          </div>
+                ))
+              ) : (
+                userStats.map((stat, index) => renderStatCard(stat, index))
+              )}
+            </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-            <DashboardTabContent
-              chartType="accounts"
-              title="Tài khoản"
-              showFilter={true}
-              defaultFilter="MONTH"
-            />
-            <DashboardTabContent
-              chartType="classrooms"
-              title="Lớp học"
-              showFilter={true}
-              defaultFilter="MONTH"
-            />
-          </div>
-        </>
-      )}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+              <DashboardTabContent
+                chartType="accounts"
+                title="Tài khoản"
+                showFilter={true}
+                defaultFilter="MONTH"
+                chartVariant="line"
+                color="#8b5cf6"
+              />
+              <DashboardTabContent
+                chartType="classrooms"
+                title="Lớp học"
+                showFilter={true}
+                defaultFilter="MONTH"
+                chartVariant="pie"
+                color="#06b6d4"
+              />
+            </div>
+          </>
+        )}
 
-      {activeTab === 'assessments' && (
-        <>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 sm:gap-6">
-            {isLoading ? (
-              Array.from({ length: 5 }).map((_, index) => (
-                <Card key={index} className="relative overflow-hidden">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1 min-w-0">
-                      <div className="h-4 bg-gray-200 rounded w-20 mb-2 animate-pulse"></div>
-                      <div className="h-6 bg-gray-200 rounded w-12 animate-pulse"></div>
-                    </div>
-                    <div className="flex-shrink-0 ml-2">
-                      <div className="h-6 w-6 bg-gray-200 rounded animate-pulse"></div>
+        {activeTab === 'assessments' && (
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6">
+              {isLoading ? (
+                Array.from({ length: 5 }).map((_, index) => (
+                  <div key={index} className="rounded-2xl bg-white p-6 shadow-lg animate-pulse">
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0">
+                        <div className="h-4 bg-gray-200 rounded w-20 mb-2"></div>
+                        <div className="h-6 bg-gray-200 rounded w-12"></div>
+                      </div>
+                      <div className="h-10 w-10 bg-gray-200 rounded-xl"></div>
                     </div>
                   </div>
-                </Card>
-              ))
-            ) : (
-              assessmentStats.map((stat, index) => renderStatCard(stat, index))
-            )}
-          </div>
+                ))
+              ) : (
+                assessmentStats.map((stat, index) => renderStatCard(stat, index))
+              )}
+            </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
-            <DashboardTabContent
-              chartType="exams"
-              title="Đề thi"
-              showFilter={true}
-              defaultFilter="MONTH"
-            />
-            <DashboardTabContent
-              chartType="matrices"
-              title="Ma trận"
-              showFilter={true}
-              defaultFilter="MONTH"
-            />
-          </div>
-        </>
-      )}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+              <DashboardTabContent
+                chartType="exams"
+                title="Đề thi"
+                showFilter={true}
+                defaultFilter="MONTH"
+                chartVariant="composed"
+                color="#f97316"
+              />
+              <DashboardTabContent
+                chartType="matrices"
+                title="Ma trận"
+                showFilter={true}
+                defaultFilter="MONTH"
+                chartVariant="bar"
+                color="#ef4444"
+              />
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 };
