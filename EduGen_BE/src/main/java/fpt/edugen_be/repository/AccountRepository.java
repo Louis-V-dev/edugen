@@ -18,5 +18,7 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     Optional<Account> findByResetToken(String resetToken);
 
     List<Account> findByRoleRoleNameAndIsDeletedFalse(String roleName);
+    
+    List<Account> findByRoleRoleName(String roleName);
 
 }

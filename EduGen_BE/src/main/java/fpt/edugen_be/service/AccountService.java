@@ -17,6 +17,8 @@ public interface AccountService {
 
     void deleteAccount(Long id);
 
+    AccountResponse restoreAccount(Long id);
+
     // Teacher management (Admin only)
     List<AccountResponse> findAllTeachers();
 

@@ -72,6 +72,15 @@ public class AccountController {
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_DELETE_ACCOUNT));
     }
 
+    @PutMapping("/{id}/restore")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Khôi phục tài khoản đã xóa", 
+               description = "Khôi phục tài khoản đã bị xóa mềm. Quyền truy cập: Admin")
+    public ResponseEntity<ApiResponse<AccountResponse>> restoreAccount(@PathVariable Long id) {
+        AccountResponse account = accountService.restoreAccount(id);
+        return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_RESTORE_ACCOUNT, account));
+    }
+
 
     @GetMapping(AccountConstant.TEACHERS_PATH)
     @PreAuthorize("hasRole('ADMIN')")

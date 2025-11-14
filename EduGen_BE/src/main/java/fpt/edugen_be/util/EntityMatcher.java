@@ -44,16 +44,23 @@ public class EntityMatcher {
             return existing.get();
         }
 
+        // Extract grade level - if cannot extract, use default value 1
+        Integer gradeLevel = extractGradeLevel(gradeName);
+        if (gradeLevel == null) {
+            log.warn("Cannot extract grade level from '{}', using default value 1", gradeName);
+            gradeLevel = 1; // Default to level 1 if cannot extract
+        }
+
         // Create new Grade
         Grade newGrade = Grade.builder()
                 .gradeName(gradeName.trim())
-                .gradeLevel(extractGradeLevel(gradeName))
+                .gradeLevel(gradeLevel)
                 .build();
         newGrade.setDeleted(false);
         newGrade.setActive(true);
         Grade saved = gradeRepository.save(newGrade);
         entitiesCreatedCount++;
-        log.info("Created new Grade: {}", gradeName);
+        log.info("Created new Grade: {} with level {}", gradeName, gradeLevel);
         return saved;
     }
 

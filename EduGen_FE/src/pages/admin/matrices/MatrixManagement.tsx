@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, RefreshCcw, Edit, Trash2, X, FileText, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, RefreshCcw, Edit, Trash2, X, FileText, Search, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import { Button } from "../../../components/common/Button";
 import { Input } from "../../../components/common/Input";
 import { notify } from "../../../components/common/Toast";
@@ -8,6 +8,8 @@ import { useMatrices } from "../../../hooks/useMatrices";
 import { useGrades } from "../../../hooks/useGrades";
 import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from "../../../constants/assessmentTypes";
 import type { MatrixResponse, MatrixRequest, MatrixPercentageRequest } from "../../../types";
+import { MatrixExportButton } from "../../../components/feature/matrix/MatrixExportButton";
+import { MatrixImportModal } from "../../../components/feature/matrix/MatrixImportModal";
 
 interface MatrixForm extends MatrixRequest {
   id?: number;
@@ -47,6 +49,9 @@ export const MatrixManagement = () => {
 
   // State to toggle percentage form
   const [showPercentageForm, setShowPercentageForm] = useState(false);
+
+  // Import modal state
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
 
   // Search and pagination state
   const [searchKeyword, setSearchKeyword] = useState("");
@@ -328,6 +333,14 @@ export const MatrixManagement = () => {
             <RefreshCcw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
             Làm mới
           </Button>
+          <Button
+            variant="outline"
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Nhập ma trận
+          </Button>
           <Button onClick={handleCreate} className="flex items-center gap-2">
             <Plus className="h-5 w-5" />
             Thêm ma trận
@@ -456,6 +469,7 @@ export const MatrixManagement = () => {
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{matrix.totalQuestions} câu</td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">
+                          <MatrixExportButton matrixId={matrix.id} matrixName={matrix.name} />
                           <Button
                             variant="ghost"
                             size="sm"
@@ -887,6 +901,16 @@ export const MatrixManagement = () => {
           </div>
         </div>
       )}
+
+      {/* Import Modal */}
+      <MatrixImportModal
+        open={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSuccess={() => {
+          setIsImportModalOpen(false);
+          handleRefresh();
+        }}
+      />
     </div>
   );
 };

@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { RefreshCcw, Coins, Zap, Gift, Eye, X, ShoppingCart, CreditCard } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { RefreshCcw, Coins, Zap, Gift, Eye, X, ShoppingCart, CreditCard, Search } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
@@ -274,7 +274,27 @@ export const AdminWalletManagement = () => {
     });
   };
 
-  const currentUsers = teachers;
+  // Search state
+  const [searchKeyword, setSearchKeyword] = useState('');
+
+  // Filter teachers by username or email
+  const filteredTeachers = useMemo(() => {
+    if (!searchKeyword.trim()) {
+      return teachers;
+    }
+    const keyword = searchKeyword.trim().toLowerCase();
+    return teachers.filter(
+      (teacher) =>
+        teacher.username.toLowerCase().includes(keyword) ||
+        teacher.email.toLowerCase().includes(keyword)
+    );
+  }, [teachers, searchKeyword]);
+
+  const handleSearch = (keyword: string) => {
+    setSearchKeyword(keyword);
+  };
+
+  const currentUsers = filteredTeachers;
   const isLoading = isLoadingTeachers;
 
   // If Teacher, show their own wallet
@@ -540,9 +560,25 @@ export const AdminWalletManagement = () => {
         {/* User List */}
         <div className="lg:col-span-2">
           <Card>
-            <h2 className="text-xl font-bold text-gray-900 mb-4">
-              Danh sách giáo viên
-            </h2>
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-xl font-bold text-gray-900">
+                Danh sách giáo viên
+              </h2>
+            </div>
+
+            {/* Search */}
+            <div className="mb-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <Input
+                  type="text"
+                  placeholder="Tìm kiếm theo tên đăng nhập hoặc email..."
+                  value={searchKeyword}
+                  onChange={(e) => handleSearch(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
             {isLoading ? (
               <div className="text-center py-8">
                 <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>

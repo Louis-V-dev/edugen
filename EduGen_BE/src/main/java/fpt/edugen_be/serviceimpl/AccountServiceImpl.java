@@ -1,7 +1,6 @@
 package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.constant.AccountConstant;
-import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
 import fpt.edugen_be.dto.request.AccountUpdateRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
@@ -72,12 +71,35 @@ public class AccountServiceImpl implements AccountService {
     @Override
     public void createAccount(AccountRequest request) {
         log.info(AccountConstant.LOG_INFO_ATTEMPTING_CREATE_ACCOUNT, request.getUsername());
+        
+        // Check if username already exists
+        if (accountRepository.existsByUsername(request.getUsername())) {
+            log.warn("Username already exists: {}", request.getUsername());
+            throw new ResourceAlreadyExistsException(AccountConstant.MESSAGE_FAILED_USERNAME_EXISTS);
+        }
+
+        // Check if email already exists
+        if (accountRepository.existsByEmail(request.getEmail())) {
+            log.warn("Email already exists: {}", request.getEmail());
+            throw new ResourceAlreadyExistsException(AccountConstant.MESSAGE_FAILED_EMAIL_EXISTS);
+        }
 
         Role role = roleService.findByRoleName(request.getRoleName());
 
         Account account = toEntity(request, role);
-        accountRepository.save(account);
+        Account savedAccount = accountRepository.save(account);
         log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
+        
+        // Initialize wallet for teacher/admin (not for student)
+        if (!RoleEnum.STUDENT.name().equals(savedAccount.getRole().getRoleName())) {
+            try {
+                walletService.initializeWallet(savedAccount.getId());
+                log.info("Wallet initialized for account: {}", savedAccount.getId());
+            } catch (Exception e) {
+                log.warn("Failed to initialize wallet for account {}: {}", savedAccount.getId(), e.getMessage());
+            }
+        }
+        
         dashboardService.triggerDashboardUpdate();
     }
 
@@ -101,15 +123,37 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
+    public AccountResponse restoreAccount(Long id) {
+        log.info(AccountConstant.LOG_INFO_RESTORING_ACCOUNT, id);
+        
+        Account account = accountRepository.findById(id)
+                .orElseThrow(() -> {
+                    log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, id);
+                    return new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+                });
+        
+        if (!account.isDeleted()) {
+            log.warn(AccountConstant.LOG_FAILED_RESTORE_ACCOUNT, id);
+            throw new IllegalStateException(AccountConstant.MESSAGE_FAILED_INVALID_ACCOUNT_NOT_DELETED);
+        }
+        
+        account.setDeleted(false);
+        Account restoredAccount = accountRepository.save(account);
+        log.info(AccountConstant.LOG_SUCCESS_RESTORE_ACCOUNT, restoredAccount.getId());
+        dashboardService.triggerDashboardUpdate();
+        return toResponse(restoredAccount);
+    }
+
+    @Override
     public List<AccountResponse> findAllTeachers() {
-        return accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.TEACHER.name()).stream()
+        return accountRepository.findByRoleRoleName(RoleEnum.TEACHER.name()).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Override
     public List<AccountResponse> findAllStudents() {
-        return accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.STUDENT.name()).stream()
+        return accountRepository.findByRoleRoleName(RoleEnum.STUDENT.name()).stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -136,9 +180,7 @@ public class AccountServiceImpl implements AccountService {
         Account savedAccount = accountRepository.save(account);
         log.info(AccountConstant.LOG_SUCCESS_ACCOUNT_CREATED);
         
-        // Initialize wallet for student
-        walletService.initializeWallet(savedAccount.getId());
-        log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, savedAccount.getId());
+        // Học sinh không có wallet - wallet chỉ dành cho giáo viên và admin
         dashboardService.triggerDashboardUpdate();
     }
 
@@ -275,13 +317,21 @@ public class AccountServiceImpl implements AccountService {
             account.setPassword(passwordEncoder.encode(request.getPassword()));
         }
 
-        if(request.getEmail() != null && !request.getEmail().isEmpty()) {
+        // Email is required in AccountUpdateRequest (@NotBlank), so always update it
+        String newEmail = request.getEmail() != null ? request.getEmail().trim() : null;
+        if (newEmail != null && !newEmail.isEmpty()) {
+            String currentEmail = account.getEmail() != null ? account.getEmail().trim() : "";
+            
             // Check if email already exists (excluding current user's email)
-            if (!request.getEmail().equals(account.getEmail()) && accountRepository.existsByEmail(request.getEmail())) {
-                log.warn("Email already exists: {}", request.getEmail());
+            // Compare case-insensitive to handle email properly
+            if (!newEmail.equalsIgnoreCase(currentEmail) && accountRepository.existsByEmail(newEmail)) {
+                log.warn("Email already exists: {}", newEmail);
                 throw new ResourceAlreadyExistsException(AccountConstant.MESSAGE_FAILED_EMAIL_EXISTS);
             }
-            account.setEmail(request.getEmail());
+            
+            // Always set the new email
+            account.setEmail(newEmail);
+            log.info("Updating email for account {}: {} -> {}", account.getId(), currentEmail, newEmail);
         }
 
         if(role != null) {

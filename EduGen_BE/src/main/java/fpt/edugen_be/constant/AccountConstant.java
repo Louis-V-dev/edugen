@@ -31,8 +31,13 @@ public class AccountConstant {
     public static final String MESSAGE_SUCCESS_GET_ALL_TEACHERS = "Lấy danh sách giáo viên thành công";
     public static final String MESSAGE_SUCCESS_GET_ALL_STUDENTS = "Lấy danh sách học sinh thành công";
     public static final String MESSAGE_SUCCESS_CREATE_STUDENT = "Tạo tài khoản học sinh thành công";
+    public static final String MESSAGE_SUCCESS_RESTORE_ACCOUNT = "Khôi phục tài khoản thành công";
+    public static final String MESSAGE_FAILED_INVALID_ACCOUNT_NOT_DELETED = "Tài khoản chưa bị xóa, không thể khôi phục";
 
     public static final String LOG_INFO_FINDING_ACCOUNT_BY_ID = "Finding account by ID: {}";
+    public static final String LOG_INFO_RESTORING_ACCOUNT = "Restoring account with ID: {}";
+    public static final String LOG_FAILED_RESTORE_ACCOUNT = "Failed to restore account: {}";
+    public static final String LOG_SUCCESS_RESTORE_ACCOUNT = "Account restored successfully with ID: {}";
     public static final String LOG_INFO_ATTEMPTING_CREATE_ACCOUNT = "Attempting to create account with username: {}";
     public static final String LOG_INFO_CURRENT_USER_ROLE = "Current user role: {}";
     public static final String LOG_INFO_REQUESTED_ROLE = "Requested role: {}";
