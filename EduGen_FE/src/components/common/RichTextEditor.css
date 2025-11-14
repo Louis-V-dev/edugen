@@ -1,0 +1,94 @@
+/* Simple Text Editor Styles - Quill.js (No Toolbar) */
+
+.rich-text-editor-wrapper {
+  width: 100%;
+}
+
+.rich-text-editor-container {
+  background-color: #fff;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+}
+
+/* Quill Editor Container - No Toolbar */
+.rich-text-editor-container .ql-container {
+  font-size: 1rem;
+  line-height: 1.6;
+  min-height: 300px;
+  border-radius: 0.5rem;
+  border: none;
+}
+
+.rich-text-editor-container .ql-editor {
+  min-height: 300px;
+  padding: 1rem;
+  color: #111827;
+  font-family: inherit;
+}
+
+.rich-text-editor-container .ql-editor.ql-blank::before {
+  color: #9ca3af;
+  font-style: normal;
+  left: 1rem;
+}
+
+/* Hide toolbar completely */
+.rich-text-editor-container .ql-toolbar {
+  display: none !important;
+}
+
+/* Editor content styling - plain text */
+.rich-text-editor-container .ql-editor p {
+  margin-bottom: 0.75rem;
+  white-space: pre-wrap; /* Preserve whitespace and line breaks */
+}
+
+.rich-text-editor-container .ql-editor p:last-child {
+  margin-bottom: 0;
+}
+
+/* Tab support for indentation */
+.rich-text-editor-container .ql-editor {
+  tab-size: 2;
+  -moz-tab-size: 2;
+}
+
+/* Focus state */
+.rich-text-editor-container:focus-within {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-color: #2563eb;
+}
+
+.rich-text-editor-container .ql-editor:focus {
+  outline: none;
+}
+
+/* Disabled state */
+.rich-text-editor-container .ql-disabled {
+  background-color: #f3f4f6;
+  cursor: not-allowed;
+}
+
+.rich-text-editor-container .ql-disabled .ql-editor {
+  background-color: #f3f4f6;
+  color: #6b7280;
+}
+
+.rich-text-editor-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 0.5rem;
+  padding: 0.5rem 0;
+}
+
+/* Responsive */
+@media (max-width: 640px) {
+  .rich-text-editor-footer {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.25rem;
+  }
+}
