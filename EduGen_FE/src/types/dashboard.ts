@@ -48,3 +48,21 @@ export interface TimeSeriesChartResponse {
   data: ChartDataPoint[];
   total: number;
 }
+
+// Student Dashboard types
+export interface StudentSubmissionResponse {
+  id: number;
+  title: string;
+  type: 'ASSIGNMENT' | 'QUIZ' | 'EXAM'; // Enum từ backend
+  classroomId: number;
+  classroomName: string;
+  deadline: string; // ISO datetime string
+  startTime: string; // ISO datetime string
+  status: 'pending' | 'submitted' | 'overdue' | 'in_progress';
+  submittedAt?: string; // ISO datetime string
+  attemptId?: number;
+  score?: number;
+  durationMinutes: number;
+  totalPoints: number;
+  description?: string;
+}

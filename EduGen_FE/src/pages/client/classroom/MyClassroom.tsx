@@ -588,10 +588,6 @@ export const MyClassroom: React.FC = () => {
                   </div>
                   <div className="mt-4 flex flex-wrap gap-4 text-sm text-gray-600">
                     <div className="flex items-center gap-2">
-                      <Users className="h-4 w-4" />
-                      <span>{selectedClassroom.studentsCount} học sinh</span>
-                    </div>
-                    <div className="flex items-center gap-2">
                       <FileText className="h-4 w-4" />
                       <span>{selectedClassroom.gradeName}</span>
                     </div>
@@ -718,19 +714,12 @@ export const MyClassroom: React.FC = () => {
                     <p className="text-gray-600 text-sm mb-3">{classroom.description}</p>
                     <div className="flex flex-wrap gap-3 text-sm text-gray-600 mb-3">
                       <div className="flex items-center gap-1">
-                        <Users className="h-4 w-4" />
-                        <span>{classroom.studentsCount} học sinh</span>
-                      </div>
-                      <div className="flex items-center gap-1">
                         <FileText className="h-4 w-4" />
                         <span>{classroom.gradeName}</span>
                       </div>
                     </div>
                     <div className="text-sm text-gray-500 mb-2">
                       Giáo viên: {classroom.teacherName}
-                    </div>
-                    <div className="text-sm text-primary-600 font-medium">
-                      {exams.length} bài kiểm tra đã nộp
                     </div>
                   </div>
                   <ChevronRight className="h-5 w-5 text-gray-400" />

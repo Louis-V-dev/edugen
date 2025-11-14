@@ -1,18 +1,21 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useMemo } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
 import {
   Calendar,
-  Clock,
   FileText,
   CheckCircle,
-  AlertCircle,
-  BookOpen,
-  GraduationCap,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  Upload,
+  ListChecks,
 } from 'lucide-react';
+import { useStudentSubmissions } from '../../../hooks/useStudentSubmissions';
+import type { StudentSubmissionResponse } from '../../../types/dashboard';
 
 type TimelineFilter = 'today' | 'week' | 'month' | 'all';
 
@@ -21,8 +24,9 @@ interface Submission {
   title: string;
   type: 'assignment' | 'quiz' | 'exam';
   classroom: string;
+  classroomId: number;
   deadline: string;
-  status: 'pending' | 'submitted' | 'overdue';
+  status: 'pending' | 'submitted' | 'overdue' | 'in_progress';
   submittedAt?: string;
 }
 
@@ -38,187 +42,61 @@ export const ClientDashboard: React.FC = () => {
   const navigate = useNavigate();
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>('week');
   const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [showSubmissionsList, setShowSubmissionsList] = useState(true);
+  const [submissionsLimit, setSubmissionsLimit] = useState(3);
 
-  // Hardcoded data
-  const submissions: Submission[] = [
-    {
-      id: '1',
-      title: 'Bài tập về nhà: Phân tích tác phẩm "Truyện Kiều"',
-      type: 'assignment',
-      classroom: 'Văn 12A1',
-      deadline: '2024-12-20T23:59:59',
-      status: 'pending',
-    },
-    {
-      id: '2',
-      title: 'Quiz: Kiểm tra từ vựng tuần 15',
-      type: 'quiz',
-      classroom: 'Văn 12A1',
-      deadline: '2024-12-18T10:00:00',
-      status: 'submitted',
-      submittedAt: '2024-12-17T14:30:00',
-    },
-    {
-      id: '3',
-      title: 'Bài tập: Viết đoạn văn nghị luận',
-      type: 'assignment',
-      classroom: 'Văn 12A2',
-      deadline: '2024-12-15T23:59:59',
-      status: 'overdue',
-    },
-    {
-      id: '4',
-      title: 'Kiểm tra 1 tiết: Văn học trung đại',
-      type: 'exam',
-      classroom: 'Văn 12A1',
-      deadline: '2024-12-22T08:00:00',
-      status: 'pending',
-    },
-    {
-      id: '5',
-      title: 'Quiz: Ngữ pháp tiếng Việt',
-      type: 'quiz',
-      classroom: 'Văn 12A2',
-      deadline: '2024-12-19T12:00:00',
-      status: 'pending',
-    },
-  ];
+  // Fetch submissions from API
+  const { submissions: apiSubmissions, isLoading: isLoadingSubmissions, error: submissionsError } = useStudentSubmissions(timelineFilter);
 
-  const calendarEvents: CalendarEvent[] = [
-    {
-      date: '2024-12-15',
-      type: 'deadline',
-      title: 'Bài tập: Viết đoạn văn nghị luận',
-      classroom: 'Văn 12A2',
-      time: '23:59',
-    },
-    {
-      date: '2024-12-18',
-      type: 'quiz',
-      title: 'Quiz: Kiểm tra từ vựng tuần 15',
-      classroom: 'Văn 12A1',
-      time: '10:00',
-    },
-    {
-      date: '2024-12-19',
-      type: 'quiz',
-      title: 'Quiz: Ngữ pháp tiếng Việt',
-      classroom: 'Văn 12A2',
-      time: '12:00',
-    },
-    {
-      date: '2024-12-20',
-      type: 'deadline',
-      title: 'Bài tập về nhà: Phân tích tác phẩm "Truyện Kiều"',
-      classroom: 'Văn 12A1',
-      time: '23:59',
-    },
-    {
-      date: '2024-12-22',
-      type: 'submission',
-      title: 'Kiểm tra 1 tiết: Văn học trung đại',
-      classroom: 'Văn 12A1',
-      time: '08:00',
-    },
-  ];
+  // Map API response to local Submission interface
+  const submissions: Submission[] = useMemo(() => {
+    return apiSubmissions.map((sub: StudentSubmissionResponse) => {
+      // Map enum type (ASSIGNMENT/QUIZ/EXAM) sang lowercase (assignment/quiz/exam)
+      const typeMap: Record<string, 'assignment' | 'quiz' | 'exam'> = {
+        'ASSIGNMENT': 'assignment',
+        'QUIZ': 'quiz',
+        'EXAM': 'exam',
+      };
+      
+      return {
+        id: sub.id.toString(),
+        title: sub.title,
+        type: typeMap[sub.type] || 'exam',
+        classroom: sub.classroomName,
+        classroomId: sub.classroomId,
+        deadline: sub.deadline,
+        status: sub.status,
+        submittedAt: sub.submittedAt,
+      };
+    });
+  }, [apiSubmissions]);
 
-  const getFilteredSubmissions = () => {
-    const now = new Date();
-    const filtered = submissions.filter((sub) => {
-      const deadline = new Date(sub.deadline);
-      switch (timelineFilter) {
-        case 'today':
-          return (
-            deadline.toDateString() === now.toDateString() ||
-            (deadline < now && deadline.toDateString() === now.toDateString())
-          );
-        case 'week':
-          const weekFromNow = new Date(now);
-          weekFromNow.setDate(now.getDate() + 7);
-          return deadline <= weekFromNow;
-        case 'month':
-          const monthFromNow = new Date(now);
-          monthFromNow.setMonth(now.getMonth() + 1);
-          return deadline <= monthFromNow;
-        case 'all':
-          return true;
-        default:
-          return true;
+  // Generate calendar events from submissions
+  const calendarEvents: CalendarEvent[] = useMemo(() => {
+    return submissions.map((sub) => {
+      const deadlineDate = new Date(sub.deadline);
+      const dateStr = deadlineDate.toISOString().split('T')[0];
+      const timeStr = deadlineDate.toTimeString().split(' ')[0].substring(0, 5);
+
+      let eventType: 'deadline' | 'submission' | 'quiz' = 'deadline';
+      if (sub.type === 'quiz') {
+        eventType = 'quiz';
+      } else if (sub.type === 'exam') {
+        eventType = 'submission';
       }
+
+      return {
+        date: dateStr,
+        type: eventType,
+        title: sub.title,
+        classroom: sub.classroom,
+        time: timeStr,
+      };
     });
-    return filtered.sort((a, b) => new Date(a.deadline).getTime() - new Date(b.deadline).getTime());
-  };
+  }, [submissions]);
 
-  const getStatusColor = (status: Submission['status']) => {
-    switch (status) {
-      case 'submitted':
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'overdue':
-        return 'bg-red-100 text-red-800 border-red-200';
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800 border-yellow-200';
-      default:
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
-  };
-
-  const getStatusText = (status: Submission['status']) => {
-    switch (status) {
-      case 'submitted':
-        return 'Đã nộp';
-      case 'overdue':
-        return 'Quá hạn';
-      case 'pending':
-        return 'Chưa nộp';
-      default:
-        return 'Không xác định';
-    }
-  };
-
-  const getTypeIcon = (type: Submission['type']) => {
-    switch (type) {
-      case 'assignment':
-        return <FileText className="h-5 w-5" />;
-      case 'quiz':
-        return <BookOpen className="h-5 w-5" />;
-      case 'exam':
-        return <CheckCircle className="h-5 w-5" />;
-      default:
-        return <FileText className="h-5 w-5" />;
-    }
-  };
-
-  const getTypeText = (type: Submission['type']) => {
-    switch (type) {
-      case 'assignment':
-        return 'Bài tập';
-      case 'quiz':
-        return 'Quiz';
-      case 'exam':
-        return 'Kiểm tra';
-      default:
-        return 'Bài tập';
-    }
-  };
-
-  const formatDate = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  };
-
-  const formatDateShort = (dateString: string) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('vi-VN', {
-      day: '2-digit',
-      month: '2-digit',
-    });
-  };
+  // Submissions đã được filter từ API, không cần filter lại ở frontend
+  const filteredSubmissions = submissions;
 
   const getDaysInMonth = (date: Date) => {
     const year = date.getFullYear();
@@ -290,8 +168,34 @@ export const ClientDashboard: React.FC = () => {
 
   const weekDays = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
-  const filteredSubmissions = getFilteredSubmissions();
   const calendarDays = getDaysInMonth(currentMonth);
+  const displayedSubmissions = filteredSubmissions.slice(0, submissionsLimit);
+  const hasMoreSubmissions = filteredSubmissions.length > submissionsLimit;
+
+  // Show loading or error state if needed (sau tất cả hooks)
+  if (isLoadingSubmissions && apiSubmissions.length === 0) {
+    return (
+      <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center py-12">
+            <p className="text-gray-600">Đang tải dữ liệu...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (submissionsError && apiSubmissions.length === 0) {
+    return (
+      <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
+        <div className="max-w-7xl mx-auto">
+          <div className="text-center py-12">
+            <p className="text-red-600">Lỗi: {submissionsError}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
@@ -331,6 +235,16 @@ export const ClientDashboard: React.FC = () => {
                   Lịch sự kiện
                 </h2>
                 <div className="flex items-center gap-2">
+                  <Link to="/dashboard/export-calendar">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex items-center gap-1"
+                    >
+                      <Download className="h-4 w-4" />
+                      Xuất lịch
+                    </Button>
+                  </Link>
                   <Button
                     variant="ghost"
                     size="sm"
@@ -438,193 +352,95 @@ export const ClientDashboard: React.FC = () => {
             </Card>
           </div>
 
-          {/* Submissions List */}
+          {/* Submissions List - Recently Accessed Items Style */}
           <div className="lg:col-span-1">
             <Card>
-              <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
+              <div className="flex items-center justify-between mb-4">
+                <h2 className="text-xl font-semibold text-gray-900 flex items-center gap-2">
                 <FileText className="h-5 w-5 text-primary-600" />
                 Danh sách Submission
               </h2>
-              <div className="space-y-3">
-                {filteredSubmissions.length === 0 ? (
+                <button
+                  onClick={() => {
+                    if (showSubmissionsList) {
+                      // Khi collapse, reset về 3 items
+                      setSubmissionsLimit(3);
+                    }
+                    setShowSubmissionsList(!showSubmissionsList);
+                  }}
+                  className="p-1 rounded hover:bg-gray-100 text-gray-500 hover:text-gray-700 transition-colors"
+                  aria-label={showSubmissionsList ? 'Thu gọn' : 'Mở rộng'}
+                >
+                  {showSubmissionsList ? (
+                    <ChevronUp className="h-4 w-4" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+              {showSubmissionsList && (
+                <div className="space-y-2">
+                  {displayedSubmissions.length === 0 ? (
                   <div className="text-center py-8 text-gray-500">
                     <FileText className="h-12 w-12 mx-auto mb-2 text-gray-300" />
                     <p>Không có submission nào</p>
                   </div>
                 ) : (
-                  filteredSubmissions.map((submission) => (
+                    <>
+                      {displayedSubmissions.map((submission) => (
                     <div
                       key={submission.id}
-                      className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow"
-                    >
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <div className="text-primary-600">
-                            {getTypeIcon(submission.type)}
-                          </div>
-                          <span className="text-xs font-medium text-gray-500">
-                            {getTypeText(submission.type)}
-                          </span>
-                        </div>
-                        <span
-                          className={`text-xs px-2 py-1 rounded border ${getStatusColor(
-                            submission.status
-                          )}`}
-                        >
-                          {getStatusText(submission.status)}
-                        </span>
-                      </div>
-                      <h3 className="font-semibold text-gray-900 text-sm mb-2 line-clamp-2">
-                        {submission.title}
-                      </h3>
-                      <div className="flex items-center gap-2 text-xs text-gray-600 mb-2">
-                        <GraduationCap className="h-3 w-3" />
-                        <span>{submission.classroom}</span>
-                      </div>
-                      <div className="flex items-center gap-2 text-xs text-gray-500">
-                        <Clock className="h-3 w-3" />
-                        <span>
-                          {submission.status === 'submitted' && submission.submittedAt
-                            ? `Đã nộp: ${formatDateShort(submission.submittedAt)}`
-                            : `Hạn: ${formatDateShort(submission.deadline)}`}
-                        </span>
-                      </div>
-                      {submission.status === 'pending' && (
-                        <Button
-                          size="sm"
-                          className="w-full mt-3"
+                          className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors cursor-pointer"
                           onClick={() => {
-                            // Navigate to exam taking page
-                            // Tạm thời hardcode: giả sử submission.id là examId
-                            if (submission.type === 'exam') {
+                            if ((submission.status === 'pending' || submission.status === 'in_progress') && submission.type === 'exam') {
                               navigate(`/exam/${submission.id}`);
-                            } else {
-                              // TODO: Handle other types (assignment, quiz)
-                              console.log('Navigate to submission:', submission.id, submission.type);
+                            } else if (submission.status === 'submitted') {
+                              // TODO: Navigate to review page
+                              console.log('View submission:', submission.id);
                             }
                           }}
                         >
-                          Làm bài
-                        </Button>
+                          <div className="flex-shrink-0 mt-0.5">
+                            {submission.type === 'quiz' ? (
+                              <ListChecks className="h-5 w-5 text-orange-500" />
+                            ) : submission.type === 'assignment' ? (
+                              <Upload className="h-5 w-5 text-orange-500" />
+                            ) : (
+                              <CheckCircle className="h-5 w-5 text-orange-500" />
+                            )}
+                          </div>
+                          <div className="flex-1 min-w-0">
+                            <h3 className="font-semibold text-orange-600 text-sm mb-1 line-clamp-2">
+                              {submission.title}
+                            </h3>
+                            <p className="text-xs text-gray-500 line-clamp-1">
+                              {submission.classroom}
+                            </p>
+                          </div>
+                        </div>
+                      ))}
+                      {hasMoreSubmissions ? (
+                        <button
+                          onClick={() => setSubmissionsLimit(filteredSubmissions.length)}
+                          className="w-full mt-2 py-2 px-4 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                        >
+                          Hiển thị thêm ({filteredSubmissions.length - submissionsLimit} bài)
+                        </button>
+                      ) : submissionsLimit > 3 && filteredSubmissions.length > 3 ? (
+                        <button
+                          onClick={() => setSubmissionsLimit(3)}
+                          className="w-full mt-2 py-2 px-4 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                        >
+                          Thu gọn lại
+                        </button>
+                      ) : null}
+                    </>
                       )}
                     </div>
-                  ))
                 )}
-              </div>
             </Card>
           </div>
         </div>
-
-        {/* Detailed Submissions Table */}
-        <Card className="mt-6">
-          <h2 className="text-xl font-semibold text-gray-900 mb-4 flex items-center gap-2">
-            <FileText className="h-5 w-5 text-primary-600" />
-            Chi tiết Submissions
-          </h2>
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-gray-200">
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                    Loại
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                    Tiêu đề
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                    Lớp học
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                    Deadline
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                    Trạng thái
-                  </th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-gray-700">
-                    Hành động
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredSubmissions.map((submission) => (
-                  <tr
-                    key={submission.id}
-                    className="border-b border-gray-100 hover:bg-gray-50"
-                  >
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2">
-                        <div className="text-primary-600">
-                          {getTypeIcon(submission.type)}
-                        </div>
-                        <span className="text-sm text-gray-700">
-                          {getTypeText(submission.type)}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="text-sm font-medium text-gray-900">
-                        {submission.title}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <GraduationCap className="h-4 w-4" />
-                        <span>{submission.classroom}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <div className="flex items-center gap-2 text-sm text-gray-600">
-                        <Clock className="h-4 w-4" />
-                        <span>{formatDate(submission.deadline)}</span>
-                      </div>
-                    </td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`text-xs px-2 py-1 rounded border ${getStatusColor(
-                          submission.status
-                        )}`}
-                      >
-                        {getStatusText(submission.status)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4">
-                      {submission.status === 'pending' ? (
-                        <Button
-                          size="sm"
-                          onClick={() => {
-                            // Navigate to exam taking page
-                            // Tạm thời hardcode: giả sử submission.id là examId
-                            if (submission.type === 'exam') {
-                              navigate(`/exam/${submission.id}`);
-                            } else {
-                              // TODO: Handle other types (assignment, quiz)
-                              console.log('Navigate to submission:', submission.id, submission.type);
-                            }
-                          }}
-                        >
-                          Làm bài
-                        </Button>
-                      ) : submission.status === 'submitted' ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => {
-                            // TODO: View submission
-                            console.log('View submission:', submission.id);
-                          }}
-                        >
-                          Xem
-                        </Button>
-                      ) : (
-                        <span className="text-sm text-gray-400">-</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </Card>
       </div>
     </div>
   );

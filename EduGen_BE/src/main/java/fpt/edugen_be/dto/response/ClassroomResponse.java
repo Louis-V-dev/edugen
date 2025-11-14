@@ -9,6 +9,7 @@ public class ClassroomResponse {
 
     private Long id;
     private String name;
+    private String teacherName;
     private Long gradeId;
     private String gradeName;
     private Integer maxStudents;

@@ -1,6 +1,6 @@
 import React, { useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { GraduationCap, Users, RefreshCw, ArrowRight, BookOpen } from 'lucide-react';
+import { BookOpen, RefreshCw, ArrowRight, FileText, Users, ChevronRight } from 'lucide-react';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
 import { useStudentClassrooms } from '../../../hooks/useClassrooms';
@@ -68,48 +68,39 @@ export const MyCourses: React.FC = () => {
     }
 
     return (
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {classes.map((classroom) => (
-          <Card key={classroom.id} hover className="p-6">
-            <div className="flex items-start justify-between mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-12 h-12 bg-primary-100 rounded-lg flex items-center justify-center">
-                  <GraduationCap className="h-6 w-6 text-primary-600" />
-                </div>
-                <div>
-                  <h3 className="text-lg font-semibold text-gray-900">{classroom.name}</h3>
+          <Card
+            key={classroom.id}
+            className="cursor-pointer hover:shadow-lg transition-shadow"
+            onClick={() => {
+              navigate(`/my-courses/${classroom.id}`);
+            }}
+          >
+            <div className="flex items-start gap-4">
+              <div className="p-3 bg-primary-100 rounded-lg">
+                <BookOpen className="h-6 w-6 text-primary-600" />
+              </div>
+              <div className="flex-1">
+                <h2 className="text-xl font-bold text-gray-900 mb-1">{classroom.name}</h2>
+                <div className="flex flex-wrap gap-3 text-sm text-gray-600 mb-3">
                   {classroom.gradeName && (
-                    <p className="text-sm text-gray-500 mt-1">Khối: {classroom.gradeName}</p>
+                    <div className="flex items-center gap-1">
+                      <FileText className="h-4 w-4" />
+                      <span>{classroom.gradeName}</span>
+                    </div>
                   )}
                 </div>
+                {classroom.teacherName && (
+                  <div className="text-sm text-gray-500 mb-2">
+                    <div className="flex items-center gap-1">
+                      <Users className="h-4 w-4" />
+                      <span>Giáo viên: {classroom.teacherName}</span>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-            
-            <div className="space-y-2 mb-4">
-              <div className="flex items-center gap-2 text-sm text-gray-600">
-                <Users className="h-4 w-4" />
-                <span>
-                  Sĩ số: {classroom.studentsCount ?? 0}
-                  {classroom.maxStudents ? ` / ${classroom.maxStudents}` : ''} học sinh
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-4 border-t border-gray-200">
-              <p className="text-xs text-gray-500 mb-3">
-                Bạn đã tham gia lớp học này
-              </p>
-              <Button
-                variant="outline"
-                size="sm"
-                className="w-full"
-                onClick={() => {
-                  // TODO: Navigate to classroom detail page
-                  console.log('Navigate to classroom:', classroom.id);
-                }}
-              >
-                Xem chi tiết
-              </Button>
+              <ChevronRight className="h-5 w-5 text-gray-400" />
             </div>
           </Card>
         ))}

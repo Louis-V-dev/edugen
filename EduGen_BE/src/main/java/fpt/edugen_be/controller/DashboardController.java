@@ -2,6 +2,7 @@ package fpt.edugen_be.controller;
 
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.DashboardConstant;
+import fpt.edugen_be.dto.response.StudentSubmissionResponse;
 import fpt.edugen_be.dto.response.dashboard.DashboardSummaryResponse;
 import fpt.edugen_be.dto.response.dashboard.TimeSeriesChartResponse;
 import fpt.edugen_be.enums.ChartFilterType;
@@ -19,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
+import java.util.List;
 
 @RestController
 @Tag(name = DashboardConstant.SWAGGER_TAG_NAME, description = DashboardConstant.SWAGGER_TAG_DESCRIPTION)
@@ -184,6 +186,19 @@ public class DashboardController {
     ) {
         TimeSeriesChartResponse chart = dashboardService.getAccountsChart(filterType, startDate, endDate);
         return ResponseEntity.ok(ApiResponse.success("Lấy chart data tài khoản thành công", chart));
+    }
+
+    @GetMapping("/student/submissions")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Lấy danh sách submissions/exams của học sinh")
+    public ResponseEntity<ApiResponse<List<StudentSubmissionResponse>>> getStudentSubmissions(
+            @Parameter(description = "Filter: today, week, month, all", example = "week")
+            @RequestParam(required = false, defaultValue = "all") String filter,
+            @Parameter(description = "Classroom ID để filter (optional)", example = "1")
+            @RequestParam(required = false) Long classroomId
+    ) {
+        List<StudentSubmissionResponse> submissions = dashboardService.getStudentSubmissions(filter, classroomId);
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách submissions thành công", submissions));
     }
 }
 

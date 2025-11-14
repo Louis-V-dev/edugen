@@ -5,13 +5,18 @@ import { classroomService } from '../../../services/classroomService';
 import { gradeService } from '../../../services/gradeService';
 import { matrixDetailService } from '../../../services/matrixDetailService';
 import { questionService } from '../../../services/questionService';
+import { passageService } from '../../../services/passageService';
 import { useQuestionMetadata } from '../../../hooks/useQuestionMetadata';
+import { QuestionDetailModal } from '../../common/QuestionDetailModal';
+import type { Passage } from '../../../types/passage';
 import { QuestionFormModal } from '../../feature/question/QuestionFormModal';
 import { QuestionBankPickerModal } from './QuestionBankPickerModal';
 import type {
   MatrixResponse,
   MatrixDetailResponse,
   MatrixDetailResponse as MatrixDetailRow,
+  MatrixDetailInfo,
+  MatrixTopicGroup,
   ExamRequest,
   ClassroomResponse,
   GradeResponse,
@@ -24,26 +29,7 @@ import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from '../../../constants/ass
 import { QUESTION_TYPE_DETAILS } from '../../../constants/questionTypes';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
-
-interface MatrixDetailInfo {
-  id: number;
-  topicId: number;
-  topicName: string;
-  levelId: number | null;
-  levelName: string;
-  questionTypeId: number | null;
-  questionTypeName: string;
-  skillId: number | null;
-  skillName: string;
-  quantity: number;
-}
-
-interface MatrixTopicGroup {
-  topicId: number;
-  topicName: string;
-  details: MatrixDetailInfo[];
-  lessons: TopicLesson[];
-}
+import { Eye } from 'lucide-react';
 
 interface Props {
   open: boolean;
@@ -88,6 +74,7 @@ const INITIAL_FORM: ExamRequest = {
   shuffleAnswers: false,
   allowReviewAnswers: false,
   allowInstantResult: false,
+  showScoreDuringExam: false,
 };
 
 export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, renderAsPage = false }) => {
@@ -124,6 +111,36 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   const { questionLevels, questionTypeDetails, isLoading: isQuestionMetadataLoading } = useQuestionMetadata();
   const resolvedGradeId = form.gradeId ?? selectedMatrix?.gradeId ?? null;
   const canCreateQuestion = !isQuestionMetadataLoading && questionLevels.length > 0;
+
+  // Skill-based selection state
+  interface SkillBasedSelection {
+    skillId: number;
+    skillName: string;
+    lessonId: number | null;
+    mode: 'question' | 'passage';
+    passageId: number | null;
+    selectedTopics: number[];
+    selectedQuestions: Record<number, number[]>; // key: matrixDetailId, value: questionIds[]
+  }
+
+  interface SkillGroup {
+    skillId: number;
+    skillName: string;
+    details: MatrixDetailInfo[];
+    topics: Array<{
+      topicId: number;
+      topicName: string;
+      lessons: TopicLesson[];
+    }>;
+  }
+
+  const [skillSelections, setSkillSelections] = useState<Record<number, SkillBasedSelection>>({});
+  const [availablePassages, setAvailablePassages] = useState<Passage[]>([]);
+  const [isLoadingPassages, setIsLoadingPassages] = useState(false);
+  const [availableQuestions, setAvailableQuestions] = useState<Record<number, Question[]>>({});
+  const [isLoadingQuestions, setLoadingQuestions] = useState<Record<number, boolean>>({});
+  const [selectedQuestionForDetail, setSelectedQuestionForDetail] = useState<number | null>(null);
+  const [isQuestionDetailModalOpen, setIsQuestionDetailModalOpen] = useState(false);
 
   const scheduleValid = useMemo(() => {
     if (form.alwaysOpen === false) {
@@ -348,6 +365,395 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
     void loadMatrixDetail();
   }, [open, form.matrixId]);
 
+  // Group matrixDetails by skill (dynamically from matrix) - MOVED UP
+  const skillGroups = useMemo<SkillGroup[]>(() => {
+    if (!matrixDetails || matrixDetails.length === 0) {
+      return [];
+    }
+
+    const skillMap = new Map<number, SkillGroup>();
+
+    matrixDetails.forEach((detail) => {
+      const skillId = detail.skillId;
+      if (!skillId) return; // Skip if no skillId
+
+      const skillName = detail.skillName ?? `Kỹ năng ${skillId}`;
+      
+      let skillGroup = skillMap.get(skillId);
+      if (!skillGroup) {
+        skillGroup = {
+          skillId,
+          skillName,
+          details: [],
+          topics: [],
+        };
+        skillMap.set(skillId, skillGroup);
+      }
+
+      const detailInfo: MatrixDetailInfo = {
+        id: detail.id ?? 0,
+        topicId: 0,
+        topicName: '',
+        levelId: detail.levelId ?? null,
+        levelName: detail.levelName ?? '—',
+        questionTypeId: detail.questionTypeId ?? null,
+        questionTypeName: detail.questionTypeName ?? '—',
+        skillId: detail.skillId ?? null,
+        skillName: detail.skillName ?? '—',
+        quantity: detail.quantity ?? 0,
+      };
+
+      skillGroup.details.push(detailInfo);
+
+      // Group by topics
+      const detailTopics = detail.topics ?? [];
+      detailTopics.forEach((topic) => {
+        if (!topic?.topicId) return;
+
+        let topicEntry = skillGroup.topics.find(t => t.topicId === topic.topicId);
+        if (!topicEntry) {
+          topicEntry = {
+            topicId: topic.topicId,
+            topicName: topic.topicName ?? `Chủ đề ${topic.topicId}`,
+            lessons: [],
+          };
+          skillGroup.topics.push(topicEntry);
+        }
+
+        // Add lessons
+        (topic.lessons ?? []).forEach((lesson) => {
+          if (lesson?.lessonId == null) return;
+          const lessonExists = topicEntry.lessons.some(l => l.lessonId === lesson.lessonId);
+          if (!lessonExists) {
+            topicEntry.lessons.push({
+              lessonId: lesson.lessonId,
+              lessonName: lesson.lessonName ?? `Bài học ${lesson.lessonId}`,
+              lessonOrder: lesson.lessonOrder ?? null,
+            });
+          }
+        });
+      });
+    });
+
+    // Return all skills from matrix, sorted by skillId
+    return Array.from(skillMap.values()).sort((a, b) => a.skillId - b.skillId);
+  }, [matrixDetails]);
+
+  // Initialize skillSelections from skillGroups when matrixDetails change
+  useEffect(() => {
+    if (skillGroups.length === 0) {
+      setSkillSelections({});
+      return;
+    }
+
+    setSkillSelections((prev) => {
+      const updated: Record<number, SkillBasedSelection> = { ...prev };
+      
+      skillGroups.forEach((skillGroup) => {
+        if (!updated[skillGroup.skillId]) {
+          // Initialize new skill selection
+          updated[skillGroup.skillId] = {
+            skillId: skillGroup.skillId,
+            skillName: skillGroup.skillName,
+            lessonId: null,
+            mode: 'question',
+            passageId: null,
+            selectedTopics: [],
+            selectedQuestions: {},
+          };
+        } else {
+          // Update skillName if it changed
+          updated[skillGroup.skillId].skillName = skillGroup.skillName;
+        }
+      });
+
+      // Remove skills that are no longer in the matrix
+      Object.keys(updated).forEach((key) => {
+        const skillId = Number(key);
+        if (!skillGroups.find(sg => sg.skillId === skillId)) {
+          delete updated[skillId];
+        }
+      });
+
+      return updated;
+    });
+  }, [skillGroups]);
+
+  // Create a stable key for each skill selection based on lessonId and mode only
+  // This prevents re-loading when selectedQuestions changes
+  // We only track lessonId and mode, not selectedQuestions
+  const skillSelectionKeys = useMemo(() => {
+    return Object.values(skillSelections)
+      .filter((selection) => selection.lessonId && selection.mode === 'question')
+      .map((selection) => `${selection.skillId}-${selection.lessonId}-${selection.mode}`)
+      .sort()
+      .join(',');
+  }, [
+    // Only depend on lessonId and mode, not selectedQuestions
+    // Create a dependency array that only changes when lessonId or mode changes
+    Object.values(skillSelections)
+      .map((s) => `${s.skillId}-${s.lessonId}-${s.mode}`)
+      .sort()
+      .join(','),
+  ]);
+
+  // Load questions for each matrix requirement when lesson is selected and mode is 'question'
+  // Only trigger when lessonId or mode changes, NOT when selectedQuestions changes
+  useEffect(() => {
+    const loadQuestionsForSkill = async (skillId: number, lessonId: number, skillDetails: MatrixDetailInfo[]) => {
+      const questionsMap: Record<number, Question[]> = {};
+      const loadingMap: Record<number, boolean> = {};
+
+      for (const detail of skillDetails) {
+        if (!detail.levelId || !detail.questionTypeId) continue;
+
+        loadingMap[detail.id] = true;
+        setLoadingQuestions((prev) => ({ ...prev, [detail.id]: true }));
+
+        try {
+          // Get questionType name from questionTypeId
+          const questionType = questionTypeDetails.find((qt) => qt.id === detail.questionTypeId)?.name;
+          if (!questionType) {
+            loadingMap[detail.id] = false;
+            setLoadingQuestions((prev) => ({ ...prev, [detail.id]: false }));
+            continue;
+          }
+
+          const response = await questionService.searchQuestions({
+            lessonId,
+            levelId: detail.levelId,
+            questionType,
+            status: 'APPROVED',
+            size: 100, // Get more questions to choose from
+            skillId: skillId, // Ensure skillId is passed to backend search
+          });
+
+          if (response.data?.success && response.data.data?.data) {
+            // Filter questions by skillId if question has skillId
+            const filteredQuestions = response.data.data.data.filter((q) => {
+              // If question has skillId, it must match
+              if (q.skillId) {
+                return q.skillId === skillId;
+              }
+              // If question doesn't have skillId, include it (for backward compatibility)
+              return true;
+            });
+
+            questionsMap[detail.id] = filteredQuestions;
+          } else {
+            questionsMap[detail.id] = [];
+          }
+        } catch (err) {
+          console.error(`Error loading questions for requirement ${detail.id}:`, err);
+          questionsMap[detail.id] = [];
+        } finally {
+          loadingMap[detail.id] = false;
+          setLoadingQuestions((prev) => ({ ...prev, [detail.id]: false }));
+        }
+      }
+
+      setAvailableQuestions((prev) => ({ ...prev, ...questionsMap }));
+    };
+
+    // Load questions for each skill selection that has lessonId and mode is 'question'
+    Object.values(skillSelections).forEach((selection) => {
+      if (selection.lessonId && selection.mode === 'question') {
+        const skillGroup = skillGroups.find((sg) => sg.skillId === selection.skillId);
+        if (skillGroup) {
+          loadQuestionsForSkill(selection.skillId, selection.lessonId, skillGroup.details);
+        }
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skillSelectionKeys, skillGroups, questionTypeDetails]);
+
+  // Load passages when lesson is selected and mode is 'passage'
+  useEffect(() => {
+    const loadPassagesForSkill = async (skillId: number) => {
+      setIsLoadingPassages(true);
+      try {
+        const response = await passageService.getPassages({ skillId });
+        if (response.success && response.data) {
+          setAvailablePassages(response.data);
+        } else {
+          setAvailablePassages([]);
+        }
+      } catch (err) {
+        console.error(`Error loading passages for skill ${skillId}:`, err);
+        setAvailablePassages([]);
+      } finally {
+        setIsLoadingPassages(false);
+      }
+    };
+
+    // Load passages for the first skill selection that has lessonId and mode is 'passage'
+    const passageSelection = Object.values(skillSelections).find(
+      (selection) => selection.lessonId && selection.mode === 'passage'
+    );
+    if (passageSelection) {
+      loadPassagesForSkill(passageSelection.skillId);
+    } else {
+      setAvailablePassages([]);
+    }
+  }, [skillSelections]);
+
+  // Handlers for skill-based selection
+  const handleSkillLessonChange = useCallback((skillId: number, lessonId: number | null) => {
+    setSkillSelections((prev) => ({
+      ...prev,
+      [skillId]: {
+        ...prev[skillId],
+        lessonId,
+        selectedQuestions: {}, // Reset selected questions when lesson changes
+      },
+    }));
+  }, []);
+
+  const handleSkillModeChange = useCallback((skillId: number, mode: 'question' | 'passage') => {
+    setSkillSelections((prev) => ({
+      ...prev,
+      [skillId]: {
+        ...prev[skillId],
+        mode,
+        passageId: mode === 'passage' ? prev[skillId]?.passageId : null,
+        selectedQuestions: mode === 'passage' ? {} : prev[skillId]?.selectedQuestions ?? {},
+      },
+    }));
+  }, []);
+
+  const handleSkillPassageChange = useCallback((skillId: number, passageId: number | null) => {
+    setSkillSelections((prev) => ({
+      ...prev,
+      [skillId]: {
+        ...prev[skillId],
+        passageId,
+      },
+    }));
+  }, []);
+
+  const handleQuestionSelection = useCallback((skillId: number, matrixDetailId: number, questionIdsOrUpdater: number[] | ((prev: number[]) => number[])) => {
+    setSkillSelections((prev) => {
+      const currentSelection = prev[skillId];
+      if (!currentSelection) return prev;
+      
+      const currentIds = currentSelection.selectedQuestions[matrixDetailId] || [];
+      
+      // Handle both direct array and updater function
+      const newQuestionIds = typeof questionIdsOrUpdater === 'function' 
+        ? questionIdsOrUpdater(currentIds)
+        : questionIdsOrUpdater;
+      
+      // Check if the selection actually changed to avoid unnecessary re-renders
+      if (currentIds.length === newQuestionIds.length && 
+          currentIds.every((id, idx) => id === newQuestionIds[idx])) {
+        return prev; // No change, return previous state
+      }
+      
+      return {
+        ...prev,
+        [skillId]: {
+          ...currentSelection,
+          selectedQuestions: {
+            ...currentSelection.selectedQuestions,
+            [matrixDetailId]: newQuestionIds,
+          },
+        },
+      };
+    });
+  }, []);
+
+  const handleSkillTopicToggle = useCallback((skillId: number, topicId: number, checked: boolean) => {
+    setSkillSelections((prev) => {
+      const selection = prev[skillId];
+      if (!selection) return prev;
+
+      const selectedTopics = checked
+        ? [...selection.selectedTopics, topicId]
+        : selection.selectedTopics.filter((id) => id !== topicId);
+
+      return {
+        ...prev,
+        [skillId]: {
+          ...selection,
+          selectedTopics,
+        },
+      };
+    });
+  }, []);
+
+  const handleViewQuestionDetail = useCallback((questionId: number) => {
+    setSelectedQuestionForDetail(questionId);
+    setIsQuestionDetailModalOpen(true);
+  }, []);
+
+  // Handler to fill questions from passage
+  const handleFillQuestionsFromPassage = useCallback(async (skillId: number, passageId: number) => {
+    const selection = skillSelections[skillId];
+    if (!selection || !selection.lessonId) return;
+
+    const skillGroup = skillGroups.find(sg => sg.skillId === skillId);
+    if (!skillGroup) return;
+
+    try {
+      // Fetch questions for the passage
+      const response = await questionService.searchQuestions({
+        lessonId: selection.lessonId,
+        passageId,
+        status: 'APPROVED',
+        size: 100,
+        skillId: skillId,
+      });
+
+      if (response.data?.success && response.data.data?.data) {
+        const passageQuestions = response.data.data.data.filter((q) => {
+          if (q.skillId && q.skillId !== skillId) return false;
+          return true;
+        });
+
+        // Match questions to matrix requirements
+        const matchedQuestions: Record<number, number[]> = {};
+
+        skillGroup.details.forEach((detail) => {
+          if (!detail.levelId || !detail.questionTypeId) return;
+
+          const matchingQuestions = passageQuestions.filter((q) => {
+            // Check level
+            if (q.levelId !== detail.levelId) return false;
+            
+            // Check question type
+            const questionType = questionTypeDetails.find((qt) => qt.id === detail.questionTypeId)?.name;
+            if (questionType && q.questionType !== questionType) return false;
+
+            return true;
+          });
+
+          // Limit to required quantity
+          const questionIds = matchingQuestions
+            .slice(0, detail.quantity)
+            .map((q) => q.questionId);
+
+          if (questionIds.length > 0) {
+            matchedQuestions[detail.id] = questionIds;
+          }
+        });
+
+        // Update skill selection with matched questions
+        setSkillSelections((prev) => ({
+          ...prev,
+          [skillId]: {
+            ...prev[skillId],
+            selectedQuestions: {
+              ...prev[skillId]?.selectedQuestions,
+              ...matchedQuestions,
+            },
+          },
+        }));
+      }
+    } catch (err) {
+      console.error(`Error filling questions from passage ${passageId}:`, err);
+    }
+  }, [skillSelections, skillGroups, questionTypeDetails]);
+
   const handleChange = <K extends keyof ExamRequest>(field: K, value: ExamRequest[K]) => {
     if (field === 'assessmentType') {
       setForm((prev) => ({
@@ -564,6 +970,47 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
       lessons: Array.from(group.lessonsMap.values()),
     }));
   }, [matrixDetails]);
+
+
+  // Initialize skillSelections from skillGroups when matrixDetails change
+  useEffect(() => {
+    if (skillGroups.length === 0) {
+      setSkillSelections({});
+      return;
+    }
+
+    setSkillSelections((prev) => {
+      const updated: Record<number, SkillBasedSelection> = { ...prev };
+      
+      skillGroups.forEach((skillGroup) => {
+        if (!updated[skillGroup.skillId]) {
+          // Initialize new skill selection
+          updated[skillGroup.skillId] = {
+            skillId: skillGroup.skillId,
+            skillName: skillGroup.skillName,
+            lessonId: null,
+            mode: 'question',
+            passageId: null,
+            selectedTopics: [],
+            selectedQuestions: {},
+          };
+        } else {
+          // Update skillName if it changed
+          updated[skillGroup.skillId].skillName = skillGroup.skillName;
+        }
+      });
+
+      // Remove skills that are no longer in the matrix
+      Object.keys(updated).forEach((key) => {
+        const skillId = Number(key);
+        if (!skillGroups.find(sg => sg.skillId === skillId)) {
+          delete updated[skillId];
+        }
+      });
+
+      return updated;
+    });
+  }, [skillGroups]);
 
   const detailSummaryRows = useMemo(
     () =>
@@ -903,25 +1350,68 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   const canSubmit = useMemo(() => {
     const hasClassroomSelection =
       classroomMode === 'ALL' || (classroomMode === 'SPECIFIC' && !!form.classroomId);
+    
+    // Check if at least one skill has a lesson selected
+    const hasSkillSelection = Object.values(skillSelections).some(
+      (selection) => selection.lessonId !== null
+    );
+    
     return (
       form.matrixId > 0 &&
       form.gradeId !== null && form.gradeId !== undefined && form.gradeId > 0 &&
-      selectedEntryKeys.length > 0 &&
+      hasSkillSelection &&
       form.name.trim().length > 0 &&
       (form.durationMinutes ?? 0) > 0 &&
       hasClassroomSelection &&
       scheduleValid
     );
-  }, [form, selectedEntryKeys.length, classroomMode, scheduleValid]);
+  }, [form, skillSelections, classroomMode, scheduleValid]);
 
-  const topicSelectionPayload: ExamTopicSelectionRequest[] = useMemo(
-    () =>
-      selectedEntryKeys.map((key) => ({
-        topicId: Number(key),
-        lessonIds: entryLessonSelections[key] ?? [],
-      })),
-    [selectedEntryKeys, entryLessonSelections],
-  );
+  // Build topicSelectionPayload from skillSelections
+  const topicSelectionPayload: ExamTopicSelectionRequest[] = useMemo(() => {
+    const payload: ExamTopicSelectionRequest[] = [];
+    
+    Object.values(skillSelections).forEach((selection) => {
+      if (!selection.lessonId) return; // Skip if no lesson selected
+      
+      // Collect all topics for this skill
+      const skillGroup = skillGroups.find(sg => sg.skillId === selection.skillId);
+      if (!skillGroup) return;
+      
+      // If selectedTopics is empty, use all topics from skillGroup
+      const topicsToUse = selection.selectedTopics.length > 0
+        ? selection.selectedTopics
+        : skillGroup.topics.map(t => t.topicId);
+      
+      topicsToUse.forEach((topicId) => {
+        // Check if this topic already exists in payload
+        let topicEntry = payload.find(p => p.topicId === topicId);
+        if (!topicEntry) {
+          topicEntry = {
+            topicId,
+            lessonId: selection.lessonId,
+            skillId: selection.skillId,
+            mode: selection.mode,
+            passageId: selection.passageId,
+            selectedQuestionIds: [],
+          };
+          payload.push(topicEntry);
+        }
+        
+        // Merge selectedQuestionIds from all matrix details
+        Object.entries(selection.selectedQuestions).forEach(([matrixDetailId, questionIds]) => {
+          if (questionIds && questionIds.length > 0) {
+            topicEntry.selectedQuestionIds = [
+              ...(topicEntry.selectedQuestionIds || []),
+              ...questionIds,
+            ];
+          }
+        });
+      });
+    });
+    
+    return payload;
+  }, [skillSelections, skillGroups]);
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -948,6 +1438,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         shuffleAnswers: Boolean(form.shuffleAnswers),
         allowReviewAnswers: Boolean(form.allowReviewAnswers),
         allowInstantResult: Boolean(form.allowInstantResult),
+        showScoreDuringExam: Boolean(form.showScoreDuringExam),
       };
       await examService.createFromMatrix(payload);
       onCreated();
@@ -1441,6 +1932,25 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                     </span>
                   </span>
                 </label>
+                <label className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.showScoreDuringExam)}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        showScoreDuringExam: event.target.checked,
+                      }))
+                    }
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>
+                    Hiển thị điểm trong quá trình làm bài
+                    <span className="block text-xs font-normal text-gray-500">
+                      Thí sinh có thể xem điểm của từng câu hỏi ngay sau khi trả lời.
+                    </span>
+                  </span>
+                </label>
               </div>
             </div>
           </div>
@@ -1474,156 +1984,238 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
             <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-6 text-center text-sm text-orange-500">
               Ma trận này chưa được gán chủ đề. Vui lòng cập nhật ma trận trước khi tạo đề thi.
             </div>
+          ) : skillGroups.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-6 text-center text-sm text-orange-500">
+              Ma trận này chưa có kỹ năng nào được cấu hình. Vui lòng cập nhật ma trận trước khi tạo đề thi.
+            </div>
           ) : (
-            <div className="space-y-4">
+            <div className="space-y-6">
               {matrixDetails.length > 0 && matrixRequirementPanel}
 
-              {matrixTopics.map((group) => {
-                const isSelected = selectedEntryKeys.includes(group.topicId.toString());
-                const topicLessons = group.lessons ?? [];
-                const selectedLessonIds = entryLessonSelections[group.topicId.toString()] ?? [];
-                const totalQuestionsForTopic = group.details.reduce(
-                  (sum, item) => sum + (item.quantity || 0),
-                  0,
+              {/* Skill-based selection UI */}
+              {skillGroups.map((skillGroup) => {
+                const selection = skillSelections[skillGroup.skillId];
+                if (!selection) return null;
+
+                // Get all lessons from all topics in this skill
+                const allLessons = skillGroup.topics.flatMap((topic) => topic.lessons);
+                const uniqueLessons = Array.from(
+                  new Map(allLessons.map((lesson) => [lesson.lessonId, lesson])).values()
                 );
 
                 return (
                   <div
-                    key={group.topicId}
-                    className={`rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md ${
-                      isSelected ? 'border-emerald-400 shadow-emerald-100' : ''
-                    }`}
+                    key={skillGroup.skillId}
+                    className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
                   >
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                      <label className="flex flex-1 cursor-pointer items-start gap-3">
-                        <input
-                          type="checkbox"
-                          checked={isSelected}
-                          onChange={(event) => handleToggleTopic(group.topicId, event.target.checked)}
-                          className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                        />
-                        <div>
-                          <h4 className="text-sm font-semibold text-gray-900">{group.topicName}</h4>
-                          <p className="mt-1 text-xs text-gray-500">
-                            {group.details.length} cấu hình từ ma trận • Tổng yêu cầu {totalQuestionsForTopic}{' '}
-                            câu hỏi
-                          </p>
-                        </div>
+                    <h4 className="mb-4 text-base font-semibold text-gray-900">
+                      Kỹ năng: {skillGroup.skillName}
+                    </h4>
+
+                    {/* Lesson Selection (Single Select) */}
+                    <div className="mb-4">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Chọn bài học
                       </label>
-                      <div className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-                        {selectedLessonIds.length > 0
-                          ? `${selectedLessonIds.length} bài học đã chọn`
-                          : 'Áp dụng toàn bộ bài học trong chủ đề'}
-                      </div>
+                      <select
+                        value={selection.lessonId ?? ''}
+                        onChange={(e) => {
+                          const lessonId = e.target.value ? Number(e.target.value) : null;
+                          handleSkillLessonChange(skillGroup.skillId, lessonId);
+                        }}
+                        className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+                      >
+                        <option value="">-- Chọn bài học --</option>
+                        {uniqueLessons.map((lesson) => (
+                          <option key={lesson.lessonId} value={lesson.lessonId}>
+                            {lesson.lessonName}
+                            {lesson.lessonOrder ? ` (Tiết ${lesson.lessonOrder})` : ''}
+                          </option>
+                        ))}
+                      </select>
                     </div>
 
-                    {isSelected && (
-                      <div className="mt-6 space-y-3">
-                        <div className="flex flex-col gap-1">
-                          <p className="text-sm font-semibold text-gray-800">Bài học áp dụng</p>
-                          <p className="text-xs text-gray-500">
-                            Chọn những bài học cần áp dụng yêu cầu của ma trận. Nếu không chọn, đề thi sẽ áp dụng cho
-                            toàn bộ bài học thuộc chủ đề này.
-                          </p>
+                    {/* Mode Selection (Question or Passage) */}
+                    {selection.lessonId && (
+                      <div className="mb-4">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Chọn cách thêm câu hỏi
+                        </label>
+                        <div className="flex gap-4">
+                          <label className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              name={`skill-mode-${skillGroup.skillId}`}
+                              value="question"
+                              checked={selection.mode === 'question'}
+                              onChange={() => handleSkillModeChange(skillGroup.skillId, 'question')}
+                              className="h-4 w-4 text-primary-600 focus:ring-primary-500"
+                            />
+                            <span className="text-sm text-gray-700">Thêm câu hỏi riêng biệt</span>
+                          </label>
+                          <label className="flex items-center gap-2">
+                            <input
+                              type="radio"
+                              name={`skill-mode-${skillGroup.skillId}`}
+                              value="passage"
+                              checked={selection.mode === 'passage'}
+                              onChange={() => handleSkillModeChange(skillGroup.skillId, 'passage')}
+                              className="h-4 w-4 text-primary-600 focus:ring-primary-500"
+                            />
+                            <span className="text-sm text-gray-700">Thêm bài đọc</span>
+                          </label>
                         </div>
-                        {topicLessons.length === 0 ? (
-                          <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-xs text-gray-500">
-                            Chưa có bài học nào thuộc chủ đề này. Bạn có thể bổ sung bài học trong mục Quản lý bài học.
+                      </div>
+                    )}
+
+                    {/* Passage Selection */}
+                    {selection.lessonId && selection.mode === 'passage' && (
+                      <div className="mb-4 space-y-3">
+                        <label className="block text-sm font-medium text-gray-700">
+                          Chọn bài đọc
+                        </label>
+                        {isLoadingPassages ? (
+                          <div className="text-sm text-gray-500">Đang tải bài đọc...</div>
+                        ) : availablePassages.length === 0 ? (
+                          <div className="rounded-lg border border-dashed border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-600">
+                            Không có bài đọc nào cho kỹ năng này.
                           </div>
                         ) : (
-                          <div className="grid gap-3 md:grid-cols-2">
-                            {topicLessons.map((lesson) => {
-                              const lessonId = lesson.lessonId;
-                              const checked = selectedLessonIds.includes(lessonId);
-                              return (
-                                <div
-                                  key={lessonId}
-                                  className={`rounded-xl border px-3 py-3 text-sm transition ${
-                                    checked
-                                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
-                                      : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-emerald-200 hover:bg-white'
-                                  }`}
-                                >
-                                  <div className="flex flex-col gap-3">
-                                    <label className="flex flex-1 items-start gap-3">
-                                      <input
-                                        type="checkbox"
-                                        checked={checked}
-                                        onChange={(event) =>
-                                          handleToggleLesson(group.topicId, lessonId, event.target.checked)
-                                        }
-                                        className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                                      />
-                                      <div className="flex-1">
-                                        <p className="font-medium text-gray-900">{lesson.lessonName}</p>
-                                        {lesson.lessonOrder ? (
-                                          <p className="mt-0.5 text-xs text-gray-500">Tiết {lesson.lessonOrder}</p>
-                                        ) : null}
-                                      </div>
-                                    </label>
-                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
-                                      <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={() =>
-                                          handleOpenQuestionModal(group.topicId, group.topicName, lesson)
-                                        }
-                                        disabled={!canCreateQuestion}
-                                      >
-                                        Tạo câu hỏi
-                                      </Button>
-                                      <Button
-                                        type="button"
-                                        variant="secondary"
-                                        size="sm"
-                                        onClick={() =>
-                                          handleOpenQuestionBank(group.topicId, group.topicName, lesson)
-                                        }
-                                      >
-                                        Chọn từ ngân hàng
-                                      </Button>
-                                    </div>
-                                    {lessonDrafts[lessonId]?.length ? (
-                                      <div className="mt-3 w-full rounded-lg border border-emerald-100 bg-emerald-50/60 px-3 py-2">
-                                        <p className="text-xs font-semibold text-emerald-700">
-                                          Câu hỏi đã chọn ({lessonDrafts[lessonId].length})
-                                        </p>
-                                        <ul className="mt-2 space-y-2">
-                                          {lessonDrafts[lessonId].map((draft) => (
-                                            <li
-                                              key={draft.id}
-                                              className="rounded-md border border-white/80 bg-white px-3 py-2 text-xs text-gray-700 shadow-sm"
-                                            >
-                                              <p className="line-clamp-2 text-gray-700">{draft.questionText}</p>
-                                              <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
-                                                {draft.questionType ? (
-                                                  <span className="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-0.5 font-semibold text-sky-700">
-                                                    {draft.questionType}
-                                                  </span>
-                                                ) : null}
-                                                {draft.levelName ? (
-                                                  <span
-                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${getLevelBadgeClass(draft.levelName)}`}
-                                                  >
-                                                    {draft.levelName}
-                                                  </span>
-                                                ) : null}
-                                                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-600">
-                                                  {draft.source === 'bank' ? 'Ngân hàng' : 'Tạo mới'}
-                                                </span>
-                                              </div>
-                                            </li>
-                                          ))}
-                                        </ul>
-                                      </div>
-                                    ) : null}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
+                          <>
+                            <select
+                              value={selection.passageId ?? ''}
+                              onChange={(e) => {
+                                const passageId = e.target.value ? Number(e.target.value) : null;
+                                handleSkillPassageChange(skillGroup.skillId, passageId);
+                              }}
+                              className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+                            >
+                              <option value="">-- Chọn bài đọc --</option>
+                              {availablePassages.map((passage) => (
+                                <option key={passage.id} value={passage.id}>
+                                  {passage.title}
+                                </option>
+                              ))}
+                            </select>
+                            {selection.passageId && (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleFillQuestionsFromPassage(skillGroup.skillId, selection.passageId!)}
+                              >
+                                Fill câu hỏi có sẵn từ bài đọc
+                              </Button>
+                            )}
+                          </>
                         )}
+                      </div>
+                    )}
+
+                    {/* Question Selection by Matrix Requirements */}
+                    {selection.lessonId && selection.mode === 'question' && (
+                      <div className="space-y-4">
+                        <h5 className="text-sm font-semibold text-gray-800">Chọn câu hỏi theo yêu cầu ma trận</h5>
+                        {skillGroup.details.map((detail) => {
+                          const questionsForRequirement = availableQuestions[detail.id] || [];
+                          const selectedQuestionIds = selection.selectedQuestions[detail.id] || [];
+                          const requiredQuantity = detail.quantity;
+                          const remainingRequired = requiredQuantity - selectedQuestionIds.length;
+
+                          // Use Set for faster lookup (O(1) instead of O(n))
+                          const selectedSet = new Set(selectedQuestionIds);
+
+                          return (
+                            <div key={detail.id} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
+                              <div className="flex items-center justify-between mb-2">
+                                <p className="text-xs font-medium text-gray-700">
+                                  Yêu cầu: {requiredQuantity} câu ({detail.levelName} - {detail.questionTypeName})
+                                </p>
+                                <span className={`text-xs font-semibold ${remainingRequired > 0 ? 'text-orange-600' : 'text-green-600'}`}>
+                                  Còn thiếu: {remainingRequired}
+                                </span>
+                              </div>
+                              {isLoadingQuestions[detail.id] ? (
+                                <div className="text-center text-xs text-gray-500">Đang tải câu hỏi...</div>
+                              ) : questionsForRequirement.length === 0 ? (
+                                <div className="rounded-lg border border-dashed border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-600">
+                                  Không có câu hỏi nào phù hợp với yêu cầu này. Vui lòng tạo câu hỏi mới.
+                                </div>
+                              ) : (
+                                <div>
+                                  <label className="block text-xs font-medium text-gray-700 mb-2">
+                                    Chọn câu hỏi ({selectedQuestionIds.length}/{requiredQuantity})
+                                  </label>
+                                  <div className="max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white p-2">
+                                    {questionsForRequirement.map((q) => {
+                                      const isSelected = selectedSet.has(q.questionId);
+                                      const isDisabled = !isSelected && selectedQuestionIds.length >= requiredQuantity;
+                                      
+                                      // Memoize className to avoid recalculation
+                                      const containerClass = isSelected
+                                        ? 'border-primary-500 bg-primary-50'
+                                        : isDisabled
+                                        ? 'border-gray-200 bg-gray-50 opacity-50'
+                                        : 'border-gray-200 bg-white hover:border-primary-300 hover:bg-primary-50/30';
+                                      
+                                      return (
+                                        <div
+                                          key={q.questionId}
+                                          className={`flex items-start gap-3 rounded-lg border p-3 mb-2 transition-colors ${containerClass}`}
+                                        >
+                                          <label 
+                                            className="flex items-start gap-3 flex-1 cursor-pointer min-w-0"
+                                            onClick={(e) => e.stopPropagation()}
+                                          >
+                                            <input
+                                              type="checkbox"
+                                              checked={isSelected}
+                                              disabled={isDisabled}
+                                              onChange={(e) => {
+                                                e.stopPropagation();
+                                                const checked = e.target.checked;
+                                                handleQuestionSelection(skillGroup.skillId, detail.id, (prev) => {
+                                                  if (checked) {
+                                                    return [...prev, q.questionId].slice(0, requiredQuantity);
+                                                  } else {
+                                                    return prev.filter((id) => id !== q.questionId);
+                                                  }
+                                                });
+                                              }}
+                                              className="mt-1 h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500 flex-shrink-0"
+                                            />
+                                            <div className="flex-1 min-w-0">
+                                              <p className="text-sm text-gray-900">
+                                                {q.questionText}
+                                              </p>
+                                            </div>
+                                          </label>
+                                          <button
+                                            type="button"
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              handleViewQuestionDetail(q.questionId);
+                                            }}
+                                            className="flex-shrink-0 p-1 text-gray-500 hover:text-primary-600 transition-colors rounded hover:bg-gray-100"
+                                            title="Xem chi tiết câu hỏi"
+                                          >
+                                            <Eye className="h-4 w-4" />
+                                          </button>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                  <p className="mt-2 text-xs text-gray-500">
+                                    Tối đa {requiredQuantity} câu. {selectedQuestionIds.length >= requiredQuantity && (
+                                      <span className="text-green-600 font-medium">Đã chọn đủ số lượng yêu cầu.</span>
+                                    )}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -1712,6 +2304,14 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         </div>
         {questionModalElement}
         {questionBankElement}
+        <QuestionDetailModal
+          isOpen={isQuestionDetailModalOpen}
+          onClose={() => {
+            setIsQuestionDetailModalOpen(false);
+            setSelectedQuestionForDetail(null);
+          }}
+          questionId={selectedQuestionForDetail}
+        />
       </>
     );
   }
@@ -1725,6 +2325,14 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
       </div>
       {questionModalElement}
       {questionBankElement}
+      <QuestionDetailModal
+        isOpen={isQuestionDetailModalOpen}
+        onClose={() => {
+          setIsQuestionDetailModalOpen(false);
+          setSelectedQuestionForDetail(null);
+        }}
+        questionId={selectedQuestionForDetail}
+      />
     </>
   );
 };

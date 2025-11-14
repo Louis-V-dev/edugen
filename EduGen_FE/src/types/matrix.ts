@@ -189,3 +189,31 @@ export interface LevelSummary {
   levelTotal: number;
   percentage: number;
 }
+
+/**
+ * MatrixDetailInfo - Internal interface for exam form modal
+ * Used to group matrix details by topic and skill
+ */
+export interface MatrixDetailInfo {
+  id: number;
+  topicId: number;
+  topicName: string;
+  levelId: number | null;
+  levelName: string;
+  questionTypeId: number | null;
+  questionTypeName: string;
+  skillId: number | null;
+  skillName: string;
+  quantity: number;
+}
+
+/**
+ * MatrixTopicGroup - Internal interface for exam form modal
+ * Groups matrix details by topic with associated lessons
+ */
+export interface MatrixTopicGroup {
+  topicId: number;
+  topicName: string;
+  details: MatrixDetailInfo[];
+  lessons: TopicLesson[];
+}
