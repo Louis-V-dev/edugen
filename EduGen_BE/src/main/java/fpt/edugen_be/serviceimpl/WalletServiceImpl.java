@@ -40,17 +40,17 @@ public class WalletServiceImpl implements WalletService {
     public UserWalletResponse getWallet(Long userId) {
         // Kiểm tra role - chỉ TEACHER và ADMIN mới có wallet
         Account account = accountRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
-        
+                .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+
         if (account.getRole() == null) {
             throw new IllegalArgumentException("User không có role");
         }
-        
+
         String roleName = account.getRole().getRoleName();
         if ("STUDENT".equals(roleName)) {
             throw new IllegalArgumentException("Học sinh không có wallet. Wallet chỉ dành cho giáo viên và admin.");
         }
-        
+
         // Tự động tạo wallet nếu chưa có
         UserWallet wallet = getOrCreateWallet(userId);
         return toResponse(wallet);
@@ -63,13 +63,13 @@ public class WalletServiceImpl implements WalletService {
             log.warn(WalletConstant.LOG_WARN_INSUFFICIENT_TOKENS, userId, tokensNeeded, wallet.getAiTokens());
             return false;
         }
-        
+
         wallet.setAiTokens(wallet.getAiTokens() - tokensNeeded);
         userWalletRepository.save(wallet);
-        
+
         createTransaction(userId, WalletConstant.TRANSACTION_TYPE_USE_TOKEN, BigDecimal.ZERO,
-            -tokensNeeded, description != null ? description : WalletConstant.DEFAULT_DESCRIPTION_USE_TOKEN);
-        
+                -tokensNeeded, description != null ? description : WalletConstant.DEFAULT_DESCRIPTION_USE_TOKEN);
+
         log.info(WalletConstant.LOG_INFO_USED_TOKENS, userId, tokensNeeded);
         return true;
     }
@@ -85,7 +85,7 @@ public class WalletServiceImpl implements WalletService {
     @Transactional(readOnly = true)
     public Page<WalletTransactionResponse> getTransactionHistory(Long userId, Pageable pageable) {
         Page<WalletTransaction> transactions = walletTransactionRepository
-            .findByUser_IdAndIsDeletedFalseOrderByCreatedAtDesc(userId, pageable);
+                .findByUser_IdAndIsDeletedFalseOrderByCreatedAtDesc(userId, pageable);
         return transactions.map(this::toTransactionResponse);
     }
 
@@ -95,23 +95,23 @@ public class WalletServiceImpl implements WalletService {
         Pageable pageable = PageRequest.of(page, size);
         Page<WalletTransactionResponse> paged = getTransactionHistory(userId, pageable);
         return PageResponse.<WalletTransactionResponse>builder()
-            .data(paged.getContent())
-            .page(paged.getNumber())
-            .size(paged.getSize())
-            .totalElements(paged.getTotalElements())
-            .totalPages(paged.getTotalPages())
-            .last(paged.isLast())
-            .build();
+                .data(paged.getContent())
+                .page(paged.getNumber())
+                .size(paged.getSize())
+                .totalElements(paged.getTotalElements())
+                .totalPages(paged.getTotalPages())
+                .last(paged.isLast())
+                .build();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<WalletTransactionResponse> getTransactionHistory(Long userId) {
         List<WalletTransaction> transactions = walletTransactionRepository
-            .findByUser_IdAndIsDeletedFalseOrderByCreatedAtDesc(userId);
+                .findByUser_IdAndIsDeletedFalseOrderByCreatedAtDesc(userId);
         return transactions.stream()
-            .map(this::toTransactionResponse)
-            .collect(Collectors.toList());
+                .map(this::toTransactionResponse)
+                .collect(Collectors.toList());
     }
 
     @Override
@@ -119,26 +119,26 @@ public class WalletServiceImpl implements WalletService {
         if (userWalletRepository.existsByUser_IdAndIsDeletedFalse(userId)) {
             return;
         }
-        
+
         Account user = accountRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
-        
+                .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+
         // Chỉ khởi tạo wallet cho TEACHER và ADMIN, không cho STUDENT
         if (user.getRole() == null) {
             throw new IllegalArgumentException("User không có role");
         }
-        
+
         String roleName = user.getRole().getRoleName();
         if ("STUDENT".equals(roleName)) {
             throw new IllegalArgumentException("Học sinh không có wallet. Wallet chỉ dành cho giáo viên và admin.");
         }
-        
+
         UserWallet wallet = UserWallet.builder()
-            .user(user)
-            .points(BigDecimal.ZERO)
-            .aiTokens(0)
-            .build();
-        
+                .user(user)
+                .points(BigDecimal.ZERO)
+                .aiTokens(0)
+                .build();
+
         userWalletRepository.save(wallet);
         log.info(WalletConstant.LOG_INFO_INITIALIZED_WALLET, userId);
     }
@@ -153,8 +153,8 @@ public class WalletServiceImpl implements WalletService {
         UserWallet saved = userWalletRepository.save(wallet);
 
         createTransaction(userId, WalletConstant.TRANSACTION_TYPE_GRANT_TOKENS,
-            BigDecimal.ZERO, tokens,
-            description != null ? description : WalletConstant.DEFAULT_DESCRIPTION_GRANT_TOKENS);
+                BigDecimal.ZERO, tokens,
+                description != null ? description : WalletConstant.DEFAULT_DESCRIPTION_GRANT_TOKENS);
 
         return toResponse(saved);
     }
@@ -163,32 +163,32 @@ public class WalletServiceImpl implements WalletService {
     public UserWalletResponse purchaseTokens(Long userId, Integer tokens, String description) {
         // Chỉ cho phép giáo viên mua token
         Account account = accountRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
-        
+                .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+
         // Fetch role để tránh LazyInitializationException
         if (account.getRole() == null) {
             throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_TEACHER_CAN_PURCHASE);
         }
-        
+
         String roleName = account.getRole().getRoleName();
         if (!"TEACHER".equals(roleName)) {
             throw new IllegalArgumentException(WalletConstant.MESSAGE_FAILED_ONLY_TEACHER_CAN_PURCHASE);
         }
-        
+
         if (tokens == null || tokens <= 0) {
             throw new IllegalArgumentException("Số token phải lớn hơn 0");
         }
-        
+
         UserWallet wallet = getOrCreateWallet(userId);
         wallet.setAiTokens(wallet.getAiTokens() + tokens);
         UserWallet saved = userWalletRepository.save(wallet);
 
-        String transactionDescription = description != null 
-            ? description 
-            : String.format(WalletConstant.DESCRIPTION_PURCHASE_TOKENS_FORMAT, tokens);
-        
+        String transactionDescription = description != null
+                ? description
+                : String.format(WalletConstant.DESCRIPTION_PURCHASE_TOKENS_FORMAT, tokens);
+
         createTransaction(userId, WalletConstant.TRANSACTION_TYPE_PURCHASE_TOKENS,
-            BigDecimal.ZERO, tokens, transactionDescription);
+                BigDecimal.ZERO, tokens, transactionDescription);
 
         log.info("Teacher {} đã mua {} token AI", userId, tokens);
         return toResponse(saved);
@@ -198,62 +198,62 @@ public class WalletServiceImpl implements WalletService {
     private UserWallet getOrCreateWallet(Long userId) {
         // Kiểm tra role trước khi tạo wallet
         Account account = accountRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
-        
+                .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+
         if (account.getRole() == null) {
             throw new IllegalArgumentException("User không có role");
         }
-        
+
         String roleName = account.getRole().getRoleName();
         if ("STUDENT".equals(roleName)) {
             throw new IllegalArgumentException("Học sinh không có wallet. Wallet chỉ dành cho giáo viên và admin.");
         }
-        
+
         return userWalletRepository.findByUser_IdAndIsDeletedFalse(userId)
-            .orElseGet(() -> {
-                // Nếu chưa có, tạo mới
-                initializeWallet(userId);
-                return userWalletRepository.findByUser_IdAndIsDeletedFalse(userId)
-                    .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_CANNOT_CREATE_WALLET));
-            });
+                .orElseGet(() -> {
+                    // Nếu chưa có, tạo mới
+                    initializeWallet(userId);
+                    return userWalletRepository.findByUser_IdAndIsDeletedFalse(userId)
+                            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_CANNOT_CREATE_WALLET));
+                });
     }
 
     private void createTransaction(Long userId, String type,
-            BigDecimal pointsChange, Integer tokensChange, String description) {
+                                   BigDecimal pointsChange, Integer tokensChange, String description) {
         Account user = accountRepository.findById(userId)
-            .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
-        
+                .orElseThrow(() -> new ResourceNotFoundException(WalletConstant.MESSAGE_FAILED_USER_NOT_FOUND));
+
         WalletTransaction transaction = WalletTransaction.builder()
-            .user(user)
-            .transactionType(type)
-            .pointsChange(pointsChange)
-            .tokensChange(tokensChange)
-            .description(description)
-            .build();
-        
+                .user(user)
+                .transactionType(type)
+                .pointsChange(pointsChange)
+                .tokensChange(tokensChange)
+                .description(description)
+                .build();
+
         walletTransactionRepository.save(transaction);
     }
 
     private UserWalletResponse toResponse(UserWallet wallet) {
         return UserWalletResponse.builder()
-            .walletId(wallet.getId())
-            .userId(wallet.getUser().getId())
-            .username(wallet.getUser().getUsername())
-            .points(wallet.getPoints())
-            .aiTokens(wallet.getAiTokens())
-            .build();
+                .walletId(wallet.getId())
+                .userId(wallet.getUser().getId())
+                .username(wallet.getUser().getUsername())
+                .points(wallet.getPoints())
+                .aiTokens(wallet.getAiTokens())
+                .build();
     }
 
     private WalletTransactionResponse toTransactionResponse(WalletTransaction transaction) {
         return WalletTransactionResponse.builder()
-            .transactionId(transaction.getId())
-            .userId(transaction.getUser().getId())
-            .transactionType(transaction.getTransactionType())
-            .pointsChange(transaction.getPointsChange())
-            .tokensChange(transaction.getTokensChange())
-            .description(transaction.getDescription())
-            .createdAt(transaction.getCreatedAt())
-            .build();
+                .transactionId(transaction.getId())
+                .userId(transaction.getUser().getId())
+                .transactionType(transaction.getTransactionType())
+                .pointsChange(transaction.getPointsChange())
+                .tokensChange(transaction.getTokensChange())
+                .description(transaction.getDescription())
+                .createdAt(transaction.getCreatedAt())
+                .build();
     }
 }
 

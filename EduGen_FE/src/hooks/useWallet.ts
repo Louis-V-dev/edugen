@@ -195,6 +195,29 @@ export const useWallet = () => {
     }
   }, []);
 
+  const createPayment = useCallback(async (tokens: number, amount: number, description?: string) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await walletService.createPayment(tokens, amount, description);
+      if (response.data?.success && response.data.data) {
+        setIsLoading(false);
+        return { success: true, data: response.data.data };
+      }
+      const errorMessage = response.data?.message || 'Tạo đơn hàng thanh toán thất bại';
+      setError(errorMessage);
+      setIsLoading(false);
+      notify.error(errorMessage);
+      return { success: false, error: errorMessage };
+    } catch (error: any) {
+      const errorMessage = error.response?.data?.message || error.message || 'Tạo đơn hàng thanh toán thất bại';
+      setError(errorMessage);
+      setIsLoading(false);
+      notify.error(errorMessage);
+      return { success: false, error: errorMessage };
+    }
+  }, []);
+
   const clearError = useCallback(() => {
     setError(null);
   }, []);
@@ -216,6 +239,7 @@ export const useWallet = () => {
     checkTokensForUser,
     grantTokensForUser,
     purchaseTokens,
+    createPayment,
     changePage,
     changeSize,
     clearError,

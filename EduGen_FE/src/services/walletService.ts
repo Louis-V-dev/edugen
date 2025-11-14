@@ -91,13 +91,29 @@ export const walletService = {
   },
 
   /**
-   * Teacher: Mua token AI
+   * Teacher: Mua token AI (trực tiếp, không qua VNPay)
    * POST /api/wallet/purchase-tokens
    */
   purchaseTokens: async (tokens: number, description?: string) => {
     const response = await apiClient.post<ApiResponse<UserWallet>>(
       `${API_BASE}/purchase-tokens`,
       { tokens, description }
+    );
+    return response;
+  },
+
+  /**
+   * Teacher: Tạo đơn hàng thanh toán VNPay
+   * POST /api/wallet/create-payment
+   */
+  createPayment: async (tokens: number, amount: number, description?: string) => {
+    const response = await apiClient.post<ApiResponse<{ paymentUrl: string; orderCode: string }>>(
+      `${API_BASE}/create-payment`,
+      { 
+        tokens, 
+        amount,
+        description: description || `Mua ${tokens} token AI`
+      }
     );
     return response;
   },
