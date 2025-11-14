@@ -2,11 +2,11 @@ package fpt.edugen_be.dto.response;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.enums.QuestionStatus;
 import lombok.*;
 import lombok.experimental.FieldDefaults;
 
 import java.io.Serializable;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -42,9 +42,21 @@ public class QuestionResponse implements Serializable {
 
     String topicName;
 
+    Long skillId; // ID của Skill (lấy từ Passage nếu có, hoặc từ QuestionCategory nếu có)
+
+    String skillName; // Tên của Skill
+
+    Long passageId; // ID của Passage (nếu câu hỏi thuộc bài đọc)
+
+    String passageTitle; // Tiêu đề của Passage
+
+    String passageContent; // Nội dung của Passage
+
     Boolean isDeleted;
 
     Boolean isActive;
+
+    QuestionStatus status; // Trạng thái duyệt: PENDING_APPROVAL, APPROVED, REJECTED
 
     LocalDateTime createdAt;
 

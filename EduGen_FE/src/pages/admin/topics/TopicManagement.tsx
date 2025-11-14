@@ -1,11 +1,12 @@
 import { useEffect, useState, useMemo } from 'react';
-import { Plus, RefreshCcw, Edit, Trash2, X, Filter, BookOpen, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, RefreshCcw, Edit, Trash2, X, Filter, BookOpen, ChevronLeft, ChevronRight, Clock } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useTopics } from '../../../hooks/useTopics';
 import { useGrades } from '../../../hooks/useGrades';
 import { useCurriculums } from '../../../hooks/useCurriculums';
 import { LessonManagementModal } from '../../../components/feature/lesson/LessonManagementModal';
+import { PendingQuestionsModal } from '../../../components/feature/topic/PendingQuestionsModal';
 import type { TopicResponse, TopicRequest, CurriculumSemesterResponse } from '../../../types';
 
 interface TopicForm extends TopicRequest {
@@ -49,6 +50,10 @@ export const TopicManagement = () => {
   // Lesson management modal
   const [selectedTopicForLessons, setSelectedTopicForLessons] = useState<TopicResponse | null>(null);
   const [isLessonModalOpen, setIsLessonModalOpen] = useState(false);
+
+  // Pending questions modal
+  const [selectedTopicForPendingQuestions, setSelectedTopicForPendingQuestions] = useState<TopicResponse | null>(null);
+  const [isPendingQuestionsModalOpen, setIsPendingQuestionsModalOpen] = useState(false);
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1);
@@ -177,6 +182,16 @@ export const TopicManagement = () => {
   const handleCloseLessonModal = () => {
     setIsLessonModalOpen(false);
     setSelectedTopicForLessons(null);
+  };
+
+  const handleViewPendingQuestions = (topic: TopicResponse) => {
+    setSelectedTopicForPendingQuestions(topic);
+    setIsPendingQuestionsModalOpen(true);
+  };
+
+  const handleClosePendingQuestionsModal = () => {
+    setIsPendingQuestionsModalOpen(false);
+    setSelectedTopicForPendingQuestions(null);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -411,6 +426,13 @@ export const TopicManagement = () => {
                     <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                       <div className="flex justify-end gap-2">
                         <button
+                          onClick={() => handleViewPendingQuestions(topic)}
+                          className="text-amber-600 hover:text-amber-900 p-1"
+                          title="Xem câu hỏi chờ duyệt"
+                        >
+                          <Clock className="w-4 h-4" />
+                        </button>
+                        <button
                           onClick={() => handleEdit(topic)}
                           className="text-blue-600 hover:text-blue-900 p-1"
                           title="Chỉnh sửa"
@@ -632,6 +654,14 @@ export const TopicManagement = () => {
         <LessonManagementModal
           topic={selectedTopicForLessons}
           onClose={handleCloseLessonModal}
+        />
+      )}
+
+      {/* Pending Questions Modal */}
+      {isPendingQuestionsModalOpen && selectedTopicForPendingQuestions && (
+        <PendingQuestionsModal
+          topic={selectedTopicForPendingQuestions}
+          onClose={handleClosePendingQuestionsModal}
         />
       )}
     </div>

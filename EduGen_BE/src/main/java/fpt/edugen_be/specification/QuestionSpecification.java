@@ -6,6 +6,7 @@ import fpt.edugen_be.entity.Level;
 import fpt.edugen_be.entity.QuestionEntity;
 import fpt.edugen_be.entity.Topic;
 import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.enums.QuestionStatus;
 import jakarta.persistence.criteria.Join;
 import jakarta.persistence.criteria.JoinType;
 import org.springframework.data.jpa.domain.Specification;
@@ -79,6 +80,13 @@ public final class QuestionSpecification {
             return null;
         }
         return (root, query, cb) -> cb.equal(root.get("questionType"), questionType);
+    }
+
+    public static Specification<QuestionEntity> hasStatus(QuestionStatus status) {
+        if (status == null) {
+            return null;
+        }
+        return (root, query, cb) -> cb.equal(root.get("status"), status);
     }
 }
 

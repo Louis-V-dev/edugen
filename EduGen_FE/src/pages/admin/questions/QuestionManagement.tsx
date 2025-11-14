@@ -8,6 +8,7 @@ import { GenerateQuestionModal } from '../../../components/feature/question/Gene
 import { useQuestions } from '../../../hooks/useQuestions';
 import { useQuestionMetadata } from '../../../hooks/useQuestionMetadata';
 import { useGrades } from '../../../hooks/useGrades';
+import { useLessons } from '../../../hooks/useLessons';
 import type { Question, QuestionForm, QuestionFilters as FilterType } from '../../../types';
 
 export const QuestionManagement = () => {
@@ -19,6 +20,8 @@ export const QuestionManagement = () => {
     updateQuestion,
     deleteQuestion,
     restoreQuestion,
+    approveQuestion,
+    rejectQuestion,
     isLoading,
     error,
     total,
@@ -42,6 +45,11 @@ export const QuestionManagement = () => {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [filters, setFilters] = useState<FilterType>({});
   const { grades, fetchGrades, isLoading: isGradesLoading } = useGrades();
+  const {
+    lessons,
+    fetchLessons,
+    isLoading: isLessonsLoading,
+  } = useLessons();
   const [selectedGradeId, setSelectedGradeId] = useState<number | null>(null);
   const [searchKeyword, setSearchKeyword] = useState('');
 
@@ -55,6 +63,19 @@ export const QuestionManagement = () => {
       setSelectedGradeId(grades[0].gradeId);
     }
   }, [grades, selectedGradeId]);
+
+  useEffect(() => {
+    const targetGradeId =
+      selectedGradeId !== null && selectedGradeId !== undefined
+        ? selectedGradeId
+        : grades.length > 0
+        ? grades[0].gradeId
+        : null;
+
+    if (targetGradeId) {
+      fetchLessons(targetGradeId).catch((err) => console.error('Failed to load lessons', err));
+    }
+  }, [selectedGradeId, grades, fetchLessons]);
 
   useEffect(() => {
     if (!grades.length && selectedGradeId == null) {
@@ -75,6 +96,7 @@ export const QuestionManagement = () => {
       gradeId: activeGradeId,
       questionType: filters.type ? String(filters.type) : undefined,
       levelId: filters.difficulty ? Number(filters.difficulty) : undefined,
+      lessonId: filters.lessonId ? Number(filters.lessonId) : null,
     });
   }, [page, size, searchKeyword, keyword, fetchQuestions, selectedGradeId, grades, filters]);
 
@@ -97,6 +119,7 @@ export const QuestionManagement = () => {
       gradeId: selectedGradeId ?? undefined,
       questionType: filters.type ? String(filters.type) : undefined,
       levelId: filters.difficulty ? Number(filters.difficulty) : undefined,
+      lessonId: filters.lessonId ? Number(filters.lessonId) : null,
     });
   };
 
@@ -129,6 +152,42 @@ export const QuestionManagement = () => {
     }
   };
 
+  const handleApprove = async (questionId: number) => {
+    const response = await approveQuestion(questionId);
+    if (response.success) {
+      // Refresh questions list
+      fetchQuestions({
+        keyword: searchKeyword || keyword || '',
+        page: 0,
+        size,
+        gradeId: selectedGradeId ?? undefined,
+        questionType: filters.type ? String(filters.type) : undefined,
+        levelId: filters.difficulty ? Number(filters.difficulty) : undefined,
+        lessonId: filters.lessonId ? Number(filters.lessonId) : null,
+      });
+    } else {
+      alert(response.message || 'Không thể duyệt câu hỏi');
+    }
+  };
+
+  const handleReject = async (questionId: number) => {
+    const response = await rejectQuestion(questionId);
+    if (response.success) {
+      // Refresh questions list
+      fetchQuestions({
+        keyword: searchKeyword || keyword || '',
+        page: 0,
+        size,
+        gradeId: selectedGradeId ?? undefined,
+        questionType: filters.type ? String(filters.type) : undefined,
+        levelId: filters.difficulty ? Number(filters.difficulty) : undefined,
+        lessonId: filters.lessonId ? Number(filters.lessonId) : null,
+      });
+    } else {
+      alert(response.message || 'Không thể từ chối câu hỏi');
+    }
+  };
+
   const handleSubmit = async (formData: QuestionForm) => {
     setSubmitting(true);
     try {
@@ -141,6 +200,8 @@ export const QuestionManagement = () => {
         levelId: formData.levelId, // Send levelId (number) instead of level (string)
         gradeId: formData.gradeId || undefined,
         lessonId: formData.lessonId || undefined,
+        skillId: formData.skillId || undefined,
+        passageId: formData.passageId || undefined,
         creationOptionRequests: formData.options?.map((opt) => ({
           optionText: opt.optionText,
           explanationOption: opt.explanationOption || '',
@@ -185,6 +246,9 @@ export const QuestionManagement = () => {
           page: 0,
           size,
           gradeId: selectedGradeId ?? undefined,
+          questionType: filters.type ? String(filters.type) : undefined,
+          levelId: filters.difficulty ? Number(filters.difficulty) : undefined,
+          lessonId: filters.lessonId ? Number(filters.lessonId) : null,
         });
       } else {
         console.error('Failed to create/update question:', response);
@@ -197,6 +261,21 @@ export const QuestionManagement = () => {
     }
   };
 
+  const handleBulkCreateSuccess = (createdCount: number) => {
+    setIsFormOpen(false);
+    setEditingQuestion(null);
+    changePage(0);
+    fetchQuestions({
+      keyword: searchKeyword || keyword || '',
+      page: 0,
+      size,
+      gradeId: selectedGradeId ?? undefined,
+      questionType: filters.type ? String(filters.type) : undefined,
+      levelId: filters.difficulty ? Number(filters.difficulty) : undefined,
+      lessonId: filters.lessonId ? Number(filters.lessonId) : null,
+    });
+  };
+
   const handleRefresh = async () => {
     setIsRefreshing(true);
     await fetchQuestions({
@@ -204,6 +283,7 @@ export const QuestionManagement = () => {
       page,
       size,
       gradeId: selectedGradeId ?? undefined,
+      lessonId: filters.lessonId ? Number(filters.lessonId) : null,
     });
     setIsRefreshing(false);
   };
@@ -218,6 +298,7 @@ export const QuestionManagement = () => {
       gradeId: selectedGradeId ?? undefined,
       questionType: newFilters.type ? String(newFilters.type) : undefined,
       levelId: newFilters.difficulty ? Number(newFilters.difficulty) : undefined,
+      lessonId: newFilters.lessonId ? Number(newFilters.lessonId) : null,
     });
   };
 
@@ -253,6 +334,7 @@ export const QuestionManagement = () => {
               onChange={(event) => {
                 const value = event.target.value ? Number(event.target.value) : null;
                 setSelectedGradeId(value);
+                setFilters((prev) => ({ ...prev, lessonId: undefined }));
                 changePage(0);
               }}
               disabled={isGradesLoading || grades.length === 0}
@@ -297,6 +379,8 @@ export const QuestionManagement = () => {
           filters={filters}
           questionLevels={questionLevels}
           questionTypeDetails={questionTypeDetails}
+          lessons={lessons}
+          isLessonLoading={isLessonsLoading}
           onFilterChange={handleFilterChange}
           onSearch={handleSearch}
           searchKeyword={searchKeyword}
@@ -389,6 +473,9 @@ export const QuestionManagement = () => {
         questionLevels={questionLevels}
         questionTypeDetails={questionTypeDetails}
         defaultGradeId={selectedGradeId}
+        onBulkCreateSuccess={handleBulkCreateSuccess}
+        onApprove={handleApprove}
+        onReject={handleReject}
       />
 
       {/* Generate Question Modal */}

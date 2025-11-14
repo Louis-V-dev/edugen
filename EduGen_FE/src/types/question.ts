@@ -52,8 +52,14 @@ export interface Question {
   lessonName?: string;
   topicId?: number;
   topicName?: string;
+  skillId?: number;
+  skillName?: string;
+  passageId?: number;
+  passageTitle?: string;
+  passageContent?: string;
   isDeleted?: boolean;
   isActive?: boolean;
+  status?: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED'; // Trạng thái duyệt
   createdAt?: string;
   updatedAt?: string;
   options?: QuestionOption[];
@@ -67,6 +73,8 @@ export interface QuestionForm {
   levelId: number; // Changed from level string to levelId number
   gradeId?: number; // ID của Grade (optional)
   lessonId?: number; // ID của Lesson (optional)
+  skillId?: number; // ID của Skill (optional)
+  passageId?: number; // ID của Passage (optional)
   options?: Array<{
     optionText: string;
     explanationOption?: string;

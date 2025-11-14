@@ -1,0 +1,84 @@
+/* Quill Editor Styles - With Toolbar */
+
+.quill-editor-wrapper {
+  width: 100%;
+}
+
+.quill-editor-wrapper .ql-container {
+  font-size: 0.875rem;
+  line-height: 1.5;
+  border-radius: 0 0 0.375rem 0.375rem;
+  border-top: none;
+}
+
+.quill-editor-wrapper .ql-toolbar {
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem 0.375rem 0 0;
+  background-color: #f9fafb;
+  padding: 0.5rem;
+}
+
+.quill-editor-wrapper .ql-toolbar.ql-snow {
+  border: 1px solid #d1d5db;
+  border-bottom: none;
+}
+
+.quill-editor-wrapper .ql-container.ql-snow {
+  border: 1px solid #d1d5db;
+  border-top: none;
+}
+
+.quill-editor-wrapper .ql-editor {
+  min-height: 200px;
+  padding: 0.75rem;
+  color: #111827;
+  font-family: inherit;
+}
+
+.quill-editor-wrapper .ql-editor.ql-blank::before {
+  color: #9ca3af;
+  font-style: normal;
+  left: 0.75rem;
+}
+
+/* Ensure only one toolbar is visible */
+.quill-editor-wrapper .ql-toolbar {
+  display: flex !important;
+}
+
+/* Hide any duplicate toolbars - more specific selectors */
+.quill-editor-wrapper .ql-toolbar.ql-snow {
+  display: flex !important;
+}
+
+.quill-editor-wrapper .ql-toolbar + .ql-toolbar,
+.quill-editor-wrapper .ql-toolbar.ql-snow + .ql-toolbar,
+.quill-editor-wrapper .ql-toolbar.ql-snow + .ql-toolbar.ql-snow {
+  display: none !important;
+}
+
+/* Ensure wrapper only contains one toolbar */
+.quill-editor-wrapper > .ql-toolbar:not(:first-child) {
+  display: none !important;
+}
+
+/* Focus state */
+.quill-editor-wrapper:focus-within .ql-container {
+  border-color: #2563eb;
+}
+
+.quill-editor-wrapper .ql-editor:focus {
+  outline: none;
+}
+
+/* Disabled state */
+.quill-editor-wrapper .ql-disabled {
+  background-color: #f3f4f6;
+  cursor: not-allowed;
+}
+
+.quill-editor-wrapper .ql-disabled .ql-editor {
+  background-color: #f3f4f6;
+  color: #6b7280;
+}
+

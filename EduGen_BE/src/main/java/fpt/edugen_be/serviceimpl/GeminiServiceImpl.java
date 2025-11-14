@@ -15,10 +15,10 @@ import fpt.edugen_be.dto.response.gemini.GeminiOptionResponse;
 import fpt.edugen_be.dto.response.gemini.GeminiQuestionResponse;
 import fpt.edugen_be.entity.Level;
 import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.repository.LevelRepository;
 import fpt.edugen_be.service.GeminiService;
 import fpt.edugen_be.service.GradeService;
 import fpt.edugen_be.service.LessonService;
-import fpt.edugen_be.service.LevelService;
 import fpt.edugen_be.service.QuestionService;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
@@ -40,35 +40,58 @@ public class GeminiServiceImpl implements GeminiService {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final ChatClient.Builder chatClientBuilder;
     private final QuestionService questionService;
-    private final LevelService levelService;
+    private final LevelRepository levelRepository;
     private final GradeService gradeService;
     private final LessonService lessonService;
 
     @Override
     public void generateAndSaveQuestion(GenerateRequest generateRequest) {
-        // Validate và lấy Grade từ gradeId qua service
-        var gradeResponse = gradeService.getById(generateRequest.getGradeId());
-        
-        // Validate và lấy Lesson từ lessonId qua service
-        var lessonResponse = lessonService.getById(generateRequest.getLessonId());
-        
-        // Lấy Level từ difficulty
-        Level level = levelService.findLevelByName(generateRequest.getDifficulty());
-        if (level == null) {
-            throw new IllegalArgumentException(
-                    GeminiConstant.MESSAGE_LEVEL_NOT_FOUND.formatted(generateRequest.getDifficulty())
-            );
+        // Validate levelId (bắt buộc)
+        if (generateRequest.getLevelId() == null) {
+            throw new IllegalArgumentException("levelId is required");
         }
+        
+        // Validate skillId (bắt buộc)
+        if (generateRequest.getSkillId() == null) {
+            throw new IllegalArgumentException("skillId is required");
+        }
+        
+        // Lấy Level entity từ levelId
+        Level level = levelRepository.findById(generateRequest.getLevelId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "Level not found with id: " + generateRequest.getLevelId()
+                ));
 
-        // Lấy grade level (int) và lesson name (topic) từ DTO responses
-        int gradeLevel = gradeResponse.getGradeLevel();
-        String topic = lessonResponse.getLessonName();
+        // Lấy grade level (int) và lesson name (topic) từ DTO responses (nếu có)
+        int gradeLevel = 10; // Default value
+        String topic = ""; // Default value
+        
+        if (generateRequest.getGradeId() != null) {
+            var gradeResponse = gradeService.getById(generateRequest.getGradeId());
+            gradeLevel = gradeResponse.getGradeLevel();
+        }
+        
+        if (generateRequest.getLessonId() != null) {
+            var lessonResponse = lessonService.getById(generateRequest.getLessonId());
+            topic = lessonResponse.getLessonName();
+        }
 
         AtomicInteger successCount = new AtomicInteger(0);
         for (int i = 1; i <= generateRequest.getCount(); i++) {
             boolean success = retryGenerate(i, gradeLevel, topic, level.getId(), successCount, generateRequest);
             if (!success) {
                 log.warn(GeminiConstant.LOG_WARN_SKIP_AFTER_RETRIES, i, GeminiConstant.MAX_RETRIES);
+            }
+            
+            // Thêm delay giữa các câu hỏi để tránh rate limiting (trừ câu hỏi cuối cùng)
+            if (i < generateRequest.getCount()) {
+                try {
+                    Thread.sleep(GeminiConstant.DELAY_BETWEEN_QUESTIONS_MS);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    log.warn("Thread bị interrupt khi đợi delay giữa các câu hỏi");
+                    break;
+                }
             }
         }
         double percent = 100.0 * successCount.get() / generateRequest.getCount();
@@ -101,8 +124,8 @@ public class GeminiServiceImpl implements GeminiService {
                 
                 log.debug(GeminiConstant.LOG_DEBUG_PARSE_SUCCESS, index, request.getQuestionText() != null ? request.getQuestionText().length() : 0);
                 
-                // Chỉ gọi addQuestion 1 lần
-                boolean added = questionService.addQuestion(request);
+                // Chỉ gọi addQuestionFromAI 1 lần - câu hỏi từ AI sẽ có status PENDING_APPROVAL
+                boolean added = questionService.addQuestionFromAI(request);
                 
                 if (added) {
                     log.info(GeminiConstant.LOG_INFO_GENERATE_SUCCESS, index, grade, topic);
@@ -115,12 +138,43 @@ public class GeminiServiceImpl implements GeminiService {
                 log.warn(GeminiConstant.LOG_WARN_RETRY_FAILED, attempt, index, e.getMessage());
                 log.warn(GeminiConstant.LOG_WARN_EXCEPTION_DETAILS, e.getClass().getSimpleName(), e);
                 
-                if (attempt == GeminiConstant.MAX_RETRIES) {
-                    log.error(GeminiConstant.LOG_ERROR_TOTAL_FAILURE, index, GeminiConstant.MAX_RETRIES, e);
-                }
+                // Kiểm tra xem có phải lỗi rate limiting (429) không
+                boolean isRateLimitError = isRateLimitError(e);
                 
-                // Nếu không phải lần retry cuối, tiếp tục retry
-                // Nếu là lần cuối, return false
+                if (isRateLimitError) {
+                    // Nếu không phải lần retry cuối, thêm exponential backoff delay
+                    if (attempt < GeminiConstant.MAX_RETRIES) {
+                        long delayMs = calculateRateLimitDelay(attempt);
+                        long delaySeconds = delayMs / 1000;
+                        log.warn(GeminiConstant.LOG_WARN_RATE_LIMIT, index, delaySeconds);
+                        try {
+                            Thread.sleep(delayMs);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            log.warn("Thread bị interrupt khi đợi rate limit delay");
+                            return false;
+                        }
+                    } else {
+                        // Lần retry cuối cùng vẫn bị rate limit
+                        log.warn(GeminiConstant.LOG_WARN_RATE_LIMIT_SKIP, index, GeminiConstant.MAX_RETRIES);
+                        log.error(GeminiConstant.LOG_ERROR_TOTAL_FAILURE, index, GeminiConstant.MAX_RETRIES, e);
+                        return false;
+                    }
+                } else {
+                    // Lỗi khác (không phải rate limit)
+                    if (attempt == GeminiConstant.MAX_RETRIES) {
+                        log.error(GeminiConstant.LOG_ERROR_TOTAL_FAILURE, index, GeminiConstant.MAX_RETRIES, e);
+                        return false;
+                    }
+                    // Thêm delay nhỏ cho các lỗi khác (tránh spam)
+                    try {
+                        Thread.sleep(1000); // 1 giây delay cho lỗi thông thường
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        log.warn("Thread bị interrupt khi đợi delay");
+                        return false;
+                    }
+                }
             }
         }
         return false;
@@ -166,8 +220,10 @@ public class GeminiServiceImpl implements GeminiService {
                 .explanationText(response.getExplanationText().trim())
                 .imgUrl(null)
                 .levelId(levelId)
+                .skillId(generateRequest.getSkillId()) // Set skillId từ GenerateRequest (đã validate ở trên)
                 .gradeId(generateRequest.getGradeId()) // Set gradeId từ GenerateRequest (đã validate ở trên)
                 .lessonId(generateRequest.getLessonId()) // Set lessonId từ GenerateRequest (đã validate ở trên)
+                .passageId(generateRequest.getPassageId()) // Set passageId từ GenerateRequest (nếu có)
                 .creationOptionRequests(options)
                 .build();
     }
@@ -389,6 +445,32 @@ public class GeminiServiceImpl implements GeminiService {
         if (full == null) return "";
         int idx = full.toLowerCase().indexOf(GeminiConstant.EXPLANATION_WRONG_KEYWORD);
         return idx > 0 ? full.substring(0, idx).trim() : full;
+    }
+
+    /**
+     * Kiểm tra xem exception có phải là lỗi rate limiting (429) không
+     */
+    private boolean isRateLimitError(Exception e) {
+        if (e == null) return false;
+        
+        String message = e.getMessage();
+        if (message == null) return false;
+        
+        // Kiểm tra message có chứa "429" hoặc "RESOURCE_EXHAUSTED" không
+        String upperMessage = message.toUpperCase();
+        return upperMessage.contains("429") 
+            || upperMessage.contains("RESOURCE_EXHAUSTED")
+            || upperMessage.contains("RATE LIMIT")
+            || upperMessage.contains("TOO MANY REQUESTS");
+    }
+
+    /**
+     * Tính toán delay cho exponential backoff khi gặp lỗi rate limiting
+     * Delay tăng dần: 5s, 10s, 20s, 40s...
+     */
+    private long calculateRateLimitDelay(int attempt) {
+        return (long) (GeminiConstant.INITIAL_RATE_LIMIT_DELAY_MS 
+            * Math.pow(GeminiConstant.RATE_LIMIT_BACKOFF_MULTIPLIER, attempt - 1));
     }
 
 }

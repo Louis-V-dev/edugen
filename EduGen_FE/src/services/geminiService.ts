@@ -1,18 +1,48 @@
 // Gemini AI service
 
-import { apiClient } from './api';
+import axios from 'axios';
 import type { ApiResponse } from '../types/api';
 import type { GenerateQuestionRequest, GenerateQuestionResponse } from '../types/gemini';
 import { GEMINI_GENERATE } from '../constants/geminiConstant';
+import { API_BASE_URL } from '../constants/apiConstants';
+import { useAuthStore } from '../store/useAuthStore';
+
+// Tạo axios instance riêng cho Gemini với timeout dài hơn (120 giây)
+// Vì việc generate câu hỏi có thể mất nhiều thời gian do delay giữa các câu hỏi và retry logic
+const geminiApiClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 120000, // 120 giây (2 phút) - đủ cho việc tạo nhiều câu hỏi với delay
+  headers: {
+    'Content-Type': 'application/json'
+  },
+  withCredentials: true,
+  validateStatus: (status) => status < 500
+});
+
+// Request interceptor: Add access token to headers (giống apiClient)
+geminiApiClient.interceptors.request.use(
+  (config) => {
+    const token = useAuthStore.getState().getToken();
+    if (token) {
+      config.headers = config.headers ?? {};
+      config.headers.Authorization = `Bearer ${token}`;
+    }
+    return config;
+  },
+  (error) => {
+    return Promise.reject(error);
+  }
+);
 
 export const geminiService = {
   /**
    * Generate questions using AI
    * POST /api/gemini/generate
+   * Sử dụng geminiApiClient với timeout dài hơn để tránh timeout khi tạo nhiều câu hỏi
    */
   generateQuestions: async (request: GenerateQuestionRequest): Promise<GenerateQuestionResponse> => {
     try {
-      const response = await apiClient.post<ApiResponse<string>>(GEMINI_GENERATE, request);
+      const response = await geminiApiClient.post<ApiResponse<string>>(GEMINI_GENERATE, request);
 
       if (response.status >= 400) {
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);

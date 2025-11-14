@@ -14,6 +14,9 @@ interface QuestionParams {
   size?: number;
   questionType?: string;
   levelId?: number;
+  lessonId?: number | null;
+  topicId?: number;
+  status?: 'PENDING_APPROVAL' | 'APPROVED' | 'REJECTED';
 }
 
 export const useQuestions = () => {
@@ -26,6 +29,7 @@ export const useQuestions = () => {
   const [totalPages, setTotalPages] = useState(0);
   const [keyword, setKeyword] = useState('');
   const [currentGradeId, setCurrentGradeId] = useState<number | undefined>(undefined);
+  const [currentLessonId, setCurrentLessonId] = useState<number | undefined>(undefined);
 
   const fetchQuestions = useCallback(
     async (params?: QuestionParams & { gradeId?: number | null }) => {
@@ -39,6 +43,13 @@ export const useQuestions = () => {
           ? currentGradeId
           : undefined;
 
+      const lessonIdParam =
+        params?.lessonId !== undefined
+          ? params.lessonId ?? undefined
+          : currentLessonId !== undefined
+          ? currentLessonId
+          : undefined;
+
       const searchParams: SearchQuestionsParams = {
         keyword: params?.keyword ?? keyword ?? '',
         page: params?.page ?? page ?? 0,
@@ -46,6 +57,9 @@ export const useQuestions = () => {
         gradeId: gradeIdParam,
         questionType: params?.questionType,
         levelId: params?.levelId,
+        lessonId: lessonIdParam,
+        topicId: params?.topicId, // Filter theo topic nếu có
+        status: params?.status, // Filter theo status nếu có
       };
       
       console.log('Fetching questions with params:', searchParams);
@@ -72,6 +86,7 @@ export const useQuestions = () => {
         setSize(currentSize);
         setTotalPages(totalPagesCount);
         setCurrentGradeId(gradeIdParam);
+        setCurrentLessonId(lessonIdParam);
         
         if (params?.keyword !== undefined) {
           setKeyword(params.keyword);
@@ -90,7 +105,7 @@ export const useQuestions = () => {
       setIsLoading(false);
     }
   },
-    [keyword, page, size, currentGradeId],
+    [keyword, page, size, currentGradeId, currentLessonId],
   );
 
   const fetchQuestion = useCallback(async (id: number): Promise<ApiResponse<Question>> => {
@@ -150,7 +165,7 @@ export const useQuestions = () => {
     try {
       const response = await questionService.updateQuestion(id, questionData);
       if (response.data?.success) {
-        await fetchQuestions({ keyword, page, size });
+        await fetchQuestions({ keyword, page, size, lessonId: currentLessonId ?? null });
         return {
           success: true,
           data: undefined,
@@ -173,7 +188,7 @@ export const useQuestions = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [keyword, page, size, fetchQuestions]);
+  }, [keyword, page, size, fetchQuestions, currentLessonId]);
 
   const deleteQuestion = useCallback(
     async (id: number): Promise<ApiResponse<void>> => {
@@ -182,7 +197,13 @@ export const useQuestions = () => {
     try {
       const response = await questionService.deleteQuestion(id);
       if (response.data?.success) {
-        await fetchQuestions({ keyword, page, size, gradeId: currentGradeId });
+        await fetchQuestions({
+          keyword,
+          page,
+          size,
+          gradeId: currentGradeId,
+          lessonId: currentLessonId ?? null,
+        });
         return {
           success: true,
           data: undefined,
@@ -206,7 +227,7 @@ export const useQuestions = () => {
       setIsLoading(false);
     }
   },
-    [keyword, page, size, fetchQuestions, currentGradeId],
+    [keyword, page, size, fetchQuestions, currentGradeId, currentLessonId],
   );
 
   const restoreQuestion = useCallback(
@@ -216,7 +237,13 @@ export const useQuestions = () => {
     try {
       const response = await questionService.restoreQuestion(id);
       if (response.data?.success) {
-        await fetchQuestions({ keyword, page, size, gradeId: currentGradeId });
+        await fetchQuestions({
+          keyword,
+          page,
+          size,
+          gradeId: currentGradeId,
+          lessonId: currentLessonId ?? null,
+        });
         return {
           success: true,
           data: undefined,
@@ -240,7 +267,7 @@ export const useQuestions = () => {
       setIsLoading(false);
     }
   },
-    [keyword, page, size, fetchQuestions, currentGradeId],
+    [keyword, page, size, fetchQuestions, currentGradeId, currentLessonId],
   );
 
   const changePage = useCallback((newPage: number) => {
@@ -256,6 +283,74 @@ export const useQuestions = () => {
     setKeyword(searchKeyword);
     setPage(0);
   }, []);
+
+  const approveQuestion = useCallback(
+    async (id: number): Promise<ApiResponse<void>> => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await questionService.approveQuestion(id);
+      if (response.data?.success) {
+        // Không tự động refresh - để component tự quyết định khi nào refresh
+        return {
+          success: true,
+          data: undefined,
+          message: response.data.message,
+        };
+      }
+      return {
+        success: false,
+        data: undefined,
+        message: response.data?.message || 'Không thể duyệt câu hỏi',
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Đã xảy ra lỗi';
+      setError(message);
+      return {
+        success: false,
+        data: undefined,
+        message,
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  },
+    [],
+  );
+
+  const rejectQuestion = useCallback(
+    async (id: number): Promise<ApiResponse<void>> => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const response = await questionService.rejectQuestion(id);
+      if (response.data?.success) {
+        // Không tự động refresh - để component tự quyết định khi nào refresh
+        return {
+          success: true,
+          data: undefined,
+          message: response.data.message,
+        };
+      }
+      return {
+        success: false,
+        data: undefined,
+        message: response.data?.message || 'Không thể từ chối câu hỏi',
+      };
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Đã xảy ra lỗi';
+      setError(message);
+      return {
+        success: false,
+        data: undefined,
+        message,
+      };
+    } finally {
+      setIsLoading(false);
+    }
+  },
+    [],
+  );
 
   const clearError = useCallback(() => {
     setError(null);
@@ -276,6 +371,8 @@ export const useQuestions = () => {
     updateQuestion,
     deleteQuestion,
     restoreQuestion,
+    approveQuestion,
+    rejectQuestion,
     changePage,
     changeSize,
     search,

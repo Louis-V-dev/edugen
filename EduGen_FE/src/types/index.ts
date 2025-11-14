@@ -19,3 +19,4 @@ export * from './wallet';
 export * from './exam';
 export * from './classroom';
 export * from './gemini';
+export * from './passage';
