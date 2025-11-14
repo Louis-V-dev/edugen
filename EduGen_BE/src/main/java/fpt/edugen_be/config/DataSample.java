@@ -1334,16 +1334,18 @@ public class DataSample implements CommandLineRunner {
 
             if (grade10 != null) {
                 // Create MatrixPercentage for seed data
+                // Ma trận: Đọc 60%, Viết 40%
+                // Mức độ: Nhận biết 30%, Thông hiểu 40%, Vận dụng 20%, Vận dụng cao 10%
                 MatrixPercentage percentage = MatrixPercentage.builder()
-                        .percentageReading(70.0)  // 70% Đọc
-                        .percentageWriting(30.0)   // 30% Viết
-                        .percentageRecognition(20.0)  // 20% Nhận biết
-                        .percentageUnderstanding(50.0) // 50% Thông hiểu (30% TN + 20% TL)
-                        .percentageApplication(0.0)    // 0% Vận dụng
-                        .percentageHighApplication(10.0) // 10% Vận dụng cao
-                        .percentageMultipleChoice(40.0)  // 40% Trắc nghiệm
-                        .percentageEssay(60.0)          // 60% Tự luận
-                        .totalScore(10)                 // 10 điểm
+                        .percentageReading(60.0)           // 60% Đọc
+                        .percentageWriting(40.0)           // 40% Viết
+                        .percentageRecognition(30.0)       // 30% Nhận biết
+                        .percentageUnderstanding(40.0)     // 40% Thông hiểu
+                        .percentageApplication(20.0)       // 20% Vận dụng
+                        .percentageHighApplication(10.0)   // 10% Vận dụng cao
+                        .percentageBasic(70.0)             // 70% Cơ bản (tự động tính)
+                        .percentageAdvanced(30.0)          // 30% Nâng cao (tự động tính)
+                        .totalScore(10)                    // 10 điểm
                         .build();
                 
                 Matrix matrix = Matrix.builder()
@@ -1465,32 +1467,43 @@ public class DataSample implements CommandLineRunner {
             QuestionTypeEnums tuLuan = QuestionTypeEnums.ESSAY;
 
             // ========================================
-            // KĨ NĂNG ĐỌC - Tổng 70% (10 câu)
+            // PHÂN BỐ THEO MA TRẬN: 70% CƠ BẢN - 30% NÂNG CAO
             // ========================================
-            // Nhận biết TN: 4 câu (20%)
-            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, 4);
+            // 📊 70% Cơ bản = Nhận biết (30%) + Thông hiểu (40%)
+            // 🚀 30% Nâng cao = Vận dụng (20%) + Vận dụng cao (10%)
 
-            // Thông hiểu TN: 3 câu (15%)
-            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tracNghiem, 3);
+            // Tổng: 10 câu
+            // Theo Kỹ năng: Đọc 60% = 6 câu | Viết 40% = 4 câu
+            // Theo Mức độ: Nhận biết 30% = 3 câu | Thông hiểu 40% = 4 câu | Vận dụng 20% = 2 câu | Vận dụng cao 10% = 1 câu
 
-            // Thông hiểu TL: 1 câu (25%)
+            // ========================================
+            // KĨ NĂNG ĐỌC - 60% (6 câu)
+            // ========================================
+            // Nhận biết TN: 3 câu (phần Đọc)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, 3);
+
+            // Thông hiểu TL: 1 câu (phần Đọc)
             createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tuLuan, 1);
 
-            // Vận dụng TL: 1 câu (20%)
-            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDung, tuLuan, 0);
+            // Vận dụng TL: 1 câu (phần Đọc)
+            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDung, tuLuan, 1);
 
-            // Vận dụng cao TL: 1 câu (10%)
+            // Vận dụng cao TL: 1 câu (phần Đọc)
             createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDungCao, tuLuan, 1);
 
             // ========================================
-            // KĨ NĂNG VIẾT - Tổng 30% (1 câu - chọn 1 trong nhiều đề)
+            // KĨ NĂNG VIẾT - 40% (4 câu)
             // ========================================
-            // Thông hiểu TL: 1 câu (30%)
-            createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, thongHieu, tuLuan, 1);
+            // Thông hiểu TL: 3 câu (phần Viết - chọn 1*)
+            createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, thongHieu, tuLuan, 3);
 
-            log.info("Matrix details created successfully - Total: 6 details (grouped topics)");
-            log.info("Tỉ lệ %: Đọc (70%) - Nhận biết TN (20%), Thông hiểu TN (15%) + TL (25%), Vận dụng TL (0%), Vận dụng cao TL (10%)");
-            log.info("Tỉ lệ %: Viết (30%) - Thông hiểu TL (30%)");
+            // Vận dụng TL: 1 câu (phần Viết - chọn 1*)
+            createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, vanDung, tuLuan, 1);
+
+            log.info("✅ Matrix details created successfully - Total: 10 questions (Đọc 6 + Viết 4)");
+            log.info("📖 Đọc (60% = 6 câu): Nhận biết 3TN, Thông hiểu 1TL, Vận dụng 1TL, Vận dụng cao 1TL");
+            log.info("✍️ Viết (40% = 4 câu): Thông hiểu 3TL (chọn 1*), Vận dụng 1TL (chọn 1*)");
+            log.info("📊 Tổng: Nhận biết 30% (3 câu), Thông hiểu 40% (4 câu), Vận dụng 20% (2 câu), Vận dụng cao 10% (1 câu)");
         }
     }
 

@@ -25,9 +25,12 @@ public class MatrixPercentageResponse {
     private Double percentageApplication; // % Vận dụng
     private Double percentageHighApplication; // % Vận dụng cao
 
-    // Tỉ lệ % theo Loại câu hỏi (QuestionType)
-    private Double percentageMultipleChoice; // % Trắc nghiệm
-    private Double percentageEssay; // % Tự luận
+    // Tỉ lệ % theo Nhóm độ khó (Tổng hợp)
+    // 70% Cơ bản = Nhận biết (30%) + Thông hiểu (40%)
+    private Double percentageBasic; // % Cơ bản
+
+    // 30% Nâng cao = Vận dụng (20%) + Vận dụng cao (10%)
+    private Double percentageAdvanced; // % Nâng cao
 
     // Tổng điểm của đề thi
     private Integer totalScore; // Tổng điểm đề

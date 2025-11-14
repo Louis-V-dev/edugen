@@ -39,12 +39,14 @@ public class MatrixPercentage {
     @Column(name = "percentage_high_application")
     private Double percentageHighApplication; // % Vận dụng cao (ví dụ: 10.0)
 
-    // Tỉ lệ % theo Loại câu hỏi (QuestionType)
-    @Column(name = "percentage_multiple_choice")
-    private Double percentageMultipleChoice; // % Trắc nghiệm (ví dụ: 70.0)
+    // Tỉ lệ % theo Nhóm độ khó (Tổng hợp)
+    // 70% Cơ bản = Nhận biết (30%) + Thông hiểu (40%)
+    @Column(name = "percentage_basic")
+    private Double percentageBasic; // % Cơ bản (ví dụ: 70.0)
 
-    @Column(name = "percentage_essay")
-    private Double percentageEssay; // % Tự luận (ví dụ: 30.0)
+    // 30% Nâng cao = Vận dụng (20%) + Vận dụng cao (10%)
+    @Column(name = "percentage_advanced")
+    private Double percentageAdvanced; // % Nâng cao (ví dụ: 30.0)
 
     // Tổng điểm của đề thi
     @Column(name = "total_score")

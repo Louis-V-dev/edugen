@@ -82,27 +82,41 @@ export const matrixService = {
   },
 
   createMatrix: async (data: MatrixRequest): Promise<MatrixResponse> => {
-    const response = await apiClient.post<ApiResponse<MatrixResponse>>(API_BASE, data);
+    try {
+      const response = await apiClient.post<ApiResponse<MatrixResponse>>(API_BASE, data);
 
-    if (response.status >= 400) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      // Handle ApiResponse wrapper
+      const apiResponse = response.data;
+
+      if (response.status >= 400) {
+        // Extract error message from response body
+        const errorMessage = apiResponse?.message || response.statusText || `HTTP ${response.status}`;
+        throw new Error(errorMessage);
+      }
+
+      // Check if response has data
+      if (apiResponse?.data) {
+        return apiResponse.data;
+      }
+
+      // If no data but has success message, return empty object
+      if (apiResponse?.message?.includes('thành công')) {
+        console.log('✅ Matrix created successfully, will refetch list');
+        return {} as MatrixResponse;
+      }
+
+      throw new Error(apiResponse?.message || 'Không thể tạo ma trận');
+    } catch (error: any) {
+      // Handle axios error (when axios throws)
+      if (error.response?.data?.message) {
+        throw new Error(error.response.data.message);
+      }
+      // Re-throw if already an Error instance
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error(error?.message || 'Không thể tạo ma trận');
     }
-
-    // Handle ApiResponse wrapper
-    const apiResponse = response.data;
-
-    // Check if response has data
-    if (apiResponse?.data) {
-      return apiResponse.data;
-    }
-
-    // If no data but has success message, return empty object
-    if (apiResponse?.message?.includes('thành công')) {
-      console.log('✅ Matrix created successfully, will refetch list');
-      return {} as MatrixResponse;
-    }
-
-    throw new Error(apiResponse?.message || 'Không thể tạo ma trận');
   },
 
   createMatrixWithDetails: async (data: MatrixWithDetailsRequest): Promise<MatrixResponse> => {
@@ -136,27 +150,41 @@ export const matrixService = {
   },
 
   updateMatrix: async (id: number, data: MatrixRequest): Promise<MatrixResponse> => {
-    const response = await apiClient.put<ApiResponse<MatrixResponse>>(`${API_BASE}/${id}`, data);
+    try {
+      const response = await apiClient.put<ApiResponse<MatrixResponse>>(`${API_BASE}/${id}`, data);
 
-    if (response.status >= 400) {
-      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      // Handle ApiResponse wrapper
+      const apiResponse = response.data;
+
+      if (response.status >= 400) {
+        // Extract error message from response body
+        const errorMessage = apiResponse?.message || response.statusText || `HTTP ${response.status}`;
+        throw new Error(errorMessage);
+      }
+
+      // Check if response has data
+      if (apiResponse?.data) {
+        return apiResponse.data;
+      }
+
+      // If no data but has success message, return empty object
+      if (apiResponse?.message?.includes('thành công')) {
+        console.log('✅ Matrix updated successfully, will refetch list');
+        return {} as MatrixResponse;
+      }
+
+      throw new Error(apiResponse?.message || 'Không thể cập nhật ma trận');
+    } catch (error: any) {
+      // Handle axios error (when axios throws)
+      if (error.response?.data?.message) {
+        throw new Error(error.response.data.message);
+      }
+      // Re-throw if already an Error instance
+      if (error instanceof Error) {
+        throw error;
+      }
+      throw new Error(error?.message || 'Không thể cập nhật ma trận');
     }
-
-    // Handle ApiResponse wrapper
-    const apiResponse = response.data;
-
-    // Check if response has data
-    if (apiResponse?.data) {
-      return apiResponse.data;
-    }
-
-    // If no data but has success message, return empty object
-    if (apiResponse?.message?.includes('thành công')) {
-      console.log('✅ Matrix updated successfully, will refetch list');
-      return {} as MatrixResponse;
-    }
-
-    throw new Error(apiResponse?.message || 'Không thể cập nhật ma trận');
   },
 
   deleteMatrix: async (id: number): Promise<void> => {
