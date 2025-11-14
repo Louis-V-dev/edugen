@@ -38,7 +38,11 @@ const adminTheme = createTheme({
 
 const ClientLayout = () => {
   const location = useLocation();
-  const hideHeaderFooter = location.pathname === '/login' || location.pathname === '/register';
+  // Ẩn header/footer cho login, register và exam taking page
+  const hideHeaderFooter = 
+    location.pathname === '/login' || 
+    location.pathname === '/register' ||
+    location.pathname.startsWith('/exam/');
 
   return (
     <div className="min-h-screen flex flex-col">

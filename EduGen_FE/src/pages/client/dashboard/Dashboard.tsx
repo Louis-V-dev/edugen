@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
 import {
@@ -34,6 +35,7 @@ interface CalendarEvent {
 }
 
 export const ClientDashboard: React.FC = () => {
+  const navigate = useNavigate();
   const [timelineFilter, setTimelineFilter] = useState<TimelineFilter>('week');
   const [currentMonth, setCurrentMonth] = useState(new Date());
 
@@ -492,8 +494,14 @@ export const ClientDashboard: React.FC = () => {
                           size="sm"
                           className="w-full mt-3"
                           onClick={() => {
-                            // TODO: Navigate to submission page
-                            console.log('Navigate to submission:', submission.id);
+                            // Navigate to exam taking page
+                            // Tạm thời hardcode: giả sử submission.id là examId
+                            if (submission.type === 'exam') {
+                              navigate(`/exam/${submission.id}`);
+                            } else {
+                              // TODO: Handle other types (assignment, quiz)
+                              console.log('Navigate to submission:', submission.id, submission.type);
+                            }
                           }}
                         >
                           Làm bài
@@ -584,8 +592,14 @@ export const ClientDashboard: React.FC = () => {
                         <Button
                           size="sm"
                           onClick={() => {
-                            // TODO: Navigate to submission page
-                            console.log('Navigate to submission:', submission.id);
+                            // Navigate to exam taking page
+                            // Tạm thời hardcode: giả sử submission.id là examId
+                            if (submission.type === 'exam') {
+                              navigate(`/exam/${submission.id}`);
+                            } else {
+                              // TODO: Handle other types (assignment, quiz)
+                              console.log('Navigate to submission:', submission.id, submission.type);
+                            }
                           }}
                         >
                           Làm bài
