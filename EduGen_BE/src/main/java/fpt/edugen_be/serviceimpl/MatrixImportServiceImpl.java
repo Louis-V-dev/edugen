@@ -194,41 +194,80 @@ public class MatrixImportServiceImpl implements MatrixImportService {
 
         MatrixPercentage.MatrixPercentageBuilder builder = MatrixPercentage.builder();
 
-        // Parse percentage values from sheet
-        for (Row row : percentageSheet) {
-            if (row.getRowNum() < 2) continue; // Skip header rows
+        // Excel format: Row 0 = Title, Row 1 = empty, Row 2 = Headers, Row 3+ = Data
+        // Find header row first
+        int headerRow = -1;
+        for (int i = 0; i <= percentageSheet.getLastRowNum() && i < 5; i++) {
+            Row row = percentageSheet.getRow(i);
+            if (row == null) continue;
+            String firstCell = getCellValueAsString(row.getCell(0));
+            if (firstCell != null && (firstCell.contains("Loại") || firstCell.contains("Type"))) {
+                headerRow = i;
+                break;
+            }
+        }
+        
+        if (headerRow == -1) {
+            log.warn("Could not find header row in percentage sheet");
+            return null;
+        }
+
+        // Parse percentage values from sheet (start after header row)
+        for (int i = headerRow + 1; i <= percentageSheet.getLastRowNum(); i++) {
+            Row row = percentageSheet.getRow(i);
+            if (row == null) continue;
 
             String label = getCellValueAsString(row.getCell(0));
             String valueStr = getCellValueAsString(row.getCell(1));
 
-            if (label == null || valueStr == null) continue;
+            if (label == null || label.isBlank()) continue; // Skip empty rows
+            if (valueStr == null || valueStr.isBlank()) continue; // Skip rows without values
 
             try {
-                Double value = Double.parseDouble(valueStr.replace("%", "").trim());
+                // Remove % sign and parse
+                String cleanValue = valueStr.replace("%", "").trim();
+                if (cleanValue.isEmpty()) {
+                    continue; // Skip empty values only (allow 0)
+                }
+                Double value = Double.parseDouble(cleanValue);
 
-                if (label.contains("Đọc") || label.contains("Reading")) {
+                // Match labels (case-insensitive, partial match)
+                String normalizedLabel = label.trim();
+                if (normalizedLabel.equalsIgnoreCase("Đọc") || normalizedLabel.equalsIgnoreCase("Reading")) {
                     builder.percentageReading(value);
-                } else if (label.contains("Viết") || label.contains("Writing")) {
+                    log.debug("Parsed percentageReading: {}", value);
+                } else if (normalizedLabel.equalsIgnoreCase("Viết") || normalizedLabel.equalsIgnoreCase("Writing")) {
                     builder.percentageWriting(value);
-                } else if (label.contains("Nhận biết") || label.contains("Recognition")) {
+                    log.debug("Parsed percentageWriting: {}", value);
+                } else if (normalizedLabel.equalsIgnoreCase("Nhận biết") || normalizedLabel.equalsIgnoreCase("Recognition")) {
                     builder.percentageRecognition(value);
-                } else if (label.contains("Thông hiểu") || label.contains("Understanding")) {
+                    log.debug("Parsed percentageRecognition: {}", value);
+                } else if (normalizedLabel.equalsIgnoreCase("Thông hiểu") || normalizedLabel.equalsIgnoreCase("Understanding")) {
                     builder.percentageUnderstanding(value);
-                } else if (label.contains("Vận dụng") && !label.contains("cao")) {
+                    log.debug("Parsed percentageUnderstanding: {}", value);
+                } else if (normalizedLabel.equalsIgnoreCase("Vận dụng") && !normalizedLabel.toLowerCase().contains("cao")) {
                     builder.percentageApplication(value);
-                } else if (label.contains("Vận dụng cao") || label.contains("High Application")) {
+                    log.debug("Parsed percentageApplication: {}", value);
+                } else if (normalizedLabel.equalsIgnoreCase("Vận dụng cao") || normalizedLabel.equalsIgnoreCase("High Application")) {
                     builder.percentageHighApplication(value);
-                } else if (label.contains("Trắc nghiệm") || label.contains("Multiple Choice")) {
+                    log.debug("Parsed percentageHighApplication: {}", value);
+                } else if (normalizedLabel.equalsIgnoreCase("Trắc nghiệm") || normalizedLabel.equalsIgnoreCase("Multiple Choice")) {
                     builder.percentageMultipleChoice(value);
-                } else if (label.contains("Tự luận") || label.contains("Essay")) {
+                    log.debug("Parsed percentageMultipleChoice: {}", value);
+                } else if (normalizedLabel.equalsIgnoreCase("Tự luận") || normalizedLabel.equalsIgnoreCase("Essay")) {
                     builder.percentageEssay(value);
+                    log.debug("Parsed percentageEssay: {}", value);
                 }
             } catch (NumberFormatException e) {
-                log.warn("Invalid percentage value: {}", valueStr);
+                log.warn("Invalid percentage value '{}' for label '{}': {}", valueStr, label, e.getMessage());
             }
         }
 
-        return builder.build();
+        MatrixPercentage result = builder.build();
+        log.info("Parsed MatrixPercentage: Reading={}, Writing={}, Recognition={}, Understanding={}", 
+            result.getPercentageReading(), result.getPercentageWriting(),
+            result.getPercentageRecognition(), result.getPercentageUnderstanding());
+        return result;
     }
 
     private List<MatrixDetail> parseMatrixDetails(XSSFWorkbook workbook, Matrix matrix, Grade grade) {

@@ -38,11 +38,16 @@ public class ExcelGenerator {
             Sheet detailsSheet = workbook.createSheet("Chi tiết ma trận");
             createMatrixDetailsSheet(detailsSheet, matrix, titleStyle, headerStyle, dataStyle);
 
-            // Sheet 3: Percentages
-            if (matrix.getPercentage() != null) {
-                Sheet percentageSheet = workbook.createSheet("Tỷ lệ phần trăm");
-                createPercentageSheet(percentageSheet, matrix, titleStyle, headerStyle, dataStyle);
+            // Sheet 3: Percentages (always create, even if percentage is null)
+            Sheet percentageSheet = workbook.createSheet("Tỷ lệ phần trăm");
+            // Always use createPercentageSheet - it handles null values by showing "0%"
+            // If percentage object is null, create a new empty one
+            MatrixPercentageResponse percentage = matrix.getPercentage();
+            if (percentage == null) {
+                // Create empty percentage response if null
+                percentage = MatrixPercentageResponse.builder().build();
             }
+            createPercentageSheet(percentageSheet, percentage, titleStyle, headerStyle, dataStyle);
 
             workbook.write(out);
             return new ByteArrayResource(out.toByteArray());
@@ -144,6 +149,12 @@ public class ExcelGenerator {
     }
 
     private void createPercentageSheet(Sheet sheet, MatrixPercentageResponse percentage, CellStyle titleStyle, CellStyle headerStyle, CellStyle dataStyle) {
+        log.info("Creating percentage sheet - Reading: {}, Writing: {}, Recognition: {}, Understanding: {}", 
+            percentage.getPercentageReading(), 
+            percentage.getPercentageWriting(),
+            percentage.getPercentageRecognition(),
+            percentage.getPercentageUnderstanding());
+        
         int rowNum = 0;
 
         // Title
@@ -160,39 +171,52 @@ public class ExcelGenerator {
         createCell(headerRow, 0, "Loại", headerStyle);
         createCell(headerRow, 1, "Tỷ lệ (%)", headerStyle);
 
-        // Skill percentages
-        if (percentage.getPercentageReading() != null) {
-            createInfoRow(sheet, rowNum++, "Đọc", percentage.getPercentageReading().toString() + "%", dataStyle);
-        }
-        if (percentage.getPercentageWriting() != null) {
-            createInfoRow(sheet, rowNum++, "Viết", percentage.getPercentageWriting().toString() + "%", dataStyle);
-        }
+        // Skill percentages - always show all rows, use "0%" if null
+        String readingValue = (percentage.getPercentageReading() != null) 
+            ? percentage.getPercentageReading().toString() + "%" 
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Đọc", readingValue, dataStyle);
+        
+        String writingValue = (percentage.getPercentageWriting() != null) 
+            ? percentage.getPercentageWriting().toString() + "%" 
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Viết", writingValue, dataStyle);
 
         rowNum++; // Skip a row
 
-        // Level percentages
-        if (percentage.getPercentageRecognition() != null) {
-            createInfoRow(sheet, rowNum++, "Nhận biết", percentage.getPercentageRecognition().toString() + "%", dataStyle);
-        }
-        if (percentage.getPercentageUnderstanding() != null) {
-            createInfoRow(sheet, rowNum++, "Thông hiểu", percentage.getPercentageUnderstanding().toString() + "%", dataStyle);
-        }
-        if (percentage.getPercentageApplication() != null) {
-            createInfoRow(sheet, rowNum++, "Vận dụng", percentage.getPercentageApplication().toString() + "%", dataStyle);
-        }
-        if (percentage.getPercentageHighApplication() != null) {
-            createInfoRow(sheet, rowNum++, "Vận dụng cao", percentage.getPercentageHighApplication().toString() + "%", dataStyle);
-        }
+        // Level percentages - always show all rows, use "0%" if null
+        String recognitionValue = (percentage.getPercentageRecognition() != null) 
+            ? percentage.getPercentageRecognition().toString() + "%" 
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Nhận biết", recognitionValue, dataStyle);
+        
+        String understandingValue = (percentage.getPercentageUnderstanding() != null) 
+            ? percentage.getPercentageUnderstanding().toString() + "%" 
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Thông hiểu", understandingValue, dataStyle);
+        
+        String applicationValue = (percentage.getPercentageApplication() != null) 
+            ? percentage.getPercentageApplication().toString() + "%" 
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Vận dụng", applicationValue, dataStyle);
+        
+        String highApplicationValue = (percentage.getPercentageHighApplication() != null) 
+            ? percentage.getPercentageHighApplication().toString() + "%" 
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Vận dụng cao", highApplicationValue, dataStyle);
 
         rowNum++; // Skip a row
 
-        // Question type percentages
-        if (percentage.getPercentageMultipleChoice() != null) {
-            createInfoRow(sheet, rowNum++, "Trắc nghiệm", percentage.getPercentageMultipleChoice().toString() + "%", dataStyle);
-        }
-        if (percentage.getPercentageEssay() != null) {
-            createInfoRow(sheet, rowNum++, "Tự luận", percentage.getPercentageEssay().toString() + "%", dataStyle);
-        }
+        // Question type percentages - always show all rows, use "0%" if null
+        String multipleChoiceValue = (percentage.getPercentageMultipleChoice() != null) 
+            ? percentage.getPercentageMultipleChoice().toString() + "%" 
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Trắc nghiệm", multipleChoiceValue, dataStyle);
+        
+        String essayValue = (percentage.getPercentageEssay() != null) 
+            ? percentage.getPercentageEssay().toString() + "%" 
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Tự luận", essayValue, dataStyle);
 
         // Auto-size columns
         for (int i = 0; i < 2; i++) {
@@ -248,9 +272,42 @@ public class ExcelGenerator {
         return style;
     }
 
-    // Overloaded method for percentage sheet
-    private void createPercentageSheet(Sheet sheet, MatrixResponse matrix, CellStyle titleStyle, CellStyle headerStyle, CellStyle dataStyle) {
-        createPercentageSheet(sheet, matrix.getPercentage(), titleStyle, headerStyle, dataStyle);
+    /**
+     * Create empty percentage sheet with headers only
+     */
+    private void createEmptyPercentageSheet(Sheet sheet, CellStyle titleStyle, CellStyle headerStyle) {
+        int rowNum = 0;
+
+        // Title
+        Row titleRow = sheet.createRow(rowNum++);
+        Cell titleCell = titleRow.createCell(0);
+        titleCell.setCellValue("TỶ LỆ PHẦN TRĂM");
+        titleCell.setCellStyle(titleStyle);
+        sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 1));
+
+        rowNum++; // Skip a row
+
+        // Headers
+        Row headerRow = sheet.createRow(rowNum++);
+        createCell(headerRow, 0, "Loại", headerStyle);
+        createCell(headerRow, 1, "Tỷ lệ (%)", headerStyle);
+
+        // Add empty rows for each category
+        createInfoRow(sheet, rowNum++, "Đọc", "", null);
+        createInfoRow(sheet, rowNum++, "Viết", "", null);
+        rowNum++; // Skip a row
+        createInfoRow(sheet, rowNum++, "Nhận biết", "", null);
+        createInfoRow(sheet, rowNum++, "Thông hiểu", "", null);
+        createInfoRow(sheet, rowNum++, "Vận dụng", "", null);
+        createInfoRow(sheet, rowNum++, "Vận dụng cao", "", null);
+        rowNum++; // Skip a row
+        createInfoRow(sheet, rowNum++, "Trắc nghiệm", "", null);
+        createInfoRow(sheet, rowNum++, "Tự luận", "", null);
+
+        // Auto-size columns
+        for (int i = 0; i < 2; i++) {
+            sheet.autoSizeColumn(i);
+        }
     }
 }
 

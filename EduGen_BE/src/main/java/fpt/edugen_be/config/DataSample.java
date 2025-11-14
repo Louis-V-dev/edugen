@@ -1333,16 +1333,30 @@ public class DataSample implements CommandLineRunner {
                     .orElse(null);
 
             if (grade10 != null) {
+                // Create MatrixPercentage for seed data
+                MatrixPercentage percentage = MatrixPercentage.builder()
+                        .percentageReading(70.0)  // 70% Đọc
+                        .percentageWriting(30.0)   // 30% Viết
+                        .percentageRecognition(20.0)  // 20% Nhận biết
+                        .percentageUnderstanding(50.0) // 50% Thông hiểu (30% TN + 20% TL)
+                        .percentageApplication(0.0)    // 0% Vận dụng
+                        .percentageHighApplication(10.0) // 10% Vận dụng cao
+                        .percentageMultipleChoice(40.0)  // 40% Trắc nghiệm
+                        .percentageEssay(60.0)          // 60% Tự luận
+                        .totalScore(10)                 // 10 điểm
+                        .build();
+                
                 Matrix matrix = Matrix.builder()
                         .grade(grade10)
                         .name("Ma trận đề kiểm tra định kỳ môn Ngữ văn lớp 10 - Học kỳ 1")
                         .totalQuestions(10)
+                        .percentage(percentage)
                         .build();
                 matrix.setAssessmentType(AssessmentType.MIDTERM);
                 matrix.setDeleted(false);
                 matrix.setActive(true);
                 matrixRepository.save(matrix);
-                log.info("Matrix created for Grade 10");
+                log.info("Matrix created for Grade 10 with percentage data");
             }
         }
     }

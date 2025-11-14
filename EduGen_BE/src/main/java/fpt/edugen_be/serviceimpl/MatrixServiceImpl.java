@@ -306,6 +306,21 @@ public class MatrixServiceImpl implements MatrixService {
                 }
             });
         }
+        // Log percentage for debugging
+        if (matrix.getPercentage() != null) {
+            log.info("Matrix {} has percentage object: Reading={}, Writing={}, Recognition={}, Understanding={}, Application={}, HighApplication={}, MultipleChoice={}, Essay={}", 
+                id, 
+                matrix.getPercentage().getPercentageReading(),
+                matrix.getPercentage().getPercentageWriting(),
+                matrix.getPercentage().getPercentageRecognition(),
+                matrix.getPercentage().getPercentageUnderstanding(),
+                matrix.getPercentage().getPercentageApplication(),
+                matrix.getPercentage().getPercentageHighApplication(),
+                matrix.getPercentage().getPercentageMultipleChoice(),
+                matrix.getPercentage().getPercentageEssay());
+        } else {
+            log.warn("Matrix {} has no percentage object (null)", id);
+        }
         return matrix;
     }
 
@@ -496,10 +511,11 @@ public class MatrixServiceImpl implements MatrixService {
      */
     private MatrixPercentageResponse toResponsePercentage(MatrixPercentage entity) {
         if (entity == null) {
+            log.warn("MatrixPercentage entity is null, returning null response");
             return null;
         }
 
-        return MatrixPercentageResponse.builder()
+        MatrixPercentageResponse response = MatrixPercentageResponse.builder()
                 .percentageReading(entity.getPercentageReading())
                 .percentageWriting(entity.getPercentageWriting())
                 .percentageRecognition(entity.getPercentageRecognition())
@@ -510,6 +526,14 @@ public class MatrixServiceImpl implements MatrixService {
                 .percentageEssay(entity.getPercentageEssay())
                 .totalScore(entity.getTotalScore())
                 .build();
+        
+        log.debug("Converted MatrixPercentage to Response: Reading={}, Writing={}, Recognition={}, Understanding={}", 
+            response.getPercentageReading(), 
+            response.getPercentageWriting(),
+            response.getPercentageRecognition(),
+            response.getPercentageUnderstanding());
+        
+        return response;
     }
 
     @Override
