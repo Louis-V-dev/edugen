@@ -3,6 +3,7 @@ package fpt.edugen_be.serviceimpl;
 import fpt.edugen_be.constant.AccountConstant;
 import fpt.edugen_be.constant.WalletConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.AccountUpdateRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
 import fpt.edugen_be.entity.Account;
@@ -20,6 +21,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -80,7 +82,7 @@ public class AccountServiceImpl implements AccountService {
     }
 
     @Override
-    public AccountResponse updateAccount(Long id, AccountRequest request) {
+    public AccountResponse updateAccount(Long id, AccountUpdateRequest request) {
         Account account = getAccountEntityById(id);
 
         Role role = roleService.findByRoleName(request.getRoleName());
@@ -200,6 +202,41 @@ public class AccountServiceImpl implements AccountService {
         return toResponse(updatedAccount);
     }
 
+    @Override
+    @Transactional
+    public void updateCurrentAccountPassword(String currentPassword, String newPassword) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        
+        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails userDetails)) {
+            log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
+            throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+        }
+
+        Account account = userDetails.getAccount();
+        
+        if (account == null) {
+            log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
+            throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+        }
+
+        // Verify current password
+        if (!passwordEncoder.matches(currentPassword, account.getPassword())) {
+            log.warn("Invalid current password for account: {}", account.getId());
+            throw new BadCredentialsException("Mật khẩu hiện tại không đúng");
+        }
+
+        // Check if new password is same as current password
+        if (passwordEncoder.matches(newPassword, account.getPassword())) {
+            log.warn("New password is same as current password for account: {}", account.getId());
+            throw new IllegalArgumentException("Mật khẩu mới phải khác mật khẩu hiện tại");
+        }
+
+        // Update password
+        account.setPassword(passwordEncoder.encode(newPassword));
+        accountRepository.save(account);
+        log.info("Updated password for account: {}", account.getId());
+    }
+
 
 
     private Account toEntity(AccountRequest request, Role role) {
@@ -232,7 +269,7 @@ public class AccountServiceImpl implements AccountService {
                 .build();
     }
 
-    private void updateEntity(AccountRequest request, Account account, Role role) {
+    private void updateEntity(AccountUpdateRequest request, Account account, Role role) {
         account.setUsername(request.getUsername());
         if (request.getPassword() != null && !request.getPassword().isEmpty()) {
             account.setPassword(passwordEncoder.encode(request.getPassword()));

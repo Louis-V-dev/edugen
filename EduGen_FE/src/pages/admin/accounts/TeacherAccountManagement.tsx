@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Plus, RefreshCcw, Edit, Trash2, User, X } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { useTeachers, useAccounts } from '../../../hooks/useAccounts';
-import type { AccountRequest, AccountResponse } from '../../../types/account';
+import type { AccountRequest, AccountUpdateRequest, AccountResponse } from '../../../types/account';
 import { notify } from '../../../components/common/Toast';
 
 interface TeacherForm {
@@ -84,12 +84,14 @@ export const TeacherAccountManagement = () => {
       return;
     }
 
-    if (!formData.password.trim()) {
+    // Chỉ bắt buộc mật khẩu khi tạo mới
+    if (formMode === 'create' && !formData.password.trim()) {
       notify.error('Vui lòng nhập mật khẩu');
       return;
     }
 
-    if (formData.password.length < 6) {
+    // Chỉ validate độ dài mật khẩu nếu có nhập
+    if (formData.password.trim() && formData.password.length < 6) {
       notify.error('Mật khẩu phải có ít nhất 6 ký tự');
       return;
     }
@@ -112,12 +114,15 @@ export const TeacherAccountManagement = () => {
           await fetchTeachers();
         }
       } else if (editingTeacher) {
-        const request: AccountRequest = {
+        const request: AccountUpdateRequest = {
           username: formData.username.trim(),
-          password: formData.password || '',
           email: formData.email.trim(),
           roleName: 'TEACHER',
         };
+        // Chỉ thêm password nếu có nhập
+        if (formData.password.trim()) {
+          request.password = formData.password.trim();
+        }
         await updateAccount(editingTeacher.id, request);
         notify.success('Cập nhật tài khoản thành công!', { autoClose: 2000 });
         setIsFormOpen(false);

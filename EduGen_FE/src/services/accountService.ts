@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../constants/apiConstants';
-import type { AccountResponse, AccountRequest, StudentRequest } from '../types/account';
+import type { AccountResponse, AccountRequest, AccountUpdateRequest, StudentRequest, ChangePasswordRequest } from '../types/account';
 import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
@@ -38,7 +38,7 @@ export const accountService = {
     }
   },
 
-  updateAccount: async (id: string, data: AccountRequest): Promise<AccountResponse> => {
+  updateAccount: async (id: string, data: AccountUpdateRequest): Promise<AccountResponse> => {
     const response = await apiClient.put<ApiResponse<AccountResponse>>(`${API_BASE}/${id}`, data);
     if (response.status >= 400) {
       throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);
@@ -111,6 +111,16 @@ export const accountService = {
       return response.data.data;
     }
     throw new Error(response.data?.message || 'Không thể cập nhật email');
+  },
+
+  updateCurrentUserPassword: async (data: ChangePasswordRequest): Promise<void> => {
+    const response = await apiClient.put<ApiResponse<void>>(`${API_BASE}/me/password`, data);
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);
+    }
+    if (!response.data?.success) {
+      throw new Error(response.data?.message || 'Không thể đổi mật khẩu');
+    }
   },
 };
 

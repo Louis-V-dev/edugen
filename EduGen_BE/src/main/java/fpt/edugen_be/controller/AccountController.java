@@ -3,6 +3,8 @@ package fpt.edugen_be.controller;
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.AccountConstant;
 import fpt.edugen_be.dto.request.AccountRequest;
+import fpt.edugen_be.dto.request.AccountUpdateRequest;
+import fpt.edugen_be.dto.request.ChangePasswordRequest;
 import fpt.edugen_be.dto.request.StudentRequest;
 import fpt.edugen_be.dto.request.UpdateEmailRequest;
 import fpt.edugen_be.dto.response.AccountResponse;
@@ -53,10 +55,10 @@ public class AccountController {
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Cập nhật tài khoản", 
-               description = "Cập nhật thông tin tài khoản. Quyền truy cập: Admin, Teacher")
+               description = "Cập nhật thông tin tài khoản. Password là optional - chỉ cập nhật nếu được cung cấp. Quyền truy cập: Admin, Teacher")
     public ResponseEntity<ApiResponse<AccountResponse>> updateAccount(
             @PathVariable Long id,
-            @Valid @RequestBody AccountRequest request) {
+            @Valid @RequestBody AccountUpdateRequest request) {
         AccountResponse account = accountService.updateAccount(id, request);
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_UPDATE_ACCOUNT, account));
     }
@@ -117,6 +119,22 @@ public class AccountController {
             @Valid @RequestBody UpdateEmailRequest request) {
         AccountResponse account = accountService.updateCurrentAccountEmail(request.getEmail());
         return ResponseEntity.ok(ApiResponse.success(AccountConstant.MESSAGE_SUCCESS_UPDATE_ACCOUNT, account));
+    }
+
+    @PutMapping("/me/password")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Đổi mật khẩu của tài khoản hiện tại", 
+               description = "Đổi mật khẩu của user đang đăng nhập. Yêu cầu mật khẩu hiện tại và mật khẩu mới. Quyền truy cập: Tất cả user đã đăng nhập")
+    public ResponseEntity<ApiResponse<Void>> updateCurrentAccountPassword(
+            @Valid @RequestBody ChangePasswordRequest request) {
+        // Validate new password and confirm password match
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Mật khẩu mới và xác nhận mật khẩu không khớp"));
+        }
+        
+        accountService.updateCurrentAccountPassword(request.getCurrentPassword(), request.getNewPassword());
+        return ResponseEntity.ok(ApiResponse.success("Đổi mật khẩu thành công"));
     }
 
 }
