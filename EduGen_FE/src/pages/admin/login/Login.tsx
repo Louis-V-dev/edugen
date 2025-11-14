@@ -41,24 +41,24 @@ export const LoginPage: React.FC = () => {
           <div className="absolute bottom-20 right-20 w-96 h-96 bg-white rounded-full blur-3xl"></div>
           <div className="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 w-80 h-80 bg-white rounded-full blur-3xl"></div>
         </div>
-        <div className="relative z-10 flex flex-col justify-center items-center px-12 text-white">
+        <div className="relative z-10 flex flex-col justify-center items-center px-12 text-white text-center">
           <div className="mb-8">
-            <div className="flex items-center space-x-3 mb-6">
+            <div className="flex flex-col items-center space-y-3 mb-6">
               <div className="p-3 bg-white rounded-xl shadow-lg">
                 <BookOpen className="h-8 w-8 text-primary-600" />
               </div>
-              <div>
+              <div className="flex flex-col items-center">
                 <span className="text-3xl font-bold">EduGen</span>
                 <div className="mt-1">
-                  <span className="text-sm bg-white/20 px-3 py-1 rounded-full">ADMIN PANEL</span>
+                  <span className="text-sm bg-white/20 px-3 py-1 rounded-full">BẢNG ĐIỀU KHIỂN</span>
                 </div>
               </div>
             </div>
           </div>
           <h1 className="text-5xl font-bold mb-4">
-            Welcome Back! 👋
+            Chào mừng trở lại!
           </h1>
-          <p className="text-lg text-white/90 max-w-md text-center">
+          <p className="text-lg text-white/90 max-w-md">
             Quản lý hệ thống EduGen một cách chuyên nghiệp và hiệu quả
           </p>
         </div>
@@ -73,8 +73,8 @@ export const LoginPage: React.FC = () => {
               <div className="inline-flex items-center justify-center w-14 h-14 bg-primary-600 rounded-xl mb-4">
                 <Shield className="h-7 w-7 text-white" />
               </div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-1">Admin Login</h2>
-              <p className="text-sm text-gray-600">Sign in to your admin account</p>
+              <h2 className="text-2xl font-bold text-gray-900 mb-1">Đăng nhập quản trị</h2>
+              <p className="text-sm text-gray-600">Đăng nhập vào tài khoản quản trị của bạn</p>
             </div>
 
             {/* Form */}
@@ -88,7 +88,7 @@ export const LoginPage: React.FC = () => {
                   <Input
                     {...field}
                     label="Email"
-                    placeholder="staff@gmail.com"
+                    placeholder="Nhập email của bạn"
                     disabled={isLoading}
                     error={errors.username?.message}
                     leftIcon={<User className="h-5 w-5 text-gray-400" />}
@@ -105,8 +105,8 @@ export const LoginPage: React.FC = () => {
                   <Input
                     {...field}
                     type={showPassword ? 'text' : 'password'}
-                    label="Password"
-                    placeholder="••••••"
+                    label="Mật khẩu"
+                    placeholder="Nhập mật khẩu"
                     disabled={isLoading}
                     error={errors.password?.message}
                     leftIcon={<Lock className="h-5 w-5 text-gray-400" />}
@@ -137,7 +137,7 @@ export const LoginPage: React.FC = () => {
                   loading={isLoading}
                 >
                   <LogIn className="mr-2 h-5 w-5" />
-                  Sign In
+                  Đăng nhập
                 </Button>
               </div>
 
@@ -157,7 +157,7 @@ export const LoginPage: React.FC = () => {
                   <div className="w-full border-t border-gray-200"></div>
                 </div>
                 <div className="relative flex justify-center text-sm">
-                  <span className="px-4 bg-white text-gray-500">OR</span>
+                  <span className="px-4 bg-white text-gray-500">HOẶC</span>
                 </div>
               </div>
 
@@ -169,7 +169,7 @@ export const LoginPage: React.FC = () => {
                   className="w-full flex items-center justify-center px-4 py-3 border border-gray-300 rounded-lg bg-white text-gray-700 hover:bg-gray-50 transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2"
                 >
                   <User className="h-5 w-5 mr-2 text-gray-500" />
-                  Login as Customer
+                  Đăng nhập như khách hàng
                 </button>
               </div>
             </form>

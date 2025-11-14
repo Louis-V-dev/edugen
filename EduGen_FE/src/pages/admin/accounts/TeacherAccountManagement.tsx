@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
-import { Plus, RefreshCcw, Edit, Trash2, User, X } from 'lucide-react';
+import { useEffect, useState, useMemo } from 'react';
+import { Plus, RefreshCcw, Edit, Trash2, User, X, RotateCcw, Search } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
+import { Input } from '../../../components/common/Input';
 import { useTeachers, useAccounts } from '../../../hooks/useAccounts';
 import type { AccountRequest, AccountUpdateRequest, AccountResponse } from '../../../types/account';
 import { notify } from '../../../components/common/Toast';
@@ -20,12 +21,14 @@ export const TeacherAccountManagement = () => {
     clearError,
   } = useTeachers();
 
-  const { createAccount, updateAccount, deleteAccount } = useAccounts();
+  const { createAccount, updateAccount, deleteAccount, restoreAccount } = useAccounts();
 
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingTeacher, setEditingTeacher] = useState<AccountResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [showDeletedOnly, setShowDeletedOnly] = useState(false);
+  const [searchKeyword, setSearchKeyword] = useState('');
   const [formData, setFormData] = useState<TeacherForm>({
     username: '',
     password: '',
@@ -71,6 +74,46 @@ export const TeacherAccountManagement = () => {
     }
   };
 
+  const handleRestore = async (id: string) => {
+    const teacherToRestore = teachers.find(t => t.id === id);
+    const teacherName = teacherToRestore?.username || 'tài khoản này';
+    
+    if (window.confirm(`Bạn có chắc chắn muốn khôi phục tài khoản "${teacherName}"?`)) {
+      try {
+        await restoreAccount(id);
+        notify.success('Khôi phục tài khoản thành công!', { autoClose: 2000 });
+        await fetchTeachers();
+      } catch (err) {
+        console.error('Error restoring teacher:', err);
+        const errorMessage = err instanceof Error ? err.message : 'Không thể khôi phục tài khoản';
+        notify.error(errorMessage);
+      }
+    }
+  };
+
+  // Filter teachers based on showDeletedOnly and search keyword
+  const filteredTeachers = useMemo(() => {
+    let filtered = teachers.filter(teacher => 
+      showDeletedOnly ? teacher.deleted : !teacher.deleted
+    );
+
+    // Filter by search keyword (username or email)
+    if (searchKeyword.trim()) {
+      const keyword = searchKeyword.trim().toLowerCase();
+      filtered = filtered.filter(
+        (teacher) =>
+          teacher.username.toLowerCase().includes(keyword) ||
+          teacher.email.toLowerCase().includes(keyword)
+      );
+    }
+
+    return filtered;
+  }, [teachers, showDeletedOnly, searchKeyword]);
+
+  const handleSearch = (keyword: string) => {
+    setSearchKeyword(keyword);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -105,14 +148,12 @@ export const TeacherAccountManagement = () => {
           email: formData.email.trim(),
           roleName: 'TEACHER',
         };
-        const success = await createAccount(request);
-        if (success) {
-          notify.success('Tạo tài khoản giáo viên thành công!', { autoClose: 2000 });
-          setIsFormOpen(false);
-          setEditingTeacher(null);
-          setFormData({ username: '', password: '', email: '' });
-          await fetchTeachers();
-        }
+        await createAccount(request);
+        notify.success('Tạo tài khoản giáo viên thành công!', { autoClose: 2000 });
+        setIsFormOpen(false);
+        setEditingTeacher(null);
+        setFormData({ username: '', password: '', email: '' });
+        await fetchTeachers();
       } else if (editingTeacher) {
         const request: AccountUpdateRequest = {
           username: formData.username.trim(),
@@ -200,16 +241,47 @@ export const TeacherAccountManagement = () => {
         </div>
       </div>
 
+      {/* Search and Filter */}
+      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200 space-y-4">
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+          <Input
+            type="text"
+            placeholder="Tìm kiếm theo tên đăng nhập hoặc email..."
+            value={searchKeyword}
+            onChange={(e) => handleSearch(e.target.value)}
+            className="pl-10"
+          />
+        </div>
+        <div className="flex items-center gap-4">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showDeletedOnly}
+              onChange={(e) => setShowDeletedOnly(e.target.checked)}
+              className="rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+            />
+            <span className="text-sm text-gray-700">Chỉ hiển thị giáo viên đã xóa</span>
+          </label>
+        </div>
+      </div>
+
       <div className="bg-white rounded-lg shadow-sm border border-gray-200">
         {isLoading ? (
           <div className="p-8 text-center text-gray-500">
             <div className="animate-pulse">Đang tải...</div>
           </div>
-        ) : teachers.length === 0 ? (
+        ) : filteredTeachers.length === 0 ? (
           <div className="p-12 text-center text-gray-500">
             <User className="h-12 w-12 mx-auto mb-4 text-gray-400" />
-            <p className="text-lg font-medium mb-2">Chưa có giáo viên nào</p>
-            <p className="text-sm">Sử dụng "Tạo tài khoản" để thêm giáo viên mới</p>
+            <p className="text-lg font-medium mb-2">
+              {showDeletedOnly ? 'Không có giáo viên nào đã xóa' : 'Chưa có giáo viên nào'}
+            </p>
+            <p className="text-sm">
+              {showDeletedOnly 
+                ? 'Tất cả giáo viên đang hoạt động.' 
+                : 'Sử dụng "Tạo tài khoản" để thêm giáo viên mới'}
+            </p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -234,9 +306,7 @@ export const TeacherAccountManagement = () => {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {teachers
-                  .filter(t => !t.deleted)
-                  .map((teacher, index) => (
+                {filteredTeachers.map((teacher, index) => (
                     <tr key={teacher.id} className="hover:bg-gray-50">
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                         {index + 1}
@@ -248,30 +318,50 @@ export const TeacherAccountManagement = () => {
                         {teacher.email}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
-                          Hoạt động
-                        </span>
+                        {teacher.deleted ? (
+                          <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                            Đã xóa
+                          </span>
+                        ) : (
+                          <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                            Hoạt động
+                          </span>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleEdit(teacher)}
-                            className="text-blue-600 hover:text-blue-700"
-                            title="Chỉnh sửa"
-                          >
-                            <Edit className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleDelete(teacher.id)}
-                            className="text-red-600 hover:text-red-700"
-                            title="Xóa"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                          {teacher.deleted ? (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRestore(teacher.id)}
+                              className="text-green-600 hover:text-green-700"
+                              title="Khôi phục"
+                            >
+                              <RotateCcw className="h-4 w-4" />
+                            </Button>
+                          ) : (
+                            <>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleEdit(teacher)}
+                                className="text-blue-600 hover:text-blue-700"
+                                title="Chỉnh sửa"
+                              >
+                                <Edit className="h-4 w-4" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => handleDelete(teacher.id)}
+                                className="text-red-600 hover:text-red-700"
+                                title="Xóa"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </>
+                          )}
                         </div>
                       </td>
                     </tr>
