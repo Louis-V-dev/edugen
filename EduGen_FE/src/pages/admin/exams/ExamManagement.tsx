@@ -1,18 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Plus, RefreshCcw, ClipboardList, Timer, Hash, Target, Eye } from 'lucide-react';
 import { examService } from '../../../services/examService';
 import type { ExamResponseDto } from '../../../types';
-import { ExamFormModal } from '../../../components/feature/exam/ExamFormModal';
 import { ExamDetailsDrawer } from '../../../components/feature/exam/ExamDetailsDrawer';
 import { Button } from '../../../components/common/Button';
 import { getAssessmentTypeLabel } from '../../../constants/assessmentTypes';
 
 export const ExamManagement: React.FC = () => {
+  const navigate = useNavigate();
   const [exams, setExams] = useState<ExamResponseDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [selectedExamId, setSelectedExamId] = useState<number | null>(null);
   const [isDetailOpen, setIsDetailOpen] = useState(false);
 
@@ -37,11 +37,6 @@ export const ExamManagement: React.FC = () => {
 
   const handleRefresh = async () => {
     setIsRefreshing(true);
-    await fetchExams();
-  };
-
-  const handleCreated = async () => {
-    setIsModalOpen(false);
     await fetchExams();
   };
 
@@ -102,7 +97,7 @@ export const ExamManagement: React.FC = () => {
             Làm mới
           </Button>
           <Button
-            onClick={() => setIsModalOpen(true)}
+            onClick={() => navigate('/admin/exams/create')}
             className="flex items-center gap-2"
           >
             <Plus className="h-4 w-4" />
@@ -191,7 +186,7 @@ export const ExamManagement: React.FC = () => {
               Bắt đầu bằng cách tạo đề thi mới từ một ma trận hiện có.
             </p>
             <div className="mt-6">
-              <Button onClick={() => setIsModalOpen(true)} className="flex items-center gap-2">
+              <Button onClick={() => navigate('/admin/exams/create')} className="flex items-center gap-2">
                 <Plus className="h-4 w-4" />
                 Tạo đề thi đầu tiên
               </Button>
@@ -301,11 +296,6 @@ export const ExamManagement: React.FC = () => {
         )}
       </div>
 
-      <ExamFormModal
-        open={isModalOpen}
-        onClose={() => setIsModalOpen(false)}
-        onCreated={handleCreated}
-      />
       <ExamDetailsDrawer
         examId={selectedExamId}
         open={isDetailOpen}

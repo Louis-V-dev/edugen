@@ -60,5 +60,14 @@ public class ExamRequirement extends BaseEntity {
     @OneToMany(mappedBy = "requirement", fetch = FetchType.LAZY, cascade = CascadeType.ALL)
     @Builder.Default
     private List<ExamQuestion> examQuestions = new ArrayList<>();
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "exam_requirement_lesson",
+            joinColumns = @JoinColumn(name = "exam_requirement_id"),
+            inverseJoinColumns = @JoinColumn(name = "lesson_id")
+    )
+    @Builder.Default
+    private List<Lesson> lessons = new ArrayList<>();
 }
 

@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import lombok.experimental.SuperBuilder;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -57,6 +58,30 @@ public class Exam extends BaseEntity {
 
     @Column(name = "total_points")
     private Integer totalPoints; // Tổng điểm của đề thi
+
+    @Column(name = "access_password", length = 128)
+    private String password; // Mật khẩu truy cập đề thi (nếu có)
+
+    @Column(name = "start_time")
+    private LocalDateTime startTime; // Thời gian bắt đầu mở đề
+
+    @Column(name = "end_time")
+    private LocalDateTime endTime; // Thời gian kết thúc hoặc đóng đề
+
+    @Column(name = "is_always_open")
+    private Boolean alwaysOpen; // Đề thi mở xuyên suốt hay theo khung giờ
+
+    @Column(name = "shuffle_questions")
+    private Boolean shuffleQuestions; // Có xáo trộn thứ tự câu hỏi hay không
+
+    @Column(name = "shuffle_answers")
+    private Boolean shuffleAnswers; // Có xáo trộn đáp án hay không
+
+    @Column(name = "allow_review_answers")
+    private Boolean allowReviewAnswers; // Cho phép xem lại đáp án sau khi nộp
+
+    @Column(name = "allow_instant_result")
+    private Boolean allowInstantResult; // Cho phép xem điểm ngay sau khi nộp
 
     @OneToMany(mappedBy = "exam", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default

@@ -31,7 +31,17 @@ public class MatrixDetailResponse {
     public static class TopicInfo {
         private Long topicId;
         private String topicName;
+        private List<LessonInfo> lessons;
+    }
+
+    @Getter
+    @Setter
+    @Builder
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class LessonInfo {
+        private Long lessonId;
+        private String lessonName;
+        private Integer lessonOrder;
     }
 }
-
-

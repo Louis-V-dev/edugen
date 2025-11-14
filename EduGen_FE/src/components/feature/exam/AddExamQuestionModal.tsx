@@ -42,21 +42,63 @@ export const AddExamQuestionModal: React.FC<AddExamQuestionModalProps> = ({
   const [pageMeta, setPageMeta] = useState({ page: 0, totalPages: 0, totalElements: 0 });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
+  const examQuestions = useMemo(
+    () => exam.examQuestions?.filter((question) => question.isDeleted !== true) ?? [],
+    [exam.examQuestions],
+  );
+
+  const requirementQuestionCounts = useMemo(() => {
+    const map = new Map<number, number>();
+    examQuestions.forEach((question) => {
+      const requirementId = question.examRequirementId ?? question.requirementId ?? null;
+      if (requirementId == null) return;
+      map.set(requirementId, (map.get(requirementId) ?? 0) + 1);
+    });
+    return map;
+  }, [examQuestions]);
+
+  const existingQuestionIds = useMemo(() => {
+    const set = new Set<number>();
+    examQuestions.forEach((question) => {
+      if (question.questionId != null) {
+        set.add(question.questionId);
+      }
+    });
+    return set;
+  }, [examQuestions]);
+
+  const summarizeRequirement = useCallback(
+    (requirement: ExamRequirementDto) => {
+      const total = requirement.requiredQuantity ?? 0;
+      const counted = requirementQuestionCounts.get(requirement.id ?? 0) ?? 0;
+      const rawDone = requirement.currentQuantity ?? counted;
+      const done = Math.max(0, Math.min(rawDone > 0 ? rawDone : counted, total));
+      const remainingExplicit = requirement.remainingQuantity;
+      const remaining = Math.max(0, Math.min(remainingExplicit ?? total - done, total));
+      const normalizedDone = remainingExplicit != null ? total - remaining : done;
+      return { total, done: normalizedDone, remaining };
+    },
+    [requirementQuestionCounts],
+  );
+
   const availableRequirements = useMemo(
     () =>
       requirements.filter((requirement) => {
-        const remaining =
-          requirement.remainingQuantity ??
-          Math.max((requirement.requiredQuantity || 0) - (requirement.currentQuantity || 0), 0);
+        const { remaining } = summarizeRequirement(requirement);
         return remaining > 0;
       }),
-    [requirements],
+    [requirements, summarizeRequirement],
   );
 
   const selectedRequirement = useMemo(() => {
     if (!selectedRequirementId) return null;
     return requirements.find((requirement) => requirement.id === selectedRequirementId) ?? null;
   }, [requirements, selectedRequirementId]);
+
+  const selectedRequirementSummary = useMemo(
+    () => (selectedRequirement ? summarizeRequirement(selectedRequirement) : null),
+    [selectedRequirement, summarizeRequirement],
+  );
 
   const examGradeId = exam.gradeId ?? exam.matrix?.gradeId ?? undefined;
 
@@ -105,7 +147,10 @@ export const AddExamQuestionModal: React.FC<AddExamQuestionModalProps> = ({
 
         if (response.data?.success && response.data.data) {
           const pageResponse = response.data.data as PageResponse<Question>;
-          setQuestions(pageResponse.data ?? []);
+          const filtered = (pageResponse.data ?? []).filter(
+            (question) => !existingQuestionIds.has(question.questionId ?? -1),
+          );
+          setQuestions(filtered);
           setPageMeta({
             page: pageResponse.page ?? page,
             totalPages: pageResponse.totalPages ?? 0,
@@ -126,7 +171,7 @@ export const AddExamQuestionModal: React.FC<AddExamQuestionModalProps> = ({
         setIsLoading(false);
       }
     },
-    [open, lesson, selectedRequirement, keyword, examGradeId],
+    [open, lesson, selectedRequirement, keyword, examGradeId, existingQuestionIds],
   );
 
   useEffect(() => {
@@ -175,22 +220,11 @@ export const AddExamQuestionModal: React.FC<AddExamQuestionModalProps> = ({
     return null;
   }
 
-  const requirementSummary = (requirement: ExamRequirementDto) => ({
-    remaining:
-      requirement.remainingQuantity ??
-      Math.max(
-        (requirement.requiredQuantity || 0) - (requirement.currentQuantity || 0),
-        0,
-      ),
-    total: requirement.requiredQuantity ?? 0,
-    done: requirement.currentQuantity ?? 0,
-  });
-
   const renderRequirementOption = (requirement: ExamRequirementDto) => {
-    const { remaining, total, done } = requirementSummary(requirement);
-    const levelLabel = requirement.levelName ?? 'Chưa rõ mức độ';
-    return `Mức độ: ${levelLabel} • ${done}/${total} câu (${remaining} còn lại)`;
-  };
+     const { remaining, total, done } = summarizeRequirement(requirement);
+     const levelLabel = requirement.levelName ?? 'Chưa rõ mức độ';
+    return `Mức độ ${levelLabel}: ${total} câu • Đã có ${done} • Còn ${remaining}`;
+   };
 
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 backdrop-blur-sm">
@@ -230,17 +264,21 @@ export const AddExamQuestionModal: React.FC<AddExamQuestionModalProps> = ({
                 </option>
               ))}
             </select>
-            {selectedRequirement && (
-              <p className="mt-2 text-xs text-gray-500">
-                Chủ đề:{' '}
-                <span className="font-medium text-gray-700">
-                  {selectedRequirement.topicName ?? 'Chưa gán chủ đề'}
-                </span>
-                {' • '}Số câu đã gán:{' '}
-                <span className="font-medium text-gray-700">
-                  {selectedRequirement.currentQuantity ?? 0}/{selectedRequirement.requiredQuantity ?? 0}
-                </span>
-              </p>
+            {selectedRequirement && selectedRequirementSummary && (
+              <div className="mt-3 grid grid-cols-3 gap-2 text-center text-xs text-gray-600">
+                <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                  <p className="font-semibold text-gray-900">Cần thêm</p>
+                  <p className="mt-1 text-sm text-gray-700">{selectedRequirementSummary.total} câu</p>
+                </div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                  <p className="font-semibold text-gray-900">Đã có</p>
+                  <p className="mt-1 text-sm text-gray-700">{selectedRequirementSummary.done} câu</p>
+                </div>
+                <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                  <p className="font-semibold text-gray-900">Còn thiếu</p>
+                  <p className="mt-1 text-sm text-gray-700">{selectedRequirementSummary.remaining} câu</p>
+                </div>
+              </div>
             )}
           </div>
           <div>
@@ -377,10 +415,8 @@ export const AddExamQuestionModal: React.FC<AddExamQuestionModalProps> = ({
 
         <div className="flex items-center justify-between border-t border-gray-200 bg-gray-50 px-6 py-3 text-right">
           <div className="text-xs text-gray-500">
-            {selectedRequirement
-              ? `Đã chọn: ${selectedRequirement.currentQuantity ?? 0}/${
-                  selectedRequirement.requiredQuantity ?? 0
-                } câu`
+            {selectedRequirementSummary
+              ? `Đã có ${selectedRequirementSummary.done} / ${selectedRequirementSummary.total} câu`
               : 'Chọn một yêu cầu để thêm câu hỏi'}
           </div>
           <Button variant="outline" onClick={onClose} className="mr-2">

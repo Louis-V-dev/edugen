@@ -337,10 +337,7 @@ public class MatrixServiceImpl implements MatrixService {
      */
     private MatrixDetailResponse toMatrixDetailResponse(MatrixDetail matrixDetail) {
         List<MatrixDetailResponse.TopicInfo> topicInfos = matrixDetail.getTopics().stream()
-                .map(topic -> MatrixDetailResponse.TopicInfo.builder()
-                        .topicId(topic.getId())
-                        .topicName(topic.getTopicName())
-                        .build())
+                .map(this::toTopicInfo)
                 .toList();
 
         return MatrixDetailResponse.builder()
@@ -356,6 +353,33 @@ public class MatrixServiceImpl implements MatrixService {
                 .skillId(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getId() : null)
                 .skillName(matrixDetail.getSkill() != null ? matrixDetail.getSkill().getDisplayName() : null)
                 .quantity(matrixDetail.getQuantity())
+                .build();
+    }
+
+    private MatrixDetailResponse.TopicInfo toTopicInfo(Topic topic) {
+        if (topic == null) {
+            return MatrixDetailResponse.TopicInfo.builder()
+                    .topicId(null)
+                    .topicName("Chưa rõ chủ đề")
+                    .lessons(List.of())
+                    .build();
+        }
+
+        List<MatrixDetailResponse.LessonInfo> lessonInfos = topic.getLessons() != null
+                ? topic.getLessons().stream()
+                .filter(lesson -> lesson != null && !lesson.isDeleted())
+                .map(lesson -> MatrixDetailResponse.LessonInfo.builder()
+                        .lessonId(lesson.getId())
+                        .lessonName(lesson.getLessonName())
+                        .lessonOrder(lesson.getLessonOrder())
+                        .build())
+                .toList()
+                : List.of();
+
+        return MatrixDetailResponse.TopicInfo.builder()
+                .topicId(topic.getId())
+                .topicName(topic.getTopicName())
+                .lessons(lessonInfos)
                 .build();
     }
 

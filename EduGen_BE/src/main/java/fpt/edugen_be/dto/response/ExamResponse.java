@@ -23,6 +23,14 @@ public class ExamResponse {
     private String description;
     private Integer durationMinutes;
     private Integer totalPoints;
+    private String password;
+    private Boolean alwaysOpen;
+    private LocalDateTime startTime;
+    private LocalDateTime endTime;
+    private Boolean shuffleQuestions;
+    private Boolean shuffleAnswers;
+    private Boolean allowReviewAnswers;
+    private Boolean allowInstantResult;
     private Boolean isDeleted;
     private Boolean isActive;
     private LocalDateTime createdAt;

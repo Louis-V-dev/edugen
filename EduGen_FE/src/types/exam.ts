@@ -1,3 +1,8 @@
+export interface ExamTopicSelectionRequest {
+  topicId: number;
+  lessonIds?: number[];
+}
+
 export interface ExamRequest {
   matrixId: number;
   gradeId?: number | null;
@@ -5,10 +10,19 @@ export interface ExamRequest {
   lessonId?: number | null;
   lessonPlanId?: number | null;
   classroomId?: number | null;
+  assessmentType?: string | null;
+  topicSelections?: ExamTopicSelectionRequest[];
   name: string;
   description?: string;
   durationMinutes: number;
-  totalPoints: number;
+  password?: string | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  alwaysOpen?: boolean | null;
+  shuffleQuestions?: boolean | null;
+  shuffleAnswers?: boolean | null;
+  allowReviewAnswers?: boolean | null;
+  allowInstantResult?: boolean | null;
 }
 
 export interface ExamRequirementDto {
@@ -26,6 +40,8 @@ export interface ExamRequirementDto {
   currentQuantity: number;
   remainingQuantity?: number | null;
   fulfilled: boolean;
+  lessonIds?: number[];
+  lessonNames?: string[];
 }
 
 export interface ExamQuestionResponseDto {
@@ -88,6 +104,14 @@ export interface ExamResponseDto {
   description?: string | null;
   durationMinutes: number;
   totalPoints: number;
+  password?: string | null;
+  alwaysOpen?: boolean | null;
+  startTime?: string | null;
+  endTime?: string | null;
+  shuffleQuestions?: boolean | null;
+  shuffleAnswers?: boolean | null;
+  allowReviewAnswers?: boolean | null;
+  allowInstantResult?: boolean | null;
   isDeleted?: boolean;
   isActive?: boolean;
   createdAt?: string;
