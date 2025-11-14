@@ -3,7 +3,6 @@ import { X, Plus, Trash2, Save, ArrowLeft, RefreshCcw } from 'lucide-react';
 import { Snackbar, Alert } from '@mui/material';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
-import { QuillEditor } from '../../common/QuillEditor';
 import type {
   Grade,
   Lesson,
@@ -98,20 +97,26 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
   });
 
   useEffect(() => {
-    setConfig({
-      skillId: initialValues?.skillId,
-      gradeId: initialValues?.gradeId ?? (defaultGradeId ?? undefined),
-      lessonId: initialValues?.lessonId ?? (defaultLessonId ?? undefined),
-      passageId: undefined,
-    });
-    setDrafts([createEmptyDraft()]);
+    if (isOpen) {
+      console.log('🔄 Modal opened, resetting config and drafts');
+      setConfig({
+        skillId: initialValues?.skillId,
+        gradeId: initialValues?.gradeId ?? (defaultGradeId ?? undefined),
+        lessonId: initialValues?.lessonId ?? (defaultLessonId ?? undefined),
+        passageId: undefined,
+      });
+      const newDraft = createEmptyDraft();
+      console.log('📝 Created new empty draft:', newDraft.localId);
+      setDrafts([newDraft]);
+    }
   }, [initialValues?.skillId, initialValues?.gradeId, initialValues?.lessonId, defaultGradeId, defaultLessonId, isOpen]);
 
+  // Fetch passages when modal opens or when grade/lesson changes
   useEffect(() => {
-    if (config.skillId) {
-      void fetchPassages(config.skillId);
+    if (isOpen) {
+      void fetchPassages();
     }
-  }, [config.skillId, fetchPassages]);
+  }, [isOpen, fetchPassages]);
 
   const selectedSkill = useMemo(
     () => skills.find((skill) => skill.id === config.skillId),
@@ -133,9 +138,28 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
     return lessons.filter((lesson) => Number(lesson.gradeId) === Number(config.gradeId));
   }, [lessons, config.gradeId]);
 
+  // Filter passages by gradeId and lessonId
+  const filteredPassages = useMemo(() => {
+    return passages.filter((passage) => {
+      // If gradeId is selected, filter by gradeId
+      if (config.gradeId && passage.gradeId) {
+        if (Number(passage.gradeId) !== Number(config.gradeId)) {
+          return false;
+        }
+      }
+      // If lessonId is selected, filter by lessonId
+      if (config.lessonId && passage.lessonId) {
+        if (Number(passage.lessonId) !== Number(config.lessonId)) {
+          return false;
+        }
+      }
+      return true;
+    });
+  }, [passages, config.gradeId, config.lessonId]);
+
   const selectedPassage = useMemo(
-    () => (config.passageId ? passages.find((passage) => passage.id === config.passageId) : undefined),
-    [passages, config.passageId],
+    () => (config.passageId ? filteredPassages.find((passage) => passage.id === config.passageId) : undefined),
+    [filteredPassages, config.passageId],
   );
 
   const gradeLabel = useMemo(() => {
@@ -166,12 +190,15 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
   }, [isWritingSkill]);
 
   const handleConfigChange = (field: keyof typeof config, value?: number) => {
-    setConfig((prev) => ({
-      ...prev,
-      [field]: value,
-      ...(field === 'gradeId' ? { lessonId: undefined } : {}),
-      ...(field === 'skillId' ? { passageId: undefined } : {}),
-    }));
+    setConfig((prev) => {
+      const newConfig = {
+        ...prev,
+        [field]: value,
+        ...(field === 'gradeId' ? { lessonId: undefined, passageId: undefined } : {}),
+        ...(field === 'lessonId' ? { passageId: undefined } : {}),
+      };
+      return newConfig;
+    });
   };
 
   const updateDraft = (
@@ -262,7 +289,9 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
   };
 
   const validateDraft = (draft: QuestionDraft) => {
-    if (!draft.questionText.trim()) {
+    // Check if there's actual content
+    const questionTextPlain = draft.questionText ? draft.questionText.trim() : '';
+    if (!questionTextPlain) {
       return 'Vui lòng nhập nội dung câu hỏi';
     }
     if (!draft.questionType) {
@@ -284,66 +313,192 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
   };
 
   const handleSaveAll = async () => {
+    console.log('🚀 handleSaveAll called');
+    console.log('Config:', config);
+    console.log('Drafts:', drafts);
+    
     if (!config.skillId) {
+      console.warn('⚠️ No skillId selected');
       showFeedback('Vui lòng chọn kỹ năng cho bộ câu hỏi này', 'warning');
       return;
     }
     if (!config.passageId) {
+      console.warn('⚠️ No passageId selected');
       showFeedback('Vui lòng chọn đoạn văn trước khi lưu', 'warning');
       return;
     }
     if (drafts.length === 0) {
+      console.warn('⚠️ No drafts');
       showFeedback('Vui lòng thêm ít nhất một câu hỏi', 'warning');
       return;
     }
 
-    for (const draft of drafts) {
+    // Filter out empty/invalid drafts before validation
+    const validDrafts = drafts.filter((draft) => {
+      const questionTextPlain = draft.questionText ? draft.questionText.trim() : '';
+      return (
+        questionTextPlain.length > 0 &&
+        (draft.questionType || isWritingSkill) &&
+        draft.levelId > 0
+      );
+    });
+
+    console.log(`📊 Total drafts: ${drafts.length}, Valid drafts: ${validDrafts.length}`);
+
+    if (validDrafts.length === 0) {
+      console.warn('⚠️ No valid drafts to submit');
+      showFeedback('Vui lòng nhập ít nhất một câu hỏi hợp lệ', 'warning');
+      return;
+    }
+
+    // Validate all valid drafts
+    for (const draft of validDrafts) {
       const errorMessage = validateDraft(draft);
       if (errorMessage) {
+        console.warn('⚠️ Validation error:', errorMessage);
         showFeedback(errorMessage, 'warning');
         return;
       }
     }
 
+    console.log('✅ Validation passed, starting submission...');
+    validDrafts.forEach((draft, index) => {
+      console.log(`📝 Valid Draft ${index + 1}:`, {
+        localId: draft.localId,
+        questionType: draft.questionType,
+        questionText: draft.questionText?.substring(0, 50) + '...',
+        levelId: draft.levelId,
+        optionsCount: draft.options?.length || 0,
+      });
+    });
+    
     setIsSubmitting(true);
     let successCount = 0;
 
     try {
-      for (const draft of drafts) {
+      for (let i = 0; i < validDrafts.length; i++) {
+        const draft = validDrafts[i];
+        console.log(`\n🔄 Processing draft ${i + 1}/${validDrafts.length} (ID: ${draft.localId})`);
+        // Validate required fields before creating payload
+        if (!config.skillId) {
+          throw new Error('Vui lòng chọn kỹ năng cho câu hỏi');
+        }
+        if (!draft.questionType && !isWritingSkill) {
+          throw new Error('Vui lòng chọn loại câu hỏi');
+        }
+        if (!draft.levelId || draft.levelId === 0) {
+          throw new Error('Vui lòng chọn mức độ cho câu hỏi');
+        }
+        // Validate questionText - check if there's actual content
+        const questionTextPlain = draft.questionText ? draft.questionText.trim() : '';
+        if (!questionTextPlain) {
+          throw new Error('Vui lòng nhập nội dung câu hỏi');
+        }
+
         const payload = {
           questionType: (isWritingSkill ? 'ESSAY' : draft.questionType).toUpperCase(),
-          questionText: draft.questionText,
-          explanationText: draft.explanationText || '',
-          imgUrl: draft.imgUrl || '',
+          questionText: draft.questionText.trim(),
+          explanationText: (draft.explanationText || '').trim(),
+          imgUrl: (draft.imgUrl || '').trim(),
           levelId: draft.levelId,
-          gradeId: config.gradeId,
-          lessonId: config.lessonId,
-          skillId: config.skillId,
-          passageId: config.passageId,
+          gradeId: config.gradeId || undefined,
+          lessonId: config.lessonId || undefined,
+          skillId: config.skillId, // Required by backend
+          passageId: config.passageId || undefined,
           creationOptionRequests: shouldShowOptions(draft)
-            ? draft.options?.map((option) => ({
-                optionText: option.optionText,
-                explanationOption: option.explanationOption || '',
-                isCorrect: option.isCorrect,
-              })) ?? []
+            ? (draft.options || [])
+                .filter((opt) => opt.optionText && opt.optionText.trim())
+                .map((option) => ({
+                  optionText: option.optionText.trim(),
+                  explanationOption: (option.explanationOption || '').trim(),
+                  isCorrect: option.isCorrect || false,
+                }))
             : [],
         };
 
-        const response = await questionService.createQuestion(payload);
-        if (!response.success) {
-          throw new Error(response.message || 'Không thể tạo câu hỏi');
+        // Log payload for debugging
+        console.log(`📦 Creating question ${i + 1}/${validDrafts.length} with payload:`, JSON.stringify(payload, null, 2));
+
+        try {
+          console.log('🔄 Attempting to create question...');
+          const response = await questionService.createQuestion(payload);
+          console.log('✅ Question creation response:', response);
+          
+          // Check response.data.success if response.data exists
+          if (response.data && !response.data.success) {
+            const errorMessage = response.data.message || 'Không thể tạo câu hỏi';
+            console.error('❌ API returned error in response.data:', errorMessage);
+            throw new Error(errorMessage);
+          }
+          
+          successCount += 1;
+          console.log(`✅ Successfully created question ${successCount}/${validDrafts.length}`);
+        } catch (createError: any) {
+          console.error('❌ Error creating question:', createError);
+          console.error('Error type:', typeof createError);
+          console.error('Error instanceof Error:', createError instanceof Error);
+          console.error('Error details:', {
+            message: createError?.message,
+            response: createError?.response,
+            responseData: createError?.response?.data,
+            status: createError?.response?.status,
+            statusText: createError?.response?.statusText,
+            stack: createError?.stack,
+          });
+          
+          // Re-throw with more context
+          const errorMessage = createError?.message || 
+                              createError?.response?.data?.message || 
+                              createError?.response?.data?.error ||
+                              'Không thể tạo câu hỏi';
+          throw new Error(errorMessage);
         }
-        successCount += 1;
       }
 
       showFeedback(`Đã tạo thành công ${successCount} câu hỏi cho bài đọc này`, 'success');
       onBulkCreateSuccess?.(successCount);
       onClose();
     } catch (error) {
-      console.error('Bulk create error:', error);
-      const message = error instanceof Error ? error.message : 'Không thể tạo câu hỏi';
+      console.error('❌ Bulk create error caught:', error);
+      console.error('Error type:', typeof error);
+      console.error('Error instanceof Error:', error instanceof Error);
+      console.error('Error name:', (error as any)?.name);
+      console.error('Error constructor:', (error as any)?.constructor?.name);
+      
+      let message = 'Không thể tạo câu hỏi';
+      
+      if (error instanceof Error) {
+        message = error.message;
+        console.error('✅ Error is instance of Error');
+        console.error('Error message:', error.message);
+        console.error('Error stack:', error.stack);
+      } else if (typeof error === 'object' && error !== null) {
+        // Handle API error response
+        const apiError = error as any;
+        console.error('✅ Error is object');
+        console.error('API Error object:', apiError);
+        console.error('API Error response:', apiError.response);
+        console.error('API Error response data:', apiError.response?.data);
+        console.error('API Error response status:', apiError.response?.status);
+        
+        if (apiError.response?.data?.message) {
+          message = apiError.response.data.message;
+        } else if (apiError.response?.data?.error) {
+          message = apiError.response.data.error;
+        } else if (apiError.message) {
+          message = apiError.message;
+        } else if (apiError.response?.statusText) {
+          message = `Lỗi ${apiError.response.status}: ${apiError.response.statusText}`;
+        }
+      } else {
+        console.error('⚠️ Error is not Error instance or object:', error);
+        message = String(error) || 'Không thể tạo câu hỏi';
+      }
+      
+      console.error('📢 Final error message to display:', message);
       showFeedback(message, 'error');
     } finally {
+      console.log('🏁 handleSaveAll finished, setting isSubmitting to false');
       setIsSubmitting(false);
     }
   };
@@ -475,16 +630,18 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                       handleConfigChange('passageId', event.target.value ? Number(event.target.value) : undefined)
                     }
                     className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
-                    disabled={!config.skillId || isPassagesLoading}
+                    disabled={isPassagesLoading}
                   >
                     <option value="">
-                      {!config.skillId
-                        ? 'Chọn kỹ năng trước'
-                        : isPassagesLoading
-                        ? 'Đang tải...'
+                      {isPassagesLoading 
+                        ? 'Đang tải...' 
+                        : filteredPassages.length === 0
+                        ? (config.gradeId || config.lessonId) 
+                          ? 'Không có đoạn văn phù hợp' 
+                          : 'Chọn đoạn văn'
                         : 'Chọn đoạn văn'}
                     </option>
-                    {passages.map((passage) => (
+                    {filteredPassages.map((passage) => (
                       <option key={passage.id} value={passage.id}>
                         {passage.title || `Đoạn văn #${passage.id}`}
                       </option>
@@ -494,8 +651,8 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => config.skillId && fetchPassages(config.skillId)}
-                    disabled={!config.skillId || isPassagesLoading}
+                    onClick={() => fetchPassages()}
+                    disabled={isPassagesLoading}
                   >
                     <RefreshCcw className="h-4 w-4" />
                   </Button>
@@ -621,11 +778,12 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                     <label className="block text-sm font-medium text-gray-700 mb-1">
                       Nội dung câu hỏi <span className="text-red-500">*</span>
                     </label>
-                    <QuillEditor
+                    <textarea
                       value={draft.questionText}
-                      onChange={(value) => updateDraft(draft.localId, 'questionText', value)}
+                      onChange={(event) => updateDraft(draft.localId, 'questionText', event.target.value)}
                       placeholder="Nhập nội dung câu hỏi..."
-                      height={180}
+                      className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 min-h-[120px]"
+                      required
                     />
                   </div>
 

@@ -1,7 +1,6 @@
 import { useEffect, useState, useMemo } from 'react';
 import { X, Plus, Trash2, Save, CheckCircle2, XCircle } from 'lucide-react';
 import { Snackbar, Alert, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
-import { QuillEditor } from '../../common/QuillEditor';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
 import { ImageUpload } from '../../common/ImageUpload';
@@ -146,11 +145,6 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     return exists ? passages : [...passages, fallbackPassage];
   }, [passages, fallbackPassage]);
 
-  const shouldUseRichEditor = useMemo(() => {
-    if (isWritingSkill) return true;
-    if (isReadingSkill && formData.questionType === 'ESSAY') return true;
-    return false;
-  }, [isWritingSkill, isReadingSkill, formData.questionType]);
 
   const shouldShowOptions = useMemo(() => {
     const requiresOptions = selectedQuestionTypeDetail?.requiresOptions ?? false;
@@ -160,11 +154,6 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     return true;
   }, [selectedQuestionTypeDetail, formData.questionType, isWritingSkill, isReadingSkill]);
 
-  useEffect(() => {
-    if (shouldUseRichEditor && formData.options && formData.options.length > 0) {
-      setFormData((prev) => ({ ...prev, options: [] }));
-    }
-  }, [shouldUseRichEditor, formData.options]);
 
   useEffect(() => {
     if (!shouldShowOptions && formData.options && formData.options.length > 0) {
@@ -175,11 +164,11 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   const isPassageMode = questionMode === 'passage';
 
   useEffect(() => {
-    if (!isOpen || !isPassageMode || !formData.skillId) {
+    if (!isOpen || !isPassageMode) {
       return;
     }
-    void fetchPassages(formData.skillId);
-  }, [isOpen, isPassageMode, formData.skillId, fetchPassages]);
+    void fetchPassages();
+  }, [isOpen, isPassageMode, fetchPassages]);
 
   useEffect(() => {
     if (!isPassageMode && formData.passageId) {
@@ -198,21 +187,42 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
       setUploadError('');
       setSelectedImageFile(null);
       if (mode === 'edit' && question) {
+        console.log('📝 Initializing form data for edit mode:');
+        console.log('📝 Full question object:', JSON.stringify(question, null, 2));
+        console.log('📝 Question properties:', {
+          questionId: question.questionId,
+          skillId: question.skillId,
+          skillIdType: typeof question.skillId,
+          skillName: question.skillName,
+          gradeId: question.gradeId,
+          lessonId: question.lessonId,
+          hasSkill: 'skillId' in question,
+          questionKeys: Object.keys(question),
+        });
+        
+        const skillIdValue = question.skillId !== undefined && question.skillId !== null ? question.skillId : undefined;
+        console.log('📝 skillIdValue to set:', skillIdValue);
+        
         setFormData({
           questionType: question.questionType || '',
           questionText: question.questionText || '',
           explanationText: question.explanationText || '',
           imgUrl: question.imgUrl || '',
           levelId: question.level?.id || 0,
-          gradeId: question.gradeId || defaultGradeId || undefined,
-          lessonId: question.lessonId || defaultLessonId || undefined,
-          skillId: question.skillId || undefined,
-          passageId: question.passageId || undefined,
+          gradeId: question.gradeId ?? defaultGradeId ?? undefined,
+          lessonId: question.lessonId ?? defaultLessonId ?? undefined,
+          skillId: skillIdValue, // Use explicit variable to ensure correct value
+          passageId: question.passageId ?? undefined,
           options: question.options?.map(opt => ({
             optionText: opt.optionText || '',
             explanationOption: opt.explanationOption || '',
             isCorrect: opt.isCorrect || false,
           })) || [],
+        });
+        console.log('✅ Form data set:', {
+          skillId: skillIdValue,
+          gradeId: question.gradeId ?? defaultGradeId ?? undefined,
+          lessonId: question.lessonId ?? defaultLessonId ?? undefined,
         });
       } else {
         // Reset form for create mode
@@ -235,12 +245,25 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     }
   }, [isOpen, mode, question, defaultGradeId, defaultLessonId]);
 
+  // Ensure skillId is set when skills are loaded in edit mode
+  useEffect(() => {
+    if (mode === 'edit' && question?.skillId && formData.skillId !== question.skillId && skills.length > 0) {
+      console.log('🔄 Updating skillId after skills loaded:', {
+        questionSkillId: question.skillId,
+        currentFormSkillId: formData.skillId,
+        skillsCount: skills.length,
+      });
+      setFormData((prev) => ({
+        ...prev,
+        skillId: question.skillId ?? undefined,
+      }));
+    }
+  }, [mode, question?.skillId, skills.length, formData.skillId]);
+
   const handleSelectQuestionMode = (mode: 'standalone' | 'passage') => {
     setQuestionMode(mode);
     if (mode === 'passage') {
-      if (formData.skillId) {
-        void fetchPassages(formData.skillId);
-      }
+      void fetchPassages();
     } else {
       setFormData((prev) => ({ ...prev, passageId: undefined }));
     }
@@ -467,7 +490,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                     Kỹ năng <span className="text-red-500">*</span>
                   </label>
                   <select
-                    value={formData.skillId ?? ''}
+                    value={formData.skillId !== undefined && formData.skillId !== null ? String(formData.skillId) : ''}
                     onChange={(event) => {
                       const nextValue = event.target.value ? Number(event.target.value) : undefined;
                       handleChange('skillId', nextValue);
@@ -478,19 +501,21 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                   >
                     <option value="">{isSkillsLoading ? 'Đang tải...' : 'Chọn kỹ năng'}</option>
                     {skills.map((skill) => (
-                      <option key={skill.id} value={skill.id}>
+                      <option key={skill.id} value={String(skill.id)}>
                         {skill.displayName ?? skill.name}
                       </option>
                     ))}
                   </select>
-                  {isWritingSkill && (
-                    <p className="mt-1 text-xs text-emerald-600">
-                      Kỹ năng viết yêu cầu dạng câu hỏi <strong>Tự luận</strong> và sử dụng trình soạn thảo văn bản.
-                    </p>
-                  )}
                   {mode === 'edit' && (
                     <p className="mt-1 text-xs text-gray-500">
-                      Kỹ năng không thể thay đổi khi chỉnh sửa câu hỏi.
+                      {formData.skillId 
+                        ? `Kỹ năng hiện tại: ${skills.find(s => s.id === formData.skillId)?.displayName ?? skills.find(s => s.id === formData.skillId)?.name ?? question?.skillName ?? 'N/A'} (không thể thay đổi)`
+                        : 'Kỹ năng không thể thay đổi khi chỉnh sửa câu hỏi.'}
+                    </p>
+                  )}
+                  {isWritingSkill && mode !== 'edit' && (
+                    <p className="mt-1 text-xs text-emerald-600">
+                      Kỹ năng viết yêu cầu dạng câu hỏi <strong>Tự luận</strong> và sử dụng trình soạn thảo văn bản.
                     </p>
                   )}
                 </div>
@@ -721,22 +746,13 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
                       <label className="block text-sm font-medium text-gray-700 mb-1">
                         Nội dung câu hỏi <span className="text-red-500">*</span>
                       </label>
-                      {shouldUseRichEditor ? (
-                        <QuillEditor
-                          value={formData.questionText}
-                          onChange={(content) => handleChange('questionText', content)}
-                          placeholder="Nhập nội dung câu hỏi..."
-                          height={220}
-                        />
-                      ) : (
-                        <textarea
-                          value={formData.questionText}
-                          onChange={(e) => handleChange('questionText', e.target.value)}
-                          placeholder="Nhập nội dung câu hỏi..."
-                          className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-h-[120px]"
-                          required
-                        />
-                      )}
+                      <textarea
+                        value={formData.questionText}
+                        onChange={(e) => handleChange('questionText', e.target.value)}
+                        placeholder="Nhập nội dung câu hỏi..."
+                        className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 min-h-[120px]"
+                        required
+                      />
                     </div>
 
                     {/* Explanation Text */}

@@ -98,7 +98,13 @@ export const questionService = {
    * GET /api/questions/{id}
    */
   getQuestion: async (id: number) => {
+    console.log(`🔍 Fetching question with id: ${id}`);
     const response = await apiClient.get<ApiResponse<Question>>(`${API_BASE}/${id}`);
+    console.log('📦 getQuestion response:', response);
+    console.log('📦 response.data:', response.data);
+    console.log('📦 response.data.data:', response.data?.data);
+    console.log('📦 response.data.data.skillId:', response.data?.data?.skillId);
+    console.log('📦 response.data.data.skillName:', response.data?.data?.skillName);
     return response;
   },
 
@@ -107,8 +113,44 @@ export const questionService = {
    * POST /api/questions
    */
   createQuestion: async (data: CreateQuestionPayload) => {
-    const response = await apiClient.post<ApiResponse<void>>(API_BASE, data);
-    return response;
+    try {
+      console.log('Sending createQuestion request:', JSON.stringify(data, null, 2));
+      const response = await apiClient.post<ApiResponse<void>>(API_BASE, data);
+      console.log('createQuestion response:', response);
+      console.log('Response status:', response.status);
+      console.log('Response data:', response.data);
+      
+      // Check if response is successful (status 2xx and success flag)
+      if (response.status >= 200 && response.status < 300) {
+        // Check if response.data.success is false (API returned error)
+        if (response.data && !response.data.success) {
+          const errorMessage = response.data.message || 'Không thể tạo câu hỏi';
+          console.error('API returned error:', errorMessage);
+          const error = new Error(errorMessage) as any;
+          error.response = {
+            status: response.status,
+            data: response.data,
+          };
+          throw error;
+        }
+        return response;
+      } else {
+        // Non-2xx status code
+        const errorMessage = response.data?.message || `HTTP ${response.status}: ${response.statusText}`;
+        console.error('Non-2xx response:', response.status, errorMessage);
+        const error = new Error(errorMessage) as any;
+        error.response = {
+          status: response.status,
+          data: response.data,
+        };
+        throw error;
+      }
+    } catch (error: any) {
+      console.error('createQuestion error:', error);
+      console.error('Error response:', error.response?.data);
+      console.error('Error status:', error.response?.status);
+      throw error;
+    }
   },
 
   /**
