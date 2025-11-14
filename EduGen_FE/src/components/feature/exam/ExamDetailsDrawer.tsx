@@ -37,6 +37,21 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
   const [selectedLesson, setSelectedLesson] = useState<LessonResponse | null>(null);
   const [selectedRequirements, setSelectedRequirements] = useState<ExamRequirementDto[]>([]);
 
+  const examQuestions = useMemo(
+    () => exam?.examQuestions?.filter((question) => question.isDeleted !== true) ?? [],
+    [exam?.examQuestions],
+  );
+
+  const requirementQuestionCounts = useMemo(() => {
+    const map = new Map<number, number>();
+    examQuestions.forEach((question) => {
+      const requirementId = question.examRequirementId ?? null;
+      if (requirementId == null) return;
+      map.set(requirementId, (map.get(requirementId) ?? 0) + 1);
+    });
+    return map;
+  }, [examQuestions]);
+
   const getLevelStyle = (levelName?: string | null) => {
     const normalized = (levelName ?? '').toLowerCase();
     if (normalized.includes('nhận')) {
@@ -85,6 +100,78 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
     }
     return QUESTION_TYPE_DETAIL_MAP.get(type)?.displayName ?? type;
   };
+
+  const getSkillStyle = (skillName?: string | null) => {
+    const normalized = (skillName ?? '').toLowerCase();
+    if (normalized.includes('đọc')) {
+      return {
+        badge: 'bg-emerald-100 text-emerald-700',
+      };
+    }
+    if (normalized.includes('nghe')) {
+      return {
+        badge: 'bg-cyan-100 text-cyan-700',
+      };
+    }
+    if (normalized.includes('viết')) {
+      return {
+        badge: 'bg-indigo-100 text-indigo-700',
+      };
+    }
+    if (normalized.includes('nói') || normalized.includes('speaking')) {
+      return {
+        badge: 'bg-pink-100 text-pink-700',
+      };
+    }
+    return {
+      badge: 'bg-slate-100 text-slate-600',
+    };
+  };
+
+  const getQuestionTypeStyle = (type?: string | null) => {
+    const normalized = (type ?? '').toLowerCase();
+    if (normalized.includes('trắc')) {
+      return {
+        badge: 'bg-purple-100 text-purple-700',
+      };
+    }
+    if (normalized.includes('tự luận') || normalized.includes('essay')) {
+      return {
+        badge: 'bg-amber-100 text-amber-700',
+      };
+    }
+    if (normalized.includes('ghép đôi') || normalized.includes('matching')) {
+      return {
+        badge: 'bg-emerald-100 text-emerald-700',
+      };
+    }
+    if (normalized.includes('điền từ')) {
+      return {
+        badge: 'bg-amber-100 text-amber-700',
+      };
+    }
+    return {
+      badge: 'bg-slate-100 text-slate-600',
+    };
+  };
+
+  const statusStyles = {
+    completed: 'inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700',
+    missing:
+      'inline-flex items-center rounded-full bg-amber-100 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700',
+  } as const;
+
+  const getRequirementProgress = useCallback(
+    (requirement: ExamRequirementDto) => {
+      const total = requirement.requiredQuantity ?? 0;
+      const countedFromQuestions = requirementQuestionCounts.get(requirement.id ?? 0) ?? 0;
+      const rawCurrent = requirement.currentQuantity ?? countedFromQuestions;
+      const done = Math.max(0, Math.min(rawCurrent > 0 ? rawCurrent : countedFromQuestions, total));
+      const remaining = Math.max(total - done, 0);
+      return { total, done, remaining };
+    },
+    [requirementQuestionCounts],
+  );
 
   const loadExam = useCallback(async () => {
     if (!examId) {
@@ -139,7 +226,9 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
     if (!examGradeId) {
       return new Map<number | null, LessonResponse[]>();
     }
-    const filteredLessons = lessons.filter((lesson) => lesson.gradeId === examGradeId);
+    const filteredLessons = lessons.filter((lesson) =>
+      examGradeId ? lesson.gradeId === examGradeId : true,
+    );
     const map = new Map<number | null, LessonResponse[]>();
     filteredLessons.forEach((lesson) => {
       const key = lesson.topicId ?? null;
@@ -164,13 +253,10 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
         totals: { required: 0, current: 0, remaining: 0 },
       };
       group.requirements.push(requirement);
-      const required = requirement.requiredQuantity ?? 0;
-      const current = requirement.currentQuantity ?? 0;
-      const remaining =
-        requirement.remainingQuantity ?? Math.max(required - current, 0);
-      group.totals.required += required;
-      group.totals.current += current;
-      group.totals.remaining += remaining;
+      const progress = getRequirementProgress(requirement);
+      group.totals.required += progress.total;
+      group.totals.current += progress.done;
+      group.totals.remaining += progress.remaining;
       map.set(key, group);
     });
     return Array.from(map.values()).sort((a, b) => {
@@ -180,10 +266,8 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
     });
   }, [exam?.requirements]);
 
-  const examQuestions = useMemo(() => exam?.examQuestions ?? [], [exam]);
-
   const handleOpenAddQuestion = (lesson: LessonResponse, requirementList: ExamRequirementDto[]) => {
-    if (!exam) {
+    if (!exam || requirementList.length === 0) {
       return;
     }
     setSelectedLesson(lesson);
@@ -256,7 +340,7 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
             </div>
           ) : (
             <>
-              <section className="grid gap-4 sm:grid-cols-2">
+              <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
                   <div className="flex items-center gap-3">
                     <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-100 text-blue-600">
@@ -311,6 +395,39 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
                     </div>
                   </dl>
                 </div>
+                <div className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
+                  <p className="text-sm text-gray-500">Thiết lập truy cập</p>
+                  <dl className="mt-3 space-y-2 text-sm text-gray-700">
+                    <div className="flex justify-between">
+                      <dt>Mật khẩu truy cập</dt>
+                      <dd>{exam.password ? 'Đã thiết lập' : 'Không yêu cầu'}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Khung thời gian</dt>
+                      <dd className="text-right">
+                        {exam.alwaysOpen
+                          ? 'Mở xuyên suốt'
+                          : `${formatDateTime(exam.startTime)} → ${formatDateTime(exam.endTime)}`}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Xáo trộn câu hỏi</dt>
+                      <dd>{exam.shuffleQuestions ? 'Có' : 'Không'}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Xáo trộn đáp án</dt>
+                      <dd>{exam.shuffleAnswers ? 'Có' : 'Không'}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Xem đáp án sau khi nộp</dt>
+                      <dd>{exam.allowReviewAnswers ? 'Cho phép' : 'Không cho phép'}</dd>
+                    </div>
+                    <div className="flex justify-between">
+                      <dt>Xem điểm ngay</dt>
+                      <dd>{exam.allowInstantResult ? 'Cho phép' : 'Không cho phép'}</dd>
+                    </div>
+                  </dl>
+                </div>
               </section>
 
               <section className="mt-8 space-y-6">
@@ -343,141 +460,257 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
                   </div>
                 ) : (
                   topicGroups.map((group) => {
-                    const topicLessons = lessonsByTopic.get(group.topicId ?? null) ?? [];
-                    const availableRequirements = group.requirements.filter((requirement) => {
-                      const remaining =
-                        requirement.remainingQuantity ??
-                        Math.max(
-                          (requirement.requiredQuantity || 0) - (requirement.currentQuantity || 0),
-                          0,
-                        );
-                      return remaining > 0;
+                    const topicLessonsRaw = lessonsByTopic.get(group.topicId ?? null) ?? [];
+                    const hasRequirementWithoutLessonFilter = group.requirements.some(
+                      (requirement) => !requirement.lessonIds || requirement.lessonIds.length === 0,
+                    );
+                    const lessonIdSet = new Set<number>();
+                    group.requirements.forEach((requirement) => {
+                      (requirement.lessonIds ?? []).forEach((lessonId) => {
+                        if (typeof lessonId === 'number') {
+                          lessonIdSet.add(lessonId);
+                        }
+                      });
                     });
-                    const canAddQuestion = availableRequirements.length > 0;
+                    const configuredLessonNames = Array.from(
+                      new Set(
+                        group.requirements.flatMap((requirement) => requirement.lessonNames ?? []),
+                      ),
+                    );
+                    const topicLessons = topicLessonsRaw.filter(
+                      (lesson) =>
+                        hasRequirementWithoutLessonFilter ||
+                        lessonIdSet.size === 0 ||
+                        lessonIdSet.has(lesson.id),
+                    );
                     return (
                       <div
                         key={group.topicId ?? 'no-topic'}
-                        className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm"
+                        className="relative overflow-hidden rounded-3xl border border-emerald-100/70 bg-white/90 p-6 shadow-sm shadow-emerald-100/40 backdrop-blur"
                       >
-                        <div className="flex flex-col gap-2 border-b border-gray-100 pb-4 sm:flex-row sm:items-center sm:justify-between">
-                          <div>
-                            <h4 className="text-base font-semibold text-gray-900">
-                              Chủ đề: {group.topicName}
-                            </h4>
-                            <p className="text-xs text-gray-500">
-                              Yêu cầu {group.totals.current}/{group.totals.required} • Còn thiếu{' '}
-                              <span className="font-medium text-orange-600">
-                                {group.totals.remaining}
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-emerald-50/40 via-transparent to-sky-50/30" />
+                        <div className="relative space-y-6">
+                          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                            <div>
+                              <h4 className="text-base font-semibold text-gray-900">Chủ đề: {group.topicName}</h4>
+                              <p className="mt-1 text-xs text-gray-500">
+                                Yêu cầu {group.totals.current}/{group.totals.required} • Còn thiếu{' '}
+                                <span className="font-semibold text-orange-600">{group.totals.remaining}</span>
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap gap-2 text-xs font-medium">
+                              <span className="inline-flex items-center rounded-full bg-emerald-100 px-3 py-1 text-emerald-700">
+                                Tổng yêu cầu: {group.totals.required}
                               </span>
-                            </p>
+                              <span className="inline-flex items-center rounded-full bg-sky-100 px-3 py-1 text-sky-700">
+                                Đã hoàn thành: {group.totals.current}
+                              </span>
+                              <span
+                                className={`inline-flex items-center rounded-full px-3 py-1 ${
+                                  group.totals.remaining > 0
+                                    ? 'bg-amber-100 text-amber-700'
+                                    : 'bg-emerald-100 text-emerald-700'
+                                }`}
+                              >
+                                Còn thiếu: {group.totals.remaining}
+                              </span>
+                            </div>
                           </div>
-                          <div className="grid gap-2 text-xs sm:grid-cols-2">
-                            {group.requirements.map((requirement) => {
-                              const remaining =
-                                requirement.remainingQuantity ??
-                                Math.max(
-                                  (requirement.requiredQuantity || 0) -
-                                    (requirement.currentQuantity || 0),
-                                  0,
-                                );
-                              const style = getLevelStyle(requirement.levelName);
-                              const levelLabel = requirement.levelName ?? 'Chưa rõ mức độ';
-                              const questionTypeLabel = getQuestionTypeLabel(requirement.questionType);
-                              const done = requirement.currentQuantity ?? 0;
-                              const total = requirement.requiredQuantity ?? 0;
-                              return (
-                                <div
-                                  key={requirement.id}
-                                  className={`flex flex-col gap-2 rounded-xl border ${style.border} ${style.background} px-3 py-2 shadow-sm`}
-                                >
-                                  <div className="flex items-center justify-between gap-2">
-                                    <div>
-                                      <p className={`text-[11px] font-semibold uppercase ${style.text}`}>
-                                        Mức độ câu hỏi
-                                      </p>
-                                      <p className="text-sm font-semibold text-gray-900">{levelLabel}</p>
-                                    </div>
-                                    <span className="text-xs text-gray-600">
-                                      {done}/{total} câu
-                                    </span>
-                                  </div>
-                                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-gray-600">
-                                    <span>Loại: {questionTypeLabel}</span>
-                                    {remaining > 0 ? (
-                                      <span
-                                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${style.badge}`}
-                                      >
-                                        Còn {remaining}
-                                      </span>
-                                    ) : (
-                                      <span className="inline-flex items-center rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-700">
-                                        Đã đủ
-                                      </span>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
 
-                        <div className="mt-4 rounded-xl border border-gray-100">
-                          <table className="min-w-full divide-y divide-gray-100 text-sm text-gray-700">
-                            <thead className="bg-gray-50">
-                              <tr>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-600">
-                                  Bài học
-                                </th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-600">
-                                  Số câu đã gán
-                                </th>
-                                <th className="px-4 py-3 text-left font-semibold text-gray-600">
-                                  Hành động
-                                </th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-gray-100">
-                              {topicLessons.length === 0 ? (
-                                <tr>
-                                  <td colSpan={3} className="px-4 py-4 text-center text-sm text-gray-500">
-                                    Chưa có bài học nào thuộc chủ đề này. Vui lòng kiểm tra lại danh mục bài học.
-                                  </td>
-                                </tr>
-                              ) : (
-                                topicLessons.map((lesson) => {
-                                  const questionCount = examQuestions.filter(
-                                    (question) =>
-                                      question.lessonId === lesson.id && question.isDeleted !== true,
-                                  ).length;
-                                  return (
-                                    <tr key={lesson.id} className="hover:bg-gray-50 transition">
-                                      <td className="px-4 py-3">
-                                        <div className="font-medium text-gray-900">{lesson.lessonName}</div>
-                                        <div className="text-xs text-gray-500">
-                                          Thứ tự: {lesson.lessonOrder ?? '—'} • Tiết: {lesson.periodsAllocated ?? '—'}
-                                        </div>
-                                      </td>
-                                      <td className="px-4 py-3">
-                                        <span className="rounded-full bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-600">
-                                          {questionCount} câu
-                                        </span>
-                                      </td>
-                                      <td className="px-4 py-3">
-                                        <Button
-                                          onClick={() => handleOpenAddQuestion(lesson, group.requirements)}
-                                          disabled={!canAddQuestion}
-                                          className="flex items-center gap-2"
-                                        >
-                                          <Plus className="h-4 w-4" />
-                                          Thêm câu hỏi
-                                        </Button>
-                                      </td>
-                                    </tr>
-                                  );
-                                })
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between">
+                              <p className="text-xs font-semibold uppercase tracking-wide text-emerald-700">
+                                Yêu cầu chi tiết
+                              </p>
+                              {lessonIdSet.size > 0 && (
+                                <span className="text-[11px] text-gray-500">
+                                  Ràng buộc bài học: {configuredLessonNames.join(', ') || 'Theo chủ đề'}
+                                </span>
                               )}
-                            </tbody>
-                          </table>
+                            </div>
+                            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                              {group.requirements.map((requirement) => {
+                                const progress = getRequirementProgress(requirement);
+                                const remaining = progress.remaining;
+                                const style = getLevelStyle(requirement.levelName);
+                                const levelLabel = requirement.levelName ?? 'Chưa rõ mức độ';
+                                const questionTypeLabel = getQuestionTypeLabel(requirement.questionType);
+                                const { done, total } = progress;
+                                const lessonLabel =
+                                  requirement.lessonNames && requirement.lessonNames.length > 0
+                                    ? requirement.lessonNames.join(', ')
+                                    : 'Áp dụng toàn bộ bài học trong chủ đề';
+                                const skillStyle = getSkillStyle(requirement.skillName);
+                                const questionTypeStyle = getQuestionTypeStyle(requirement.questionType);
+                                return (
+                                  <div
+                                    key={requirement.id}
+                                    className={`relative flex flex-col gap-3 rounded-2xl border ${style.border} bg-white/95 p-4 shadow-sm ring-1 ring-inset ring-white/60`}
+                                  >
+                                    <div className="flex items-start justify-between gap-3">
+                                      <div>
+                                        <span className={`text-[11px] font-semibold uppercase ${style.text}`}>
+                                          Mức độ
+                                        </span>
+                                        <p className="mt-1 text-sm font-semibold text-gray-900">{levelLabel}</p>
+                                      </div>
+                                      <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600">
+                                        {done}/{total} câu
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2 text-[11px] text-gray-600">
+                                      {requirement.skillName ? (
+                                        <span
+                                          className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-medium ${skillStyle.badge}`}
+                                        >
+                                          {requirement.skillName}
+                                        </span>
+                                      ) : null}
+                                      <span
+                                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-medium ${questionTypeStyle.badge}`}
+                                      >
+                                        {questionTypeLabel}
+                                      </span>
+                                    </div>
+                                    <div className="text-xs text-gray-600">
+                                      <span className="font-medium text-gray-900">Bài học: </span>
+                                      {lessonLabel}
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                      {remaining > 0 ? (
+                                        <span className={statusStyles.missing}>Còn thiếu {remaining}</span>
+                                      ) : (
+                                        <span className={statusStyles.completed}>Đã đủ yêu cầu</span>
+                                      )}
+                                      <span className="text-[11px] text-gray-400">Mã yêu cầu: #{requirement.id}</span>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          <div className="space-y-3">
+                            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                              <p className="text-sm font-semibold text-gray-900">Danh sách bài học liên quan</p>
+                              <p className="text-xs text-gray-500">
+                                {topicLessons.length} bài học phù hợp với yêu cầu của chủ đề này.
+                              </p>
+                            </div>
+                            {topicLessons.length === 0 ? (
+                              <div className="rounded-2xl border border-dashed border-gray-200 bg-white/80 px-4 py-5 text-sm text-gray-500">
+                                {lessonIdSet.size > 0 ? (
+                                  <span>
+                                    Các bài học đã cấu hình cho đề thi:{' '}
+                                    <span className="font-medium text-gray-900">
+                                      {configuredLessonNames.length > 0
+                                        ? configuredLessonNames.join(', ')
+                                        : Array.from(lessonIdSet)
+                                            .map((id) => `#${id}`)
+                                            .join(', ')}
+                                    </span>
+                                    . Vui lòng kiểm tra danh sách bài học thuộc chủ đề này.
+                                  </span>
+                                ) : (
+                                  'Chưa có bài học nào thuộc chủ đề này. Vui lòng kiểm tra lại danh mục bài học.'
+                                )}
+                              </div>
+                            ) : (
+                              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                                {topicLessons.map((lesson) => {
+                                  const lessonQuestions = examQuestions.filter(
+                                    (question) => question.lessonId === lesson.id,
+                                  );
+                                  const questionCount = lessonQuestions.length;
+                                  const requirementsForLesson = group.requirements.filter((requirement) => {
+                                    const { remaining } = getRequirementProgress(requirement);
+                                    if (remaining <= 0) {
+                                      return false;
+                                    }
+                                    if (!requirement.lessonIds || requirement.lessonIds.length === 0) {
+                                      return true;
+                                    }
+                                    return requirement.lessonIds.includes(lesson.id);
+                                  });
+                                  const canAddQuestion = requirementsForLesson.length > 0;
+                                  return (
+                                    <div
+                                      key={lesson.id}
+                                      className="flex h-full flex-col justify-between rounded-2xl border border-gray-100 bg-white/95 p-4 shadow-sm"
+                                    >
+                                      <div className="space-y-3">
+                                        <div className="flex items-start justify-between gap-2">
+                                          <div>
+                                            <p className="text-sm font-semibold text-gray-900">{lesson.lessonName}</p>
+                                            <p className="text-xs text-gray-500">
+                                              Thứ tự: {lesson.lessonOrder ?? '—'} • Tiết: {lesson.periodsAllocated ?? '—'}
+                                            </p>
+                                          </div>
+                                          <span className="inline-flex items-center rounded-full bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-600">
+                                            {questionCount} câu
+                                          </span>
+                                        </div>
+                                        <div className="space-y-2">
+                                          {lessonQuestions.length === 0 ? (
+                                            <p className="text-xs text-gray-400">
+                                              Chưa có câu hỏi nào được gán cho bài học này.
+                                            </p>
+                                          ) : (
+                                            <ul className="space-y-2 text-xs text-gray-600">
+                                              {lessonQuestions.map((question) => {
+                                                const requirement = group.requirements.find(
+                                                  (item) => item.id === (question.examRequirementId ?? -1),
+                                                );
+                                                const questionTypeLabel = question.questionType
+                                                  ? QUESTION_TYPE_DETAIL_MAP.get(question.questionType)?.displayName ?? question.questionType
+                                                  : '—';
+                                                const levelLabel = question.levelName ?? question.level?.name ?? requirement?.levelName ?? '—';
+                                                return (
+                                                  <li
+                                                    key={question.id ?? `${question.questionId}-${lesson.id}`}
+                                                    className="rounded-lg border border-gray-100 bg-gray-50 px-3 py-2"
+                                                  >
+                                                    <p className="line-clamp-2 font-medium text-gray-800">
+                                                      {question.questionText}
+                                                    </p>
+                                                    <div className="mt-1 flex flex-wrap gap-2 text-[11px]">
+                                                      <span className="rounded-full bg-slate-200 px-2 py-0.5 text-slate-600">
+                                                        Mức độ: {levelLabel}
+                                                      </span>
+                                                      <span className="rounded-full bg-sky-200 px-2 py-0.5 text-sky-700">
+                                                        Loại: {questionTypeLabel}
+                                                      </span>
+                                                      {requirement ? (
+                                                        <span className="rounded-full bg-emerald-200 px-2 py-0.5 text-emerald-700">
+                                                          Yêu cầu #{requirement.id}
+                                                        </span>
+                                                      ) : null}
+                                                    </div>
+                                                  </li>
+                                                );
+                                              })}
+                                            </ul>
+                                          )}
+                                        </div>
+                                      </div>
+                                      <div className="mt-3 flex flex-col gap-2">
+                                        <Button
+                                          onClick={() => handleOpenAddQuestion(lesson, requirementsForLesson)}
+                                          disabled={!canAddQuestion}
+                                          className="flex items-center justify-center gap-2"
+                                        >
+                                          <Plus className="h-4 w-4" /> Thêm câu hỏi
+                                        </Button>
+                                        {!canAddQuestion && (
+                                          <p className="text-[11px] text-gray-400">Đã đủ số câu hỏi cho bài học này</p>
+                                        )}
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     );

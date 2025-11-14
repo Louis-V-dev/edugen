@@ -1,6 +1,7 @@
 package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.dto.request.ExamRequest;
+import fpt.edugen_be.dto.request.ExamTopicSelectionRequest;
 import fpt.edugen_be.dto.response.ExamQuestionResponse;
 import fpt.edugen_be.dto.response.ExamRequirementResponse;
 import fpt.edugen_be.dto.response.ExamResponse;
@@ -31,8 +32,14 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @Service
@@ -79,7 +86,8 @@ public class ExamServiceImpl implements ExamService {
         Exam exam = examRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Exam not found with id: " + id));
         updateEntity(request, exam);
-        populateRequirementsFromMatrix(exam, exam.getMatrix());
+        Map<Long, List<Long>> topicLessonSelections = buildTopicLessonSelections(request.getTopicSelections());
+        populateRequirementsFromMatrix(exam, exam.getMatrix(), topicLessonSelections);
         Exam updatedExam = examRepository.save(exam);
         return toResponse(updatedExam);
     }
@@ -122,12 +130,22 @@ public class ExamServiceImpl implements ExamService {
             throw new IllegalStateException("Matrix is missing assessmentType. Please set it before creating exam.");
         }
 
+        AssessmentType requestedType = null;
+        if (request.getAssessmentType() != null && !request.getAssessmentType().isBlank()) {
+            requestedType = AssessmentType.fromString(request.getAssessmentType());
+        }
+        if (requestedType != null && matrixType != requestedType) {
+            throw new IllegalArgumentException("Ma trận đã chọn không cùng loại assessmentType với yêu cầu tạo đề thi.");
+        }
+
         ensureMatrixHasConfiguredDetails(matrix);
+
+        Map<Long, List<Long>> topicLessonSelections = buildTopicLessonSelections(request.getTopicSelections());
 
         Exam exam = buildExamFromMatrix(matrix, request);
         exam.setActive(false); // Draft until questions are manually curated
         exam.getExamQuestions().clear();
-        populateRequirementsFromMatrix(exam, matrix);
+        populateRequirementsFromMatrix(exam, matrix, topicLessonSelections);
 
         Exam saved = examRepository.save(exam);
         return toResponse(saved);
@@ -154,7 +172,10 @@ public class ExamServiceImpl implements ExamService {
         String name = resolveExamName(matrix, request.getName());
         String description = request.getDescription();
         Integer duration = resolveDuration(request.getDurationMinutes());
-        Integer totalPoints = resolveTotalPoints(request.getTotalPoints(), matrix.getTotalQuestions());
+        Integer totalPoints = resolveTotalPoints(matrix.getTotalQuestions());
+        boolean alwaysOpen = resolveAlwaysOpen(request.getAlwaysOpen(), request.getStartTime(), request.getEndTime());
+        LocalDateTime startTime = resolveStartTime(request.getStartTime(), alwaysOpen);
+        LocalDateTime endTime = resolveEndTime(request.getEndTime(), alwaysOpen);
 
         Exam exam = Exam.builder()
                 .matrix(matrix)
@@ -167,6 +188,14 @@ public class ExamServiceImpl implements ExamService {
                 .description(description)
                 .durationMinutes(duration)
                 .totalPoints(totalPoints)
+                .password(resolvePassword(request.getPassword()))
+                .alwaysOpen(alwaysOpen)
+                .startTime(startTime)
+                .endTime(endTime)
+                .shuffleQuestions(Boolean.TRUE.equals(request.getShuffleQuestions()))
+                .shuffleAnswers(Boolean.TRUE.equals(request.getShuffleAnswers()))
+                .allowReviewAnswers(Boolean.TRUE.equals(request.getAllowReviewAnswers()))
+                .allowInstantResult(Boolean.TRUE.equals(request.getAllowInstantResult()))
                 .build();
 
         exam.setDeleted(false);
@@ -183,6 +212,25 @@ public class ExamServiceImpl implements ExamService {
         if (!hasDetail) {
             throw new IllegalStateException("Matrix has no question quantities configured.");
         }
+    }
+
+    private Map<Long, List<Long>> buildTopicLessonSelections(List<ExamTopicSelectionRequest> selections) {
+        if (selections == null || selections.isEmpty()) {
+            return Map.of();
+        }
+        Map<Long, List<Long>> result = new HashMap<>();
+        for (ExamTopicSelectionRequest selection : selections) {
+            if (selection == null || selection.getTopicId() == null) {
+                continue;
+            }
+            LinkedHashSet<Long> lessonIdSet = selection.getLessonIds() == null
+                    ? new LinkedHashSet<>()
+                    : selection.getLessonIds().stream()
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toCollection(LinkedHashSet::new));
+            result.put(selection.getTopicId(), new ArrayList<>(lessonIdSet));
+        }
+        return result;
     }
 
     private Grade resolveGrade(Matrix matrix, Long gradeId) {
@@ -245,17 +293,42 @@ public class ExamServiceImpl implements ExamService {
         return DEFAULT_DURATION_MINUTES;
     }
 
-    private Integer resolveTotalPoints(Integer requestedPoints, Integer matrixTotalQuestions) {
-        if (requestedPoints != null && requestedPoints >= 0) {
-            return requestedPoints;
-        }
+    private Integer resolveTotalPoints(Integer matrixTotalQuestions) {
         if (matrixTotalQuestions != null && matrixTotalQuestions > 0) {
             return matrixTotalQuestions;
         }
         return DEFAULT_TOTAL_POINTS;
     }
 
-    private void populateRequirementsFromMatrix(Exam exam, Matrix matrix) {
+    private boolean resolveAlwaysOpen(Boolean requestedAlwaysOpen, LocalDateTime requestedStart, LocalDateTime requestedEnd) {
+        if (requestedAlwaysOpen != null) {
+            return requestedAlwaysOpen;
+        }
+        return requestedStart == null && requestedEnd == null;
+    }
+
+    private LocalDateTime resolveStartTime(LocalDateTime requestedStart, boolean alwaysOpen) {
+        if (alwaysOpen) {
+            return null;
+        }
+        return requestedStart;
+    }
+
+    private LocalDateTime resolveEndTime(LocalDateTime requestedEnd, boolean alwaysOpen) {
+        if (alwaysOpen) {
+            return null;
+        }
+        return requestedEnd;
+    }
+
+    private String resolvePassword(String password) {
+        if (password == null || password.isBlank()) {
+            return null;
+        }
+        return password.trim();
+    }
+
+    private void populateRequirementsFromMatrix(Exam exam, Matrix matrix, Map<Long, List<Long>> topicLessonSelections) {
         if (exam == null || matrix == null) {
             return;
         }
@@ -271,6 +344,9 @@ public class ExamServiceImpl implements ExamService {
             return;
         }
 
+        Map<Long, List<Long>> selections = topicLessonSelections == null ? Map.of() : topicLessonSelections;
+        boolean hasTopicSelections = !selections.isEmpty();
+
         List<MatrixDetail> applicableDetails = details.stream()
                 .filter(detail -> !detail.isDeleted())
                 .filter(detail -> detail.getQuantity() != null && detail.getQuantity() > 0)
@@ -279,22 +355,103 @@ public class ExamServiceImpl implements ExamService {
 
         List<ExamRequirement> requirements = new ArrayList<>();
         for (MatrixDetail detail : applicableDetails) {
-            Topic primaryTopic = getPrimaryTopic(detail);
-            ExamRequirement requirement = ExamRequirement.builder()
-                    .exam(exam)
-                    .matrixDetail(detail)
-                    .topic(primaryTopic)
-                    .level(detail.getLevel())
-                    .questionType(detail.getQuestionType())
-                    .skill(detail.getSkill())
-                    .requiredQuantity(detail.getQuantity())
-                    .currentQuantity(0)
-                    .fulfilled(false)
-                    .build();
-            requirements.add(requirement);
+            List<Topic> detailTopics = detail.getTopics() != null
+                    ? detail.getTopics().stream()
+                    .filter(Objects::nonNull)
+                    .filter(topic -> !topic.isDeleted())
+                    .toList()
+                    : List.of();
+
+            if (hasTopicSelections) {
+                List<Topic> matchedTopics = detailTopics.stream()
+                        .filter(topic -> topic != null && topic.getId() != null && selections.containsKey(topic.getId()))
+                        .toList();
+                if (matchedTopics.isEmpty()) {
+                    continue;
+                }
+                for (Topic topic : matchedTopics) {
+                    ExamRequirement requirement = buildRequirement(exam, detail, topic);
+                    applySelectedLessons(requirement, selections.get(topic.getId()), topic);
+                    requirements.add(requirement);
+                }
+            } else {
+                Topic primaryTopic = getPrimaryTopic(detail);
+                ExamRequirement requirement = buildRequirement(exam, detail, primaryTopic);
+                requirements.add(requirement);
+            }
         }
 
         exam.getRequirements().addAll(requirements);
+    }
+
+    private ExamRequirement buildRequirement(Exam exam, MatrixDetail detail, Topic topic) {
+        ExamRequirement requirement = ExamRequirement.builder()
+                .exam(exam)
+                .matrixDetail(detail)
+                .topic(topic)
+                .level(detail.getLevel())
+                .questionType(detail.getQuestionType())
+                .skill(detail.getSkill())
+                .requiredQuantity(detail.getQuantity())
+                .currentQuantity(0)
+                .fulfilled(false)
+                .build();
+        requirement.setExamQuestions(new ArrayList<>());
+        requirement.setLessons(new ArrayList<>());
+        return requirement;
+    }
+
+    private void applySelectedLessons(ExamRequirement requirement, List<Long> lessonIds, Topic topic) {
+        if (requirement == null) {
+            return;
+        }
+        if (lessonIds == null || lessonIds.isEmpty()) {
+            if (requirement.getLessons() != null) {
+                requirement.getLessons().clear();
+            }
+            return;
+        }
+        List<Lesson> lessons = resolveLessonsForTopic(topic, lessonIds);
+        if (requirement.getLessons() == null) {
+            requirement.setLessons(new ArrayList<>());
+        } else {
+            requirement.getLessons().clear();
+        }
+        requirement.getLessons().addAll(lessons);
+    }
+
+    private List<Lesson> resolveLessonsForTopic(Topic topic, List<Long> lessonIds) {
+        if (topic == null) {
+            throw new IllegalArgumentException("Chủ đề không được để trống khi chọn bài học cho đề thi.");
+        }
+        if (lessonIds == null || lessonIds.isEmpty()) {
+            return List.of();
+        }
+        LinkedHashSet<Long> uniqueIds = lessonIds.stream()
+                .filter(Objects::nonNull)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (uniqueIds.isEmpty()) {
+            return List.of();
+        }
+        List<Lesson> lessons = lessonRepository.findAllById(uniqueIds);
+        if (lessons.size() != uniqueIds.size()) {
+            throw new IllegalArgumentException("Một số bài học đã chọn không tồn tại hoặc đã bị xóa.");
+        }
+        for (Lesson lesson : lessons) {
+            if (lesson.isDeleted()) {
+                throw new IllegalArgumentException("Bài học đã bị xóa: " + lesson.getLessonName());
+            }
+            if (lesson.getTopic() == null || lesson.getTopic().getId() == null || !lesson.getTopic().getId().equals(topic.getId())) {
+                throw new IllegalArgumentException("Bài học " + lesson.getLessonName() + " không thuộc chủ đề đã chọn.");
+            }
+        }
+        Map<Long, Integer> orderMap = new HashMap<>();
+        int index = 0;
+        for (Long id : uniqueIds) {
+            orderMap.put(id, index++);
+        }
+        lessons.sort(Comparator.comparing(lesson -> orderMap.getOrDefault(lesson.getId(), Integer.MAX_VALUE)));
+        return lessons;
     }
 
     private ExamRequirementResponse toRequirementResponse(ExamRequirement requirement) {
@@ -306,6 +463,13 @@ public class ExamServiceImpl implements ExamService {
         if (primaryTopic == null && requirement.getMatrixDetail() != null) {
             primaryTopic = getPrimaryTopic(requirement.getMatrixDetail());
         }
+
+        List<Lesson> selectedLessons = requirement.getLessons() == null
+                ? List.of()
+                : requirement.getLessons().stream()
+                .filter(Objects::nonNull)
+                .filter(lesson -> !lesson.isDeleted())
+                .toList();
 
         return ExamRequirementResponse.builder()
                 .id(requirement.getId())
@@ -322,6 +486,8 @@ public class ExamServiceImpl implements ExamService {
                 .currentQuantity(requirement.getCurrentQuantity())
                 .fulfilled(requirement.isFulfilled())
                 .remainingQuantity(calculateRemaining(requirement.getRequiredQuantity(), requirement.getCurrentQuantity()))
+                .lessonIds(selectedLessons.stream().map(Lesson::getId).toList())
+                .lessonNames(selectedLessons.stream().map(Lesson::getLessonName).toList())
                 .build();
     }
 
@@ -337,6 +503,14 @@ public class ExamServiceImpl implements ExamService {
                 .description(exam.getDescription())
                 .durationMinutes(exam.getDurationMinutes())
                 .totalPoints(exam.getTotalPoints())
+                .password(exam.getPassword())
+                .alwaysOpen(exam.getAlwaysOpen())
+                .startTime(exam.getStartTime())
+                .endTime(exam.getEndTime())
+                .shuffleQuestions(Boolean.TRUE.equals(exam.getShuffleQuestions()))
+                .shuffleAnswers(Boolean.TRUE.equals(exam.getShuffleAnswers()))
+                .allowReviewAnswers(Boolean.TRUE.equals(exam.getAllowReviewAnswers()))
+                .allowInstantResult(Boolean.TRUE.equals(exam.getAllowInstantResult()))
                 .isDeleted(exam.isDeleted())
                 .isActive(exam.isActive())
                 .createdAt(exam.getCreatedAt())
@@ -405,10 +579,7 @@ public class ExamServiceImpl implements ExamService {
                 .matrixName(detail.getMatrix() != null ? detail.getMatrix().getName() : null)
                 .topics(detail.getTopics() != null
                         ? detail.getTopics().stream()
-                        .map(topic -> MatrixDetailResponse.TopicInfo.builder()
-                                .topicId(topic.getId())
-                                .topicName(topic.getTopicName())
-                                .build())
+                        .map(this::toTopicInfo)
                         .toList()
                         : List.of())
                 .levelId(detail.getLevel() != null ? detail.getLevel().getId() : null)
@@ -419,6 +590,33 @@ public class ExamServiceImpl implements ExamService {
                 .skillId(detail.getSkill() != null ? detail.getSkill().getId() : null)
                 .skillName(detail.getSkill() != null ? detail.getSkill().getDisplayName() : null)
                 .quantity(detail.getQuantity())
+                .build();
+    }
+
+    private MatrixDetailResponse.TopicInfo toTopicInfo(Topic topic) {
+        if (topic == null) {
+            return MatrixDetailResponse.TopicInfo.builder()
+                    .topicId(null)
+                    .topicName("Chưa rõ chủ đề")
+                    .lessons(List.of())
+                    .build();
+        }
+
+        List<MatrixDetailResponse.LessonInfo> lessonInfos = topic.getLessons() != null
+                ? topic.getLessons().stream()
+                .filter(lesson -> lesson != null && !lesson.isDeleted())
+                .map(lesson -> MatrixDetailResponse.LessonInfo.builder()
+                        .lessonId(lesson.getId())
+                        .lessonName(lesson.getLessonName())
+                        .lessonOrder(lesson.getLessonOrder())
+                        .build())
+                .toList()
+                : List.of();
+
+        return MatrixDetailResponse.TopicInfo.builder()
+                .topicId(topic.getId())
+                .topicName(topic.getTopicName())
+                .lessons(lessonInfos)
                 .build();
     }
 
@@ -465,8 +663,29 @@ public class ExamServiceImpl implements ExamService {
         if (request.getDurationMinutes() != null && request.getDurationMinutes() > 0) {
             exam.setDurationMinutes(request.getDurationMinutes());
         }
-        if (request.getTotalPoints() != null && request.getTotalPoints() >= 0) {
-            exam.setTotalPoints(request.getTotalPoints());
+        if (exam.getMatrix() != null) {
+            exam.setTotalPoints(resolveTotalPoints(exam.getMatrix().getTotalQuestions()));
+        }
+        if (request.getPassword() != null) {
+            exam.setPassword(resolvePassword(request.getPassword()));
+        }
+        if (request.getAlwaysOpen() != null || request.getStartTime() != null || request.getEndTime() != null) {
+            boolean alwaysOpen = resolveAlwaysOpen(request.getAlwaysOpen(), request.getStartTime(), request.getEndTime());
+            exam.setAlwaysOpen(alwaysOpen);
+            exam.setStartTime(resolveStartTime(request.getStartTime(), alwaysOpen));
+            exam.setEndTime(resolveEndTime(request.getEndTime(), alwaysOpen));
+        }
+        if (request.getShuffleQuestions() != null) {
+            exam.setShuffleQuestions(Boolean.TRUE.equals(request.getShuffleQuestions()));
+        }
+        if (request.getShuffleAnswers() != null) {
+            exam.setShuffleAnswers(Boolean.TRUE.equals(request.getShuffleAnswers()));
+        }
+        if (request.getAllowReviewAnswers() != null) {
+            exam.setAllowReviewAnswers(Boolean.TRUE.equals(request.getAllowReviewAnswers()));
+        }
+        if (request.getAllowInstantResult() != null) {
+            exam.setAllowInstantResult(Boolean.TRUE.equals(request.getAllowInstantResult()));
         }
     }
 

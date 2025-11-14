@@ -1,80 +1,406 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { matrixService } from '../../../services/matrixService';
 import { examService } from '../../../services/examService';
 import { classroomService } from '../../../services/classroomService';
-import type { MatrixResponse, ExamRequest, ClassroomResponse } from '../../../types';
-import { getAssessmentTypeLabel } from '../../../constants/assessmentTypes';
+import { gradeService } from '../../../services/gradeService';
+import { matrixDetailService } from '../../../services/matrixDetailService';
+import { questionService } from '../../../services/questionService';
+import { useQuestionMetadata } from '../../../hooks/useQuestionMetadata';
+import { QuestionFormModal } from '../../feature/question/QuestionFormModal';
+import { QuestionBankPickerModal } from './QuestionBankPickerModal';
+import type {
+  MatrixResponse,
+  MatrixDetailResponse,
+  MatrixDetailResponse as MatrixDetailRow,
+  ExamRequest,
+  ClassroomResponse,
+  GradeResponse,
+  ExamTopicSelectionRequest,
+  TopicLesson,
+  QuestionForm,
+  Question,
+} from '../../../types';
+import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from '../../../constants/assessmentTypes';
+import { QUESTION_TYPE_DETAILS } from '../../../constants/questionTypes';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
+
+interface MatrixDetailInfo {
+  id: number;
+  topicId: number;
+  topicName: string;
+  levelId: number | null;
+  levelName: string;
+  questionTypeId: number | null;
+  questionTypeName: string;
+  skillId: number | null;
+  skillName: string;
+  quantity: number;
+}
+
+interface MatrixTopicGroup {
+  topicId: number;
+  topicName: string;
+  details: MatrixDetailInfo[];
+  lessons: TopicLesson[];
+}
 
 interface Props {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
+  renderAsPage?: boolean;
 }
 
-export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated }) => {
+const DEFAULT_DURATION = 45;
+
+type ClassroomMode = 'ALL' | 'SPECIFIC';
+
+type RequirementMap = Map<number, MatrixDetailRow & {
+  remaining: number;
+  assigned: number;
+  topicName: string;
+}>;
+
+type QuestionDraft = {
+  id: string;
+  questionText: string;
+  levelName?: string | null;
+  levelId?: number | null;
+  questionType?: string | null;
+  questionTypeId?: number | null;
+  source: 'new' | 'bank';
+};
+
+const INITIAL_FORM: ExamRequest = {
+  matrixId: 0,
+  gradeId: null,
+  assessmentType: null,
+  name: '',
+  durationMinutes: DEFAULT_DURATION,
+  classroomId: null,
+  description: '',
+  password: '',
+  startTime: null,
+  endTime: null,
+  alwaysOpen: true,
+  shuffleQuestions: false,
+  shuffleAnswers: false,
+  allowReviewAnswers: false,
+  allowInstantResult: false,
+};
+
+export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, renderAsPage = false }) => {
   const [matrices, setMatrices] = useState<MatrixResponse[]>([]);
   const [classrooms, setClassrooms] = useState<ClassroomResponse[]>([]);
+  const [grades, setGrades] = useState<GradeResponse[]>([]);
+  const [matrixDetails, setMatrixDetails] = useState<MatrixDetailResponse[]>([]);
+  const [selectedMatrix, setSelectedMatrix] = useState<MatrixResponse | null>(null);
+  const [matrixRequirements, setMatrixRequirements] = useState<RequirementMap>(new Map());
+  const [lessonDrafts, setLessonDrafts] = useState<Record<number, QuestionDraft[]>>({});
+  const [classroomMode, setClassroomMode] = useState<ClassroomMode>('ALL');
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isLoadingData, setIsLoadingData] = useState(false);
+  const [isLoadingList, setIsLoadingList] = useState(false);
+  const [isLoadingMatrixDetails, setIsLoadingMatrixDetails] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [form, setForm] = useState<ExamRequest>({
-    matrixId: 0,
-    name: '',
-    durationMinutes: 45,
-    totalPoints: 10,
-    classroomId: null,
-  });
+  const [form, setForm] = useState<ExamRequest>(() => ({ ...INITIAL_FORM }));
+  const [showPassword, setShowPassword] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
+  const [selectedEntryKeys, setSelectedEntryKeys] = useState<string[]>([]);
+  const [entryLessonSelections, setEntryLessonSelections] = useState<Record<string, number[]>>({});
+  const [isQuestionModalOpen, setIsQuestionModalOpen] = useState(false);
+  const [questionModalContext, setQuestionModalContext] = useState<{
+    topicId: number;
+    topicName: string;
+    lesson: TopicLesson;
+  } | null>(null);
+  const [isQuestionBankOpen, setIsQuestionBankOpen] = useState(false);
+  const [questionBankContext, setQuestionBankContext] = useState<{
+    topicId: number;
+    topicName: string;
+    lesson: TopicLesson;
+  } | null>(null);
+  const [questionSubmitting, setQuestionSubmitting] = useState(false);
+  const { questionLevels, questionTypeDetails, isLoading: isQuestionMetadataLoading } = useQuestionMetadata();
+  const resolvedGradeId = form.gradeId ?? selectedMatrix?.gradeId ?? null;
+  const canCreateQuestion = !isQuestionMetadataLoading && questionLevels.length > 0;
 
-    const loadData = async () => {
-      setIsLoadingData(true);
-      try {
-        const [matrixData, classroomData] = await Promise.all([
-          matrixService.getMatrices(),
-          classroomService.getTeacherClassrooms(),
-        ]);
-        setMatrices(matrixData);
-        setClassrooms(Array.isArray(classroomData) ? classroomData : []);
-        setError(null);
-      } catch (err) {
-        console.error('Không thể tải dữ liệu tạo đề thi:', err);
-        const message = err instanceof Error ? err.message : 'Không thể tải dữ liệu phục vụ tạo đề thi';
-        setError(message);
-      } finally {
-        setIsLoadingData(false);
+  const scheduleValid = useMemo(() => {
+    if (form.alwaysOpen === false) {
+      if (!form.startTime || !form.endTime) {
+        return false;
       }
-    };
+      return new Date(form.startTime) <= new Date(form.endTime);
+    }
+    if (form.startTime && form.endTime) {
+      return new Date(form.startTime) <= new Date(form.endTime);
+    }
+    return true;
+  }, [form.alwaysOpen, form.startTime, form.endTime]);
 
-    loadData();
-  }, [open]);
+  const handleOpenQuestionModal = (topicId: number, topicName: string, lesson: TopicLesson) => {
+    setQuestionModalContext({ topicId, topicName, lesson });
+    setIsQuestionModalOpen(true);
+  };
+
+  const handleCloseQuestionModal = () => {
+    setIsQuestionModalOpen(false);
+    setQuestionModalContext(null);
+  };
+
+  const handleOpenQuestionBank = (topicId: number, topicName: string, lesson: TopicLesson) => {
+    setQuestionBankContext({ topicId, topicName, lesson });
+    setIsQuestionBankOpen(true);
+  };
+
+  const handleCloseQuestionBank = () => {
+    setIsQuestionBankOpen(false);
+    setQuestionBankContext(null);
+  };
+
+  const handleQuestionSelectedFromBank = (question: Question) => {
+    if (!questionBankContext) {
+      return;
+    }
+
+    const lessonId = questionBankContext.lesson.lessonId;
+    const topicId = questionBankContext.topicId;
+    const levelId = question.level?.id ?? null;
+    const questionTypeLabel = getQuestionTypeLabel(question.questionType ?? '');
+    const questionTypeId = getQuestionTypeIdByName(question.questionType ?? '');
+    const requirementMatch = { questionTypeId, questionTypeName: questionTypeLabel };
+
+    if (levelId == null) {
+      alert('Câu hỏi được chọn không có mức độ. Vui lòng chọn câu hỏi khác.');
+      return;
+    }
+
+    if (!hasRemainingRequirement(topicId, levelId, requirementMatch)) {
+      alert('Các cấu hình trong ma trận đã đủ số câu cho mức độ này. Vui lòng chọn câu hỏi khác.');
+      return;
+    }
+
+    adjustRequirementCounts(topicId, levelId, requirementMatch, 1);
+    addLessonDraft(lessonId, {
+      id: question.questionId ? String(question.questionId) : `bank-${Date.now()}`,
+      questionText: question.questionText ?? 'Câu hỏi không có nội dung',
+      levelName: question.level?.name,
+      levelId,
+      questionType: questionTypeLabel,
+      questionTypeId,
+      source: 'bank',
+    });
+  };
+
+  const handleQuestionModalSubmit = async (formData: QuestionForm) => {
+    if (!questionModalContext) {
+      return;
+    }
+    const levelId = formData.levelId;
+    const questionTypeLabel = getQuestionTypeLabel(formData.questionType);
+    const questionTypeId = getQuestionTypeIdByName(formData.questionType);
+    const requirementMatch = { questionTypeId, questionTypeName: questionTypeLabel };
+
+    if (!hasRemainingRequirement(questionModalContext.topicId, levelId, requirementMatch)) {
+      alert('Các cấu hình trong ma trận đã đủ số câu cho mức độ này. Vui lòng chọn cấu hình khác hoặc điều chỉnh ma trận.');
+      return;
+    }
+
+    setQuestionSubmitting(true);
+    try {
+      const response = await questionService.createQuestion({
+        questionType: formData.questionType,
+        questionText: formData.questionText,
+        explanationText: formData.explanationText,
+        imgUrl: formData.imgUrl,
+        levelId,
+        gradeId: formData.gradeId ?? resolvedGradeId ?? undefined,
+        lessonId: questionModalContext.lesson.lessonId,
+        creationOptionRequests:
+          formData.options?.map((option) => ({
+            optionText: option.optionText,
+            explanationOption: option.explanationOption,
+            isCorrect: option.isCorrect,
+          })) ?? [],
+      });
+      if (response.status >= 400 || response.data?.success === false) {
+        const message =
+          (response.data as any)?.message ?? response.statusText ?? 'Không thể tạo câu hỏi';
+        throw new Error(message);
+      }
+      alert('Đã tạo câu hỏi mới cho bài học này.');
+      adjustRequirementCounts(questionModalContext.topicId, levelId, requirementMatch, 1);
+      addLessonDraft(questionModalContext.lesson.lessonId, {
+        id: `new-${Date.now()}`,
+        questionText: formData.questionText,
+        levelName: questionLevels.find((level) => level.id === levelId)?.name ?? '',
+        levelId,
+        questionType: questionTypeLabel,
+        questionTypeId,
+        source: 'new',
+      });
+      handleCloseQuestionModal();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Không thể tạo câu hỏi';
+      alert(message);
+    } finally {
+      setQuestionSubmitting(false);
+    }
+  };
+  const handleCreateQuestion = () => {
+    const queryParams = new URLSearchParams();
+    if (form.gradeId) {
+      queryParams.set('gradeId', String(form.gradeId));
+    }
+    window.open(
+      queryParams.toString()
+        ? `/admin/questions?mode=create&${queryParams.toString()}`
+        : '/admin/questions?mode=create',
+      '_blank',
+      'noopener',
+    );
+  };
 
   useEffect(() => {
     if (!open) {
-      setForm({
-        matrixId: 0,
-        name: '',
-        durationMinutes: 45,
-        totalPoints: 10,
-        classroomId: null,
-      });
-      setError(null);
+      return;
     }
+
+    const loadInitialData = async () => {
+      setIsLoadingList(true);
+      try {
+        const [matrixData, classroomData, gradeData] = await Promise.all([
+          matrixService.getMatrices(),
+          classroomService.getTeacherClassrooms(),
+          gradeService.getGrades(),
+        ]);
+
+        setMatrices(Array.isArray(matrixData) ? matrixData : []);
+        setClassrooms(Array.isArray(classroomData) ? classroomData : []);
+        setGrades(Array.isArray(gradeData) ? gradeData : []);
+      } catch (err) {
+        console.error('Không thể tải dữ liệu khởi tạo:', err);
+        if (!error) {
+          setError('Không thể tải dữ liệu khởi tạo. Vui lòng thử lại.');
+        }
+      } finally {
+        setIsLoadingList(false);
+      }
+    };
+
+    void loadInitialData();
   }, [open]);
 
+  useEffect(() => {
+    if (!open || form.matrixId <= 0) {
+      setSelectedMatrix(null);
+      setMatrixDetails([]);
+      setMatrixRequirements(new Map());
+      setLessonDrafts({});
+      setSelectedEntryKeys([]);
+      setEntryLessonSelections({});
+      return;
+    }
+
+    const loadMatrixDetail = async () => {
+      setIsLoadingMatrixDetails(true);
+      try {
+        const detail = await matrixService.getMatrix(form.matrixId);
+        setSelectedMatrix(detail);
+
+        const matrixDetailPage = await matrixDetailService.searchMatrixDetails({
+          matrixId: detail.id,
+          page: 0,
+          size: 1000,
+        });
+        const detailRows = matrixDetailPage.data ?? [];
+        setMatrixDetails(detailRows);
+        const requirementEntries: RequirementMap = new Map();
+        detailRows.forEach((row) => {
+          requirementEntries.set(row.id, {
+            ...row,
+            assigned: 0,
+            remaining: row.quantity ?? 0,
+            topicName:
+              row.topics && row.topics.length > 0
+                ? row.topics.map((topic) => topic.topicName).filter(Boolean).join(', ')
+                : 'Chưa gán chủ đề',
+          });
+        });
+        setMatrixRequirements(requirementEntries);
+
+        setSelectedEntryKeys([]);
+        setEntryLessonSelections({});
+        setError(null);
+      } catch (err) {
+        console.error('Không thể tải chi tiết ma trận:', err);
+        const message = err instanceof Error ? err.message : 'Không thể tải chi tiết ma trận đã chọn';
+        setError(message);
+        setSelectedMatrix(null);
+        setMatrixDetails([]);
+        setSelectedEntryKeys([]);
+        setEntryLessonSelections({});
+      } finally {
+        setIsLoadingMatrixDetails(false);
+      }
+    };
+
+    void loadMatrixDetail();
+  }, [open, form.matrixId]);
+
   const handleChange = <K extends keyof ExamRequest>(field: K, value: ExamRequest[K]) => {
+    if (field === 'assessmentType') {
+      setForm((prev) => ({
+        ...prev,
+        assessmentType: (value as string) || null,
+        matrixId: 0,
+        classroomId: null,
+        name: '',
+      }));
+      setSelectedMatrix(null);
+      setMatrixDetails([]);
+      setSelectedEntryKeys([]);
+      setEntryLessonSelections({});
+      setClassroomMode('ALL');
+      return;
+    }
+
+    if (field === 'gradeId') {
+      const numericValue = value === null || value === undefined ? null : Number(value);
+      setForm((prev) => ({
+        ...prev,
+        gradeId: numericValue && !Number.isNaN(numericValue) ? numericValue : null,
+        matrixId: 0,
+        classroomId: null,
+        name: '',
+      }));
+      setSelectedMatrix(null);
+      setMatrixDetails([]);
+      setSelectedEntryKeys([]);
+      setEntryLessonSelections({});
+      setClassroomMode('ALL');
+      return;
+    }
+
     if (field === 'matrixId') {
-      setForm((prev) => {
-        const selectedMatrix = matrices.find((matrix) => matrix.id === value);
-        return {
-          ...prev,
-          matrixId: value as number,
-          name: selectedMatrix ? `Đề thi ${selectedMatrix.name}` : '',
-        };
-      });
+      const numericValue = Number(value);
+      const matrix = matrices.find((item) => item.id === numericValue) ?? null;
+      const shouldResetClassroomMode =
+        classroomMode === 'SPECIFIC' && (!matrix || (form.gradeId && matrix.gradeId !== form.gradeId));
+
+      setForm((prev) => ({
+        ...prev,
+        matrixId: numericValue,
+        gradeId: matrix?.gradeId ?? prev.gradeId ?? null,
+        classroomId: shouldResetClassroomMode || classroomMode !== 'SPECIFIC' ? null : prev.classroomId,
+        name: matrix ? `Đề thi ${matrix.name}` : '',
+      }));
+      setMatrixDetails(matrix?.details ?? []);
+      setSelectedEntryKeys([]);
+      setEntryLessonSelections({});
+      if (shouldResetClassroomMode) {
+        setClassroomMode('ALL');
+      }
       return;
     }
 
@@ -92,43 +418,538 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated }) => 
     }));
   };
 
-  const availableMatrices = useMemo(() => {
-    return matrices.map((matrix) => ({
+  const handleToggleTopic = (topicId: number, checked: boolean) => {
+    setSelectedEntryKeys((prev) => {
+      if (checked) {
+        if (prev.includes(topicId.toString())) return prev;
+        return [...prev, topicId.toString()];
+      }
+      return prev.filter((id) => id !== topicId.toString());
+    });
+
+    setEntryLessonSelections((prev) => {
+      if (checked) {
+        return { ...prev, [topicId.toString()]: prev[topicId.toString()] ?? [] };
+      }
+      const { [topicId.toString()]: _removed, ...rest } = prev;
+      return rest;
+    });
+  };
+
+  const handleToggleLesson = (topicId: number, lessonId: number, checked: boolean) => {
+    setEntryLessonSelections((prev) => {
+      const current = prev[topicId.toString()] ?? [];
+      const next = checked
+        ? Array.from(new Set([...current, lessonId]))
+        : current.filter((id) => id !== lessonId);
+      return { ...prev, [topicId.toString()]: next };
+    });
+  };
+
+  const handleClassroomModeChange = (mode: ClassroomMode) => {
+    setClassroomMode(mode);
+    if (mode === 'ALL') {
+      setForm((prev) => ({ ...prev, classroomId: null }));
+    }
+  };
+
+  const activeGrades = useMemo(
+    () =>
+      grades
+        .filter((grade) => {
+          const status = grade.status?.toLowerCase();
+          if (!status) return true;
+          if (status === 'active') return true;
+          return status !== 'inactive' && status !== 'deleted';
+        })
+        .sort((a, b) => (a.gradeLevel || 0) - (b.gradeLevel || 0)),
+    [grades],
+  );
+
+  const gradeOptions = useMemo(
+    () =>
+      (activeGrades.length > 0 ? activeGrades : grades).map((grade) => ({
+        id: grade.gradeId,
+        label:
+          grade.gradeName ||
+          (grade.gradeLevel ? `Khối ${grade.gradeLevel}` : `Khối ${grade.gradeId}`),
+      })),
+    [activeGrades, grades],
+  );
+
+  const filteredMatrices = useMemo(() => {
+    if (!form.assessmentType || !form.gradeId) {
+      return [];
+    }
+    const assessmentKey = form.assessmentType.toUpperCase();
+    return matrices.filter((matrix) => {
+      const matrixAssessment = (matrix.assessmentType ?? '').toUpperCase();
+      const matchesAssessment = matrixAssessment === assessmentKey;
+      const matchesGrade = matrix.gradeId === form.gradeId;
+      return matchesAssessment && matchesGrade;
+    });
+  }, [matrices, form.assessmentType, form.gradeId]);
+
+  const matrixOptions = useMemo(() => {
+    return filteredMatrices.map((matrix) => ({
       id: matrix.id,
-      label: `${matrix.name}${matrix.gradeId ? ` • Khối ${matrix.gradeId}` : ''}${
-        matrix.assessmentType ? ` • ${getAssessmentTypeLabel(matrix.assessmentType ?? matrix.assessmentTypeLabel)}` : ''
-      }`,
+      label:
+        matrix.name +
+        (matrix.gradeName ? ` • ${matrix.gradeName}` : matrix.gradeId ? ` • Khối ${matrix.gradeId}` : '') +
+        (matrix.assessmentType ? ` • ${getAssessmentTypeLabel(matrix.assessmentType)}` : ''),
     }));
-  }, [matrices]);
+  }, [filteredMatrices]);
+
+  const matrixTopics = useMemo<MatrixTopicGroup[]>(() => {
+    if (!matrixDetails || matrixDetails.length === 0) {
+      return [];
+    }
+
+    const detailGroups = new Map<
+      number,
+      {
+        topicId: number;
+        topicName: string;
+        details: MatrixDetailInfo[];
+        lessonsMap: Map<number, TopicLesson>;
+      }
+    >();
+
+    matrixDetails.forEach((detail) => {
+      const detailTopics = detail.topics ?? [];
+      detailTopics.forEach((topic) => {
+        if (!topic?.topicId) {
+          return;
+        }
+
+        const existing = detailGroups.get(topic.topicId) ?? {
+          topicId: topic.topicId,
+          topicName: topic.topicName ?? `Chủ đề ${topic.topicId}`,
+          details: [] as MatrixDetailInfo[],
+          lessonsMap: new Map<number, TopicLesson>(),
+        };
+
+        existing.details.push({
+          id: detail.id ?? 0,
+          topicId: topic.topicId,
+          topicName: topic.topicName ?? `Chủ đề ${topic.topicId}`,
+          levelId: detail.levelId ?? null,
+          levelName: detail.levelName ?? '—',
+          questionTypeId: detail.questionTypeId ?? null,
+          questionTypeName: detail.questionTypeName ?? '—',
+          skillId: detail.skillId ?? null,
+          skillName: detail.skillName ?? '—',
+          quantity: detail.quantity ?? 0,
+        });
+
+        (topic.lessons ?? []).forEach((lesson) => {
+          if (lesson?.lessonId == null) {
+            return;
+          }
+          existing.lessonsMap.set(lesson.lessonId, {
+            lessonId: lesson.lessonId,
+            lessonName: lesson.lessonName ?? `Bài học ${lesson.lessonId}`,
+            lessonOrder: lesson.lessonOrder ?? null,
+          });
+        });
+
+        detailGroups.set(topic.topicId, existing);
+      });
+    });
+
+    return Array.from(detailGroups.values()).map((group) => ({
+      topicId: group.topicId,
+      topicName: group.topicName,
+      details: group.details,
+      lessons: Array.from(group.lessonsMap.values()),
+    }));
+  }, [matrixDetails]);
+
+  const detailSummaryRows = useMemo(
+    () =>
+      matrixDetails.map((detail) => ({
+        id: detail.id,
+        skillName: detail.skillName ?? '—',
+        levelName: detail.levelName ?? '—',
+        questionTypeName: detail.questionTypeName ?? 'Chưa xác định',
+        quantity: detail.quantity ?? 0,
+        topicNames:
+          detail.topics && detail.topics.length > 0
+            ? detail.topics.map((topic) => topic.topicName).filter(Boolean).join(', ')
+            : 'Chưa gán chủ đề',
+      })),
+    [matrixDetails],
+  );
+
+  const topicSummaryGroups = useMemo(() => {
+    const map = new Map<string, typeof detailSummaryRows>();
+    detailSummaryRows.forEach((row) => {
+      const topicKey = row.topicNames ?? 'Chưa gán chủ đề';
+      if (!map.has(topicKey)) {
+        map.set(topicKey, []);
+      }
+      map.get(topicKey)?.push(row);
+    });
+    return Array.from(map.entries()).map(([topicName, rows]) => ({ topicName, rows }));
+  }, [detailSummaryRows]);
+
+  const totalSummaryQuantity = useMemo(
+    () => detailSummaryRows.reduce((sum, row) => sum + (row.quantity ?? 0), 0),
+    [detailSummaryRows],
+  );
+
+  const getQuestionTypeIdByName = useCallback(
+    (name?: string | null) => {
+      if (!name) return null;
+      const normalized = name.trim().toLowerCase();
+      const matched =
+        questionTypeDetails.find(
+          (detail) => detail.name?.toLowerCase() === normalized || detail.displayName?.toLowerCase() === normalized,
+        ) ??
+        QUESTION_TYPE_DETAILS.find(
+          (detail) => detail.name?.toLowerCase() === normalized || detail.displayName?.toLowerCase() === normalized,
+        );
+      return matched?.id ?? null;
+    },
+    [questionTypeDetails],
+  );
+
+  const getQuestionTypeLabel = useCallback(
+    (name?: string | null) => {
+      if (!name) return '';
+      const normalized = name.trim().toLowerCase();
+      const matched =
+        questionTypeDetails.find(
+          (detail) => detail.name?.toLowerCase() === normalized || detail.displayName?.toLowerCase() === normalized,
+        ) ??
+        QUESTION_TYPE_DETAILS.find(
+          (detail) => detail.name?.toLowerCase() === normalized || detail.displayName?.toLowerCase() === normalized,
+        );
+      return matched?.displayName ?? matched?.name ?? name;
+    },
+    [questionTypeDetails],
+  );
+
+  const getLevelBadgeClass = useCallback((levelName?: string | null) => {
+    const lower = levelName?.toLowerCase() ?? '';
+    if (lower.includes('nhận biết')) return 'bg-lime-100 text-lime-700';
+    if (lower.includes('thông hiểu')) return 'bg-amber-100 text-amber-700';
+    if (lower.includes('vận dụng cao')) return 'bg-red-100 text-red-700';
+    if (lower.includes('vận dụng')) return 'bg-orange-100 text-orange-700';
+    return 'bg-slate-100 text-slate-700';
+  }, []);
+
+  const matchesRequirement = useCallback(
+    (
+      value: MatrixDetailRow & { remaining: number; assigned: number },
+      topicId: number,
+      levelId?: number | null,
+      match?: { questionTypeId?: number | null; questionTypeName?: string | null },
+    ) => {
+      if (levelId == null) return false;
+      const topicMatch = value.topics?.some((topic) => topic.topicId === topicId);
+      const levelMatch = value.levelId === levelId;
+      const normalized = match?.questionTypeName?.toLowerCase() ?? '';
+      const typeMatch = match?.questionTypeId != null
+        ? value.questionTypeId === match.questionTypeId
+        : normalized
+        ? (value.questionTypeName ?? '').toLowerCase() === normalized
+        : true;
+      return topicMatch && levelMatch && typeMatch;
+    },
+    [],
+  );
+
+  const hasRemainingRequirement = useCallback(
+    (topicId: number, levelId?: number | null, match?: { questionTypeId?: number | null; questionTypeName?: string | null }) => {
+      for (const value of matrixRequirements.values()) {
+        if (matchesRequirement(value, topicId, levelId, match)) {
+          const quantity = value.quantity ?? 0;
+          const assigned = value.assigned ?? 0;
+          const remaining = value.remaining ?? Math.max(quantity - assigned, 0);
+          if (remaining > 0) {
+            return true;
+          }
+        }
+      }
+      return false;
+    },
+    [matrixRequirements, matchesRequirement],
+  );
+
+  const adjustRequirementCounts = useCallback(
+    (
+      topicId: number,
+      levelId?: number | null,
+      match?: { questionTypeId?: number | null; questionTypeName?: string | null },
+      delta = 1,
+    ) => {
+      if (levelId == null) return;
+      setMatrixRequirements((prev) => {
+        if (!prev) return prev;
+        const updated = new Map(prev);
+        let matched = false;
+        updated.forEach((value, key) => {
+          if (matched) return;
+          if (matchesRequirement(value, topicId, levelId, match)) {
+            const quantity = value.quantity ?? 0;
+            const assigned = Math.max(0, Math.min(quantity, (value.assigned ?? 0) + delta));
+            const remaining = Math.max(quantity - assigned, 0);
+            updated.set(key, {
+              ...value,
+              assigned,
+              remaining,
+            });
+            matched = true;
+          }
+        });
+        return updated;
+      });
+    },
+    [matchesRequirement],
+  );
+
+  const addLessonDraft = useCallback((lessonId: number, draft: QuestionDraft) => {
+    setLessonDrafts((prev) => {
+      const drafts = prev[lessonId] ?? [];
+      return {
+        ...prev,
+        [lessonId]: [...drafts, draft],
+      };
+    });
+  }, []);
+
+  const matrixRequirementPanel = detailSummaryRows.length === 0
+    ? null
+    : renderAsPage
+    ? (
+        <section className="rounded-3xl border border-emerald-100 bg-white/95 p-6 shadow-sm shadow-emerald-100/50 backdrop-blur">
+          <div className="flex flex-col gap-4 border-b border-emerald-100 pb-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="max-w-2xl">
+              <h3 className="text-lg font-semibold text-emerald-900">Yêu cầu từ ma trận</h3>
+              <p className="mt-1 text-sm text-emerald-600">
+                Tóm tắt số lượng câu hỏi theo kỹ năng, mức độ và loại câu hỏi cho từng chủ đề đã cấu hình trong ma trận.
+              </p>
+            </div>
+            <div className="flex flex-col items-start gap-1 text-left sm:items-end sm:text-right">
+              <span className="text-xs font-medium uppercase tracking-wide text-emerald-700">Tổng số câu hỏi</span>
+              <span className="text-2xl font-semibold text-emerald-900">{totalSummaryQuantity}</span>
+            </div>
+          </div>
+
+          <div className="mt-5 space-y-6">
+            {topicSummaryGroups.map(({ topicName, rows }, topicIndex) => {
+              const topicTotal = rows.reduce((sum, row) => sum + (row.quantity ?? 0), 0);
+              return (
+                <div
+                  key={`${topicName}-${topicIndex}`}
+                  className="rounded-2xl border border-emerald-100 bg-emerald-50/40 p-5 shadow-[0_1px_16px_rgba(16,185,129,0.08)]"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-100 pb-3">
+                    <div className="max-w-2xl">
+                      <span className="text-sm font-semibold text-emerald-900">{topicName}</span>
+                      <p className="text-xs text-emerald-600">Tổng số câu: {topicTotal}</p>
+                    </div>
+                    <span className="inline-flex items-center rounded-full bg-emerald-600/90 px-3 py-1 text-xs font-semibold text-white shadow-sm">
+                      {topicTotal} câu
+                    </span>
+                  </div>
+
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="min-w-full table-fixed text-xs">
+                      <thead>
+                        <tr className="text-[11px] uppercase tracking-wide text-emerald-700/80">
+                          <th className="w-36 px-3 py-2 text-left font-semibold">Kỹ năng</th>
+                          <th className="w-32 px-3 py-2 text-left font-semibold">Mức độ</th>
+                          <th className="w-40 px-3 py-2 text-left font-semibold">Loại câu hỏi</th>
+                          <th className="w-20 px-3 py-2 text-right font-semibold">Số câu</th>
+                          <th className="w-24 px-3 py-2 text-right font-semibold">Còn thiếu</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-emerald-100/80 text-[11px]">
+                        {rows.map((row, index) => {
+                          const info = matrixRequirements.get(row.id);
+                          const totalRequired = info?.quantity ?? row.quantity ?? 0;
+                          const remaining = info?.remaining ?? Math.max(totalRequired - (info?.assigned ?? 0), 0);
+                          return (
+                            <tr key={row.id ?? `${topicIndex}-${index}`} className="hover:bg-white">
+                              <td className="whitespace-normal px-3 py-2 font-medium text-emerald-900">{row.skillName}</td>
+                              <td className="px-3 py-2">
+                                <span
+                                  className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${getLevelBadgeClass(row.levelName)}`}
+                                >
+                                  {row.levelName}
+                                </span>
+                              </td>
+                              <td className="px-3 py-2 text-emerald-900/90">{row.questionTypeName}</td>
+                              <td className="px-3 py-2 text-right font-semibold text-emerald-900">{totalRequired}</td>
+                              <td
+                                className={`px-3 py-2 text-right font-semibold ${
+                                  remaining > 0 ? 'text-rose-600' : 'text-emerald-600'
+                                }`}
+                              >
+                                {remaining}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )
+    : (
+        <div className="rounded-3xl border border-gray-200 bg-white shadow-lg">
+          <div className="flex flex-col gap-1 border-b border-gray-200 px-7 py-5 text-sm">
+            <span className="text-lg font-semibold text-gray-900">Yêu cầu từ ma trận</span>
+            <span className="text-xs text-gray-500">
+              Theo dõi nhanh tổng số câu hỏi theo kỹ năng, mức độ và loại câu hỏi cho từng chủ đề.
+            </span>
+            <span className="text-xs font-medium text-gray-500">
+              Tổng số câu hỏi: <span className="text-gray-900">{totalSummaryQuantity}</span>
+            </span>
+          </div>
+          <div className="max-h-[calc(100vh-6rem)] overflow-y-auto px-6 py-5">
+            <div className="space-y-5">
+              {topicSummaryGroups.map(({ topicName, rows }, topicIndex) => {
+                const topicTotal = rows.reduce((sum, row) => sum + (row.quantity ?? 0), 0);
+                return (
+                  <div
+                    key={`${topicName}-${topicIndex}`}
+                    className="rounded-2xl border border-gray-100 bg-gray-50/80 p-5 shadow-inner"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3">
+                      <div>
+                        <span className="text-sm font-semibold text-gray-900">{topicName}</span>
+                        <p className="text-xs text-gray-500">Tổng số câu: {topicTotal}</p>
+                      </div>
+                      <span className="rounded-full bg-slate-900/85 px-3 py-1 text-xs font-semibold text-white">
+                        {topicTotal} câu
+                      </span>
+                    </div>
+
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="min-w-[540px] table-fixed text-xs">
+                        <thead>
+                          <tr className="text-[11px] uppercase tracking-wide text-gray-500">
+                            <th className="w-36 px-3 py-2 text-left font-semibold">Kỹ năng</th>
+                            <th className="w-32 px-3 py-2 text-left font-semibold">Mức độ</th>
+                            <th className="w-40 px-3 py-2 text-left font-semibold">Loại câu hỏi</th>
+                            <th className="w-20 px-3 py-2 text-right font-semibold">Số câu</th>
+                            <th className="w-24 px-3 py-2 text-right font-semibold">Còn thiếu</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-gray-200 text-[11px]">
+                          {rows.map((row, index) => {
+                            const info = matrixRequirements.get(row.id);
+                            const totalRequired = info?.quantity ?? row.quantity ?? 0;
+                            const remaining = info?.remaining ?? Math.max(totalRequired - (info?.assigned ?? 0), 0);
+                            return (
+                              <tr key={row.id ?? `${topicIndex}-${index}`} className="hover:bg-white/80">
+                                <td className="whitespace-normal px-3 py-2 font-medium text-gray-700">
+                                  {row.skillName}
+                                </td>
+                                <td className="px-3 py-2">
+                                  <span
+                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${getLevelBadgeClass(row.levelName)}`}
+                                  >
+                                    {row.levelName}
+                                  </span>
+                                </td>
+                                <td className="px-3 py-2 text-gray-700">{row.questionTypeName}</td>
+                                <td className="px-3 py-2 text-right font-semibold text-gray-900">{totalRequired}</td>
+                                <td
+                                  className={`px-3 py-2 text-right font-semibold ${
+                                    remaining > 0 ? 'text-rose-600' : 'text-emerald-600'
+                                  }`}
+                                >
+                                  {remaining}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      );
 
   const filteredClassrooms = useMemo(() => {
-    const selectedMatrix = matrices.find((matrix) => matrix.id === form.matrixId);
-    const matrixGradeId = selectedMatrix?.gradeId;
-    if (!matrixGradeId) {
+    const applicableGradeId = form.gradeId ?? selectedMatrix?.gradeId ?? null;
+    if (!applicableGradeId) {
       return classrooms;
     }
-    return classrooms.filter((classroom) => classroom.gradeId === null || classroom.gradeId === matrixGradeId);
-  }, [classrooms, matrices, form.matrixId]);
+    return classrooms.filter(
+      (classroom) => classroom.gradeId === null || classroom.gradeId === applicableGradeId,
+    );
+  }, [classrooms, selectedMatrix, form.gradeId]);
+
+  useEffect(() => {
+    if (classroomMode === 'SPECIFIC' && filteredClassrooms.length === 0) {
+      setClassroomMode('ALL');
+      setForm((prev) => ({ ...prev, classroomId: null }));
+    }
+  }, [classroomMode, filteredClassrooms]);
 
   const canSubmit = useMemo(() => {
+    const hasClassroomSelection =
+      classroomMode === 'ALL' || (classroomMode === 'SPECIFIC' && !!form.classroomId);
     return (
       form.matrixId > 0 &&
+      form.gradeId !== null && form.gradeId !== undefined && form.gradeId > 0 &&
+      selectedEntryKeys.length > 0 &&
       form.name.trim().length > 0 &&
       (form.durationMinutes ?? 0) > 0 &&
-      (form.totalPoints ?? 0) >= 0
+      hasClassroomSelection &&
+      scheduleValid
     );
-  }, [form]);
+  }, [form, selectedEntryKeys.length, classroomMode, scheduleValid]);
+
+  const topicSelectionPayload: ExamTopicSelectionRequest[] = useMemo(
+    () =>
+      selectedEntryKeys.map((key) => ({
+        topicId: Number(key),
+        lessonIds: entryLessonSelections[key] ?? [],
+      })),
+    [selectedEntryKeys, entryLessonSelections],
+  );
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!canSubmit) return;
+    if (!canSubmit) {
+      if (!scheduleValid) {
+        setError('Vui lòng kiểm tra lại thời gian mở/đóng đề thi.');
+      }
+      return;
+    }
 
     setIsSubmitting(true);
     try {
-      await examService.createFromMatrix({
+      const payload: ExamRequest = {
         ...form,
-        classroomId: form.classroomId ?? null,
-      });
+        gradeId: form.gradeId ?? selectedMatrix?.gradeId ?? null,
+        classroomId: classroomMode === 'SPECIFIC' ? form.classroomId : null,
+        assessmentType: form.assessmentType ?? null,
+        topicSelections: topicSelectionPayload,
+        password: form.password && form.password.trim().length > 0 ? form.password.trim() : null,
+        alwaysOpen: form.alwaysOpen ?? null,
+        startTime: form.alwaysOpen ? null : form.startTime ?? null,
+        endTime: form.alwaysOpen ? null : form.endTime ?? null,
+        shuffleQuestions: Boolean(form.shuffleQuestions),
+        shuffleAnswers: Boolean(form.shuffleAnswers),
+        allowReviewAnswers: Boolean(form.allowReviewAnswers),
+        allowInstantResult: Boolean(form.allowInstantResult),
+      };
+      await examService.createFromMatrix(payload);
       onCreated();
       onClose();
     } catch (err) {
@@ -140,137 +961,770 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated }) => 
     }
   };
 
-  if (!open) {
-    return null;
+  const headerElement = renderAsPage ? (
+    <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-emerald-500 via-emerald-400 to-sky-500 px-8 py-8 text-white shadow-xl">
+      <div className="pointer-events-none absolute inset-0 opacity-30 mix-blend-overlay">
+        <div className="absolute -top-16 right-6 h-48 w-48 rounded-full bg-white/20 blur-2xl" />
+        <div className="absolute bottom-0 left-10 h-56 w-56 rounded-full bg-white/10 blur-3xl" />
+      </div>
+      <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+        <div className="max-w-3xl">
+          <h2 className="text-3xl font-semibold leading-tight">Tạo đề thi từ ma trận</h2>
+          <p className="mt-2 text-sm text-emerald-50/80">
+            Thiết kế đề thi theo đúng cấu hình ma trận, chọn chủ đề - bài học và bổ sung câu hỏi trực tiếp trong cùng một màn hình.
+          </p>
+        </div>
+        <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex items-center rounded-full border border-white/70 bg-white/10 px-4 py-2 text-sm font-medium text-white shadow-sm transition hover:bg-white/20 hover:text-white"
+          >
+            Quay lại quản lý đề thi
+          </button>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-2xl bg-white/15 px-4 py-3 text-sm shadow-inner">
+              <span className="text-xs uppercase tracking-wide text-emerald-100/80">Ma trận nguồn</span>
+              <p className="mt-1 font-semibold text-white">
+                {selectedMatrix ? selectedMatrix.name : 'Chưa chọn ma trận'}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-white/15 px-4 py-3 text-sm shadow-inner">
+              <span className="text-xs uppercase tracking-wide text-emerald-100/80">Khối lớp</span>
+              <p className="mt-1 font-semibold text-white">
+                {form.gradeId
+                  ? gradeOptions.find((grade) => grade.id === form.gradeId)?.label ?? 'Đã chọn'
+                  : selectedMatrix?.gradeName ?? 'Chưa chọn khối lớp'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  ) : (
+    <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
+      <div>
+        <h2 className="text-xl font-semibold text-gray-900">Tạo đề thi từ ma trận</h2>
+        <p className="mt-1 text-sm text-gray-500">
+          Chọn loại đánh giá, ma trận và phạm vi chủ đề/bài học để hệ thống tạo khung đề thi phù hợp.
+        </p>
+      </div>
+      <button
+        type="button"
+        onClick={onClose}
+        className="ml-4 rounded-full border border-gray-200 px-2 text-lg leading-none text-gray-500 transition hover:bg-gray-100 hover:text-gray-700"
+      >
+        ×
+      </button>
+    </div>
+  );
+
+  const formElement = (
+    <form
+      onSubmit={handleSubmit}
+      className={`${renderAsPage ? 'flex flex-col gap-8' : 'flex h-full flex-col'}`}
+    >
+      {headerElement}
+
+      <div
+        className={
+          renderAsPage
+            ? 'flex-1 space-y-8 px-0'
+            : 'flex-1 space-y-5 overflow-y-auto px-6 py-5'
+        }
+      >
+        {error && (
+          <div
+            className={`rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 ${renderAsPage ? 'mx-0' : ''}`}
+          >
+            {error}
+          </div>
+        )}
+
+        <div
+          className={`${
+            renderAsPage
+              ? 'space-y-6 rounded-3xl border border-gray-200 bg-white/95 px-6 py-6 shadow-sm backdrop-blur'
+              : 'space-y-4'
+          }`}
+        >
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">
+                Loại đánh giá <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={form.assessmentType ?? ''}
+                onChange={(event) => handleChange('assessmentType', event.target.value as ExamRequest['assessmentType'])}
+                className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+              >
+                <option value="">Chọn loại đánh giá</option>
+                {ASSESSMENT_TYPES.map((type) => (
+                  <option key={type.value} value={type.value}>
+                    {type.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">
+                Khối lớp <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={form.gradeId ?? ''}
+                onChange={(event) =>
+                  handleChange('gradeId', event.target.value === '' ? null : Number(event.target.value))
+                }
+                disabled={isLoadingList || gradeOptions.length === 0}
+                className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-gray-100"
+              >
+                <option value="">
+                  {isLoadingList
+                    ? 'Đang tải danh sách khối...'
+                    : gradeOptions.length === 0
+                    ? 'Chưa có khối lớp khả dụng'
+                    : 'Chọn khối lớp'}
+                </option>
+                {gradeOptions.map((grade) => (
+                  <option key={grade.id} value={grade.id}>
+                    {grade.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-gray-700">
+                Ma trận nguồn <span className="text-red-500">*</span>
+              </label>
+              <select
+                value={form.matrixId ? String(form.matrixId) : ''}
+                onChange={(event) => handleChange('matrixId', Number(event.target.value))}
+                disabled={
+                  isLoadingList ||
+                  !form.assessmentType ||
+                  !form.gradeId ||
+                  matrixOptions.length === 0
+                }
+                className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-gray-100"
+              >
+                <option value="">
+                  {isLoadingList
+                    ? 'Đang tải ma trận...'
+                    : !form.assessmentType
+                    ? 'Hãy chọn loại đánh giá trước'
+                    : !form.gradeId
+                    ? 'Hãy chọn khối lớp trước'
+                    : matrixOptions.length === 0
+                    ? 'Không tìm thấy ma trận phù hợp'
+                    : 'Chọn ma trận'}
+                </option>
+                {matrixOptions.map((option) => (
+                  <option key={option.id} value={option.id}>
+                    {option.label}
+                  </option>
+                ))}
+              </select>
+              {form.assessmentType && form.gradeId && !isLoadingList && matrixOptions.length === 0 && (
+                <p className="mt-1 text-xs text-orange-500">
+                  Không tìm thấy ma trận nào cho tổ hợp loại đánh giá và khối lớp đã chọn. Vui lòng kiểm tra lại cấu hình ma trận.
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
+            <p>
+              Tên đề thi sẽ tự động lấy theo ma trận đã chọn. Bạn có thể điều chỉnh lại sau trong giao diện chi tiết nếu cần.
+            </p>
+          </div>
+
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">
+                Phạm vi lớp học
+              </label>
+              <div className="mt-2 flex flex-wrap gap-3">
+                <label className={`flex items-center gap-2 rounded-full border px-3 py-1 text-sm ${
+                  classroomMode === 'ALL'
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                    : 'border-gray-200 bg-white text-gray-700 hover:border-emerald-200'
+                }`}
+                >
+                  <input
+                    type="radio"
+                    name="classroom-mode"
+                    value="ALL"
+                    checked={classroomMode === 'ALL'}
+                    onChange={() => handleClassroomModeChange('ALL')}
+                    className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Áp dụng cho toàn khối
+                </label>
+                <label className={`flex items-center gap-2 rounded-full border px-3 py-1 text-sm ${
+                  classroomMode === 'SPECIFIC'
+                    ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                    : 'border-gray-200 bg-white text-gray-700 hover:border-emerald-200'
+                } ${(!form.gradeId || filteredClassrooms.length === 0) ? 'opacity-50 cursor-not-allowed' : ''}`}
+                >
+                  <input
+                    type="radio"
+                    name="classroom-mode"
+                    value="SPECIFIC"
+                    checked={classroomMode === 'SPECIFIC'}
+                    onChange={() => handleClassroomModeChange('SPECIFIC')}
+                    disabled={!form.gradeId || filteredClassrooms.length === 0}
+                    className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  Chọn lớp cụ thể
+                </label>
+              </div>
+              {classroomMode === 'SPECIFIC' && filteredClassrooms.length === 0 && (
+                <p className="mt-2 text-xs text-orange-500">
+                  Chưa có lớp cụ thể cho khối này. Bạn có thể tạo lớp hoặc áp dụng đề cho toàn khối.
+                </p>
+              )}
+              {classroomMode === 'SPECIFIC' && filteredClassrooms.length > 0 && (
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  {filteredClassrooms.map((classroom) => (
+                    <label
+                      key={classroom.id}
+                      className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-sm transition ${
+                        form.classroomId === classroom.id
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                          : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-emerald-200 hover:bg-white'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="classroom-selection"
+                        value={classroom.id}
+                        checked={form.classroomId === classroom.id}
+                        onChange={(event) => handleChange('classroomId', Number(event.target.value) as ExamRequest['classroomId'])}
+                        className="h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span className="flex-1">
+                        {classroom.name}
+                        {classroom.gradeName ? ` • ${classroom.gradeName}` : ''}
+                      </span>
+                    </label>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-sm font-medium text-gray-700">
+                  Thời lượng làm bài (phút) <span className="text-red-500">*</span>
+                </label>
+                <Input
+                  type="number"
+                  value={form.durationMinutes ?? ''}
+                  onChange={(event) => handleChange('durationMinutes', Number(event.target.value))}
+                  min={1}
+                  placeholder="Ví dụ: 45"
+                  required
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700">
+                  Tên đề thi
+                </label>
+                <Input
+                  value={form.name}
+                  onChange={(event) => handleChange('name', event.target.value as ExamRequest['name'])}
+                  placeholder="Đề thi kiểm tra ..."
+                />
+              </div>
+            </div>
+
+            <div className="space-y-4 rounded-2xl border border-gray-200 bg-white px-4 py-4 shadow-sm">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold text-gray-900">Thiết lập truy cập &amp; tuỳ chọn</h4>
+                  <p className="text-xs text-gray-500">
+                    Tuỳ chỉnh mật khẩu, thời gian mở đề và các lựa chọn xáo trộn hoặc hiển thị kết quả.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid gap-4 lg:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">
+                    Mật khẩu truy cập (tuỳ chọn)
+                  </label>
+                  <div className="relative mt-1">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={form.password ?? ''}
+                      onChange={(event) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          password: event.target.value,
+                        }))
+                      }
+                      placeholder="Để trống nếu không yêu cầu mật khẩu"
+                      className="w-full rounded-lg border border-gray-300 px-4 py-2 pr-10 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400 transition hover:text-gray-600"
+                      aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+                    >
+                      {showPassword ? (
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={1.5}
+                            d="M3 3l18 18M9.88 9.88a3 3 0 104.24 4.24M6.1 6.1A10.451 10.451 0 001.5 12c1.8 4.5 6 7.5 10.5 7.5 1.82 0 3.54-.44 5.05-1.23m2.27-1.59C20.88 15.71 22.5 13.99 23.5 12c-1.8-4.5-6-7.5-10.5-7.5-1.4 0-2.76.24-4 .68"
+                          />
+                        </svg>
+                      ) : (
+                        <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={1.5}
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"
+                          />
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            strokeWidth={1.5}
+                            d="M2.458 12C3.732 7.943 7.523 5 12 5c4.477 0 8.268 2.943 9.542 7-1.274 4.057-5.065 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"
+                          />
+                        </svg>
+                      )}
+                    </button>
+                  </div>
+                </div>
+                <div className="rounded-2xl border border-dashed border-emerald-200 bg-emerald-50/50 px-4 py-3">
+                  <label className="flex items-start gap-3 text-sm font-medium text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={form.alwaysOpen ?? true}
+                      onChange={(event) => {
+                        const checked = event.target.checked;
+                        setForm((prev) => ({
+                          ...prev,
+                          alwaysOpen: checked,
+                          startTime: checked ? null : prev.startTime,
+                          endTime: checked ? null : prev.endTime,
+                        }));
+                      }}
+                      className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                    />
+                    <span className="text-sm text-gray-700">
+                      Mở đề xuyên suốt
+                      <span className="block text-xs font-normal text-gray-500">
+                        Bỏ chọn nếu muốn áp dụng khung giờ cụ thể bên dưới.
+                      </span>
+                    </span>
+                  </label>
+                </div>
+              </div>
+
+              <div className="grid gap-4 md:grid-cols-2">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Thời gian bắt đầu</label>
+                  <input
+                    type="datetime-local"
+                    value={form.startTime ?? ''}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        startTime: event.target.value ? event.target.value : null,
+                      }))
+                    }
+                    disabled={form.alwaysOpen ?? true}
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-gray-100"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700">Thời gian kết thúc</label>
+                  <input
+                    type="datetime-local"
+                    value={form.endTime ?? ''}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        endTime: event.target.value ? event.target.value : null,
+                      }))
+                    }
+                    disabled={form.alwaysOpen ?? true}
+                    className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-gray-100"
+                  />
+                </div>
+              </div>
+              {form.alwaysOpen === false && !scheduleValid && (
+                <p className="text-xs font-medium text-red-500">
+                  Thời gian bắt đầu phải nhỏ hơn hoặc bằng thời gian kết thúc. Vui lòng kiểm tra lại.
+                </p>
+              )}
+
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.shuffleQuestions)}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        shuffleQuestions: event.target.checked,
+                      }))
+                    }
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>
+                    Xáo trộn câu hỏi
+                    <span className="block text-xs font-normal text-gray-500">
+                      Thứ tự câu hỏi sẽ thay đổi giữa các lượt làm bài.
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.shuffleAnswers)}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        shuffleAnswers: event.target.checked,
+                      }))
+                    }
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>
+                    Xáo trộn đáp án
+                    <span className="block text-xs font-normal text-gray-500">Sắp xếp đáp án ngẫu nhiên cho mỗi thí sinh.</span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.allowReviewAnswers)}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        allowReviewAnswers: event.target.checked,
+                      }))
+                    }
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>
+                    Cho phép xem đáp án
+                    <span className="block text-xs font-normal text-gray-500">
+                      Thí sinh có thể xem lại đáp án đúng sau khi nộp bài.
+                    </span>
+                  </span>
+                </label>
+                <label className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.allowInstantResult)}
+                    onChange={(event) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        allowInstantResult: event.target.checked,
+                      }))
+                    }
+                    className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                  />
+                  <span>
+                    Cho phép xem điểm ngay
+                    <span className="block text-xs font-normal text-gray-500">
+                      Hiển thị điểm tổng kết ngay sau khi thí sinh hoàn thành bài thi.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div
+          className={`${
+            renderAsPage
+              ? 'space-y-5 rounded-3xl border border-gray-200 bg-white/95 px-6 py-6 shadow-sm backdrop-blur'
+              : ''
+          }`}
+        >
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-gray-800">Chủ đề và bài học áp dụng</h3>
+            {selectedMatrix && (
+              <span className="text-xs text-gray-500">
+                {getAssessmentTypeLabel(selectedMatrix.assessmentType ?? form.assessmentType ?? '')} • Tổng câu hỏi: {selectedMatrix.totalQuestions ?? 0}
+              </span>
+            )}
+          </div>
+
+          {isLoadingMatrixDetails ? (
+            <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-6 text-center text-sm text-gray-500">
+              Đang tải chi tiết ma trận...
+            </div>
+          ) : !selectedMatrix ? (
+            <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-6 text-center text-sm text-gray-500">
+              Hãy chọn ma trận để cấu hình phạm vi chủ đề và bài học.
+            </div>
+          ) : matrixTopics.length === 0 ? (
+            <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-6 text-center text-sm text-orange-500">
+              Ma trận này chưa được gán chủ đề. Vui lòng cập nhật ma trận trước khi tạo đề thi.
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {matrixDetails.length > 0 && matrixRequirementPanel}
+
+              {matrixTopics.map((group) => {
+                const isSelected = selectedEntryKeys.includes(group.topicId.toString());
+                const topicLessons = group.lessons ?? [];
+                const selectedLessonIds = entryLessonSelections[group.topicId.toString()] ?? [];
+                const totalQuestionsForTopic = group.details.reduce(
+                  (sum, item) => sum + (item.quantity || 0),
+                  0,
+                );
+
+                return (
+                  <div
+                    key={group.topicId}
+                    className={`rounded-2xl border border-gray-200 bg-white p-5 shadow-sm transition hover:border-emerald-300 hover:shadow-md ${
+                      isSelected ? 'border-emerald-400 shadow-emerald-100' : ''
+                    }`}
+                  >
+                    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                      <label className="flex flex-1 cursor-pointer items-start gap-3">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={(event) => handleToggleTopic(group.topicId, event.target.checked)}
+                          className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <div>
+                          <h4 className="text-sm font-semibold text-gray-900">{group.topicName}</h4>
+                          <p className="mt-1 text-xs text-gray-500">
+                            {group.details.length} cấu hình từ ma trận • Tổng yêu cầu {totalQuestionsForTopic}{' '}
+                            câu hỏi
+                          </p>
+                        </div>
+                      </label>
+                      <div className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+                        {selectedLessonIds.length > 0
+                          ? `${selectedLessonIds.length} bài học đã chọn`
+                          : 'Áp dụng toàn bộ bài học trong chủ đề'}
+                      </div>
+                    </div>
+
+                    {isSelected && (
+                      <div className="mt-6 space-y-3">
+                        <div className="flex flex-col gap-1">
+                          <p className="text-sm font-semibold text-gray-800">Bài học áp dụng</p>
+                          <p className="text-xs text-gray-500">
+                            Chọn những bài học cần áp dụng yêu cầu của ma trận. Nếu không chọn, đề thi sẽ áp dụng cho
+                            toàn bộ bài học thuộc chủ đề này.
+                          </p>
+                        </div>
+                        {topicLessons.length === 0 ? (
+                          <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-3 text-xs text-gray-500">
+                            Chưa có bài học nào thuộc chủ đề này. Bạn có thể bổ sung bài học trong mục Quản lý bài học.
+                          </div>
+                        ) : (
+                          <div className="grid gap-3 md:grid-cols-2">
+                            {topicLessons.map((lesson) => {
+                              const lessonId = lesson.lessonId;
+                              const checked = selectedLessonIds.includes(lessonId);
+                              return (
+                                <div
+                                  key={lessonId}
+                                  className={`rounded-xl border px-3 py-3 text-sm transition ${
+                                    checked
+                                      ? 'border-emerald-500 bg-emerald-50 text-emerald-700'
+                                      : 'border-gray-200 bg-gray-50 text-gray-700 hover:border-emerald-200 hover:bg-white'
+                                  }`}
+                                >
+                                  <div className="flex flex-col gap-3">
+                                    <label className="flex flex-1 items-start gap-3">
+                                      <input
+                                        type="checkbox"
+                                        checked={checked}
+                                        onChange={(event) =>
+                                          handleToggleLesson(group.topicId, lessonId, event.target.checked)
+                                        }
+                                        className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
+                                      />
+                                      <div className="flex-1">
+                                        <p className="font-medium text-gray-900">{lesson.lessonName}</p>
+                                        {lesson.lessonOrder ? (
+                                          <p className="mt-0.5 text-xs text-gray-500">Tiết {lesson.lessonOrder}</p>
+                                        ) : null}
+                                      </div>
+                                    </label>
+                                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-end">
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() =>
+                                          handleOpenQuestionModal(group.topicId, group.topicName, lesson)
+                                        }
+                                        disabled={!canCreateQuestion}
+                                      >
+                                        Tạo câu hỏi
+                                      </Button>
+                                      <Button
+                                        type="button"
+                                        variant="secondary"
+                                        size="sm"
+                                        onClick={() =>
+                                          handleOpenQuestionBank(group.topicId, group.topicName, lesson)
+                                        }
+                                      >
+                                        Chọn từ ngân hàng
+                                      </Button>
+                                    </div>
+                                    {lessonDrafts[lessonId]?.length ? (
+                                      <div className="mt-3 w-full rounded-lg border border-emerald-100 bg-emerald-50/60 px-3 py-2">
+                                        <p className="text-xs font-semibold text-emerald-700">
+                                          Câu hỏi đã chọn ({lessonDrafts[lessonId].length})
+                                        </p>
+                                        <ul className="mt-2 space-y-2">
+                                          {lessonDrafts[lessonId].map((draft) => (
+                                            <li
+                                              key={draft.id}
+                                              className="rounded-md border border-white/80 bg-white px-3 py-2 text-xs text-gray-700 shadow-sm"
+                                            >
+                                              <p className="line-clamp-2 text-gray-700">{draft.questionText}</p>
+                                              <div className="mt-2 flex flex-wrap gap-2 text-[11px]">
+                                                {draft.questionType ? (
+                                                  <span className="inline-flex items-center rounded-full bg-sky-100 px-2.5 py-0.5 font-semibold text-sky-700">
+                                                    {draft.questionType}
+                                                  </span>
+                                                ) : null}
+                                                {draft.levelName ? (
+                                                  <span
+                                                    className={`inline-flex items-center rounded-full px-2.5 py-0.5 font-semibold ${getLevelBadgeClass(draft.levelName)}`}
+                                                  >
+                                                    {draft.levelName}
+                                                  </span>
+                                                ) : null}
+                                                <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 font-semibold text-slate-600">
+                                                  {draft.source === 'bank' ? 'Ngân hàng' : 'Tạo mới'}
+                                                </span>
+                                              </div>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        <div
+          className={`${
+            renderAsPage
+              ? 'rounded-3xl border border-emerald-100 bg-emerald-50/40 px-6 py-5 shadow-sm'
+              : 'rounded-lg border border-gray-200 bg-white p-4'
+          }`}
+        >
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-gray-700">
+              Nếu chưa có câu hỏi phù hợp, giáo viên có thể tạo mới và gán trực tiếp trong bước hoàn thiện đề thi sau khi lưu khung đề.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={handleCreateQuestion}>
+              Tạo câu hỏi mới
+            </Button>
+          </div>
+        </div>
+      </div>
+
+      <div
+        className={
+          renderAsPage
+            ? 'flex items-center justify-end gap-3 rounded-3xl border border-emerald-100 bg-white/95 px-8 py-6 shadow-sm'
+            : 'flex items-center justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4'
+        }
+      >
+        <Button
+          type="button"
+          variant={renderAsPage ? 'outline' : 'outline'}
+          onClick={onClose}
+          disabled={isSubmitting}
+        >
+          {renderAsPage ? 'Quay lại quản lý' : 'Hủy'}
+        </Button>
+        <Button type="submit" disabled={!canSubmit || isSubmitting}>
+          {isSubmitting ? 'Đang tạo...' : 'Tạo đề thi'}
+        </Button>
+      </div>
+    </form>
+  );
+
+  const questionModalElement =
+    questionModalContext && (
+      <QuestionFormModal
+        isOpen={isQuestionModalOpen}
+        onClose={handleCloseQuestionModal}
+        onSubmit={handleQuestionModalSubmit}
+        mode="create"
+        question={null}
+        submitting={questionSubmitting}
+        questionLevels={questionLevels}
+        questionTypeDetails={questionTypeDetails}
+        defaultGradeId={resolvedGradeId ?? undefined}
+        defaultLessonId={questionModalContext.lesson.lessonId}
+      />
+    );
+
+  const questionBankElement =
+    questionBankContext && (
+      <QuestionBankPickerModal
+        isOpen={isQuestionBankOpen}
+        onClose={handleCloseQuestionBank}
+        gradeId={resolvedGradeId ?? undefined}
+        lessonId={questionBankContext.lesson.lessonId}
+        lessonName={questionBankContext.lesson.lessonName}
+        topicName={questionBankContext.topicName}
+        onSelect={handleQuestionSelectedFromBank}
+      />
+    );
+
+  if (renderAsPage) {
+    return (
+      <>
+        <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100">
+          <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+            <div className="space-y-10">{formElement}</div>
+          </div>
+        </div>
+        {questionModalElement}
+        {questionBankElement}
+      </>
+    );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6 sm:px-6">
-      <div className="relative h-full w-full max-w-2xl overflow-hidden rounded-2xl bg-white shadow-xl sm:h-auto">
-        <form onSubmit={handleSubmit} className="flex h-full flex-col">
-          <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
-            <div>
-              <h2 className="text-xl font-semibold text-gray-900">Tạo đề thi từ ma trận</h2>
-              <p className="mt-1 text-sm text-gray-500">
-                Chọn ma trận và điều chỉnh thông tin để phát hành đề thi phù hợp với từng khối lớp.
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="ml-4 rounded-full border border-gray-200 p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-700"
-            >
-              <span className="sr-only">Đóng</span>
-              ×
-            </button>
-          </div>
-
-          <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
-            {error && (
-              <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                {error}
-              </div>
-            )}
-
-            <div className="space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700">
-                  Ma trận nguồn <span className="text-red-500">*</span>
-                </label>
-                <select
-                  value={form.matrixId ? String(form.matrixId) : ''}
-                  onChange={(event) => handleChange('matrixId', Number(event.target.value))}
-                  disabled={isLoadingData || availableMatrices.length === 0}
-                  className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-gray-100"
-                >
-                  <option value="">{isLoadingData ? 'Đang tải ma trận...' : 'Chọn ma trận'}</option>
-                  {availableMatrices.map((option) => (
-                    <option key={option.id} value={option.id}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-                {availableMatrices.length === 0 && !isLoadingData && (
-                  <p className="mt-1 text-xs text-orange-500">
-                    Không tìm thấy ma trận nào. Vui lòng tạo ma trận trước khi tạo đề thi.
-                  </p>
-                )}
-              </div>
-
-              <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3 text-sm text-gray-600">
-                <p>
-                  Tên đề thi sẽ tự động lấy theo ma trận đã chọn. Bạn có thể cập nhật lại trong giao diện chi tiết nếu
-                  cần.
-                </p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">Lớp học áp dụng</label>
-                  <select
-                    value={form.classroomId ?? ''}
-                    onChange={(event) => {
-                      const nextValue = event.target.value === '' ? null : Number(event.target.value);
-                      handleChange('classroomId', nextValue as ExamRequest['classroomId']);
-                    }}
-                    disabled={isLoadingData}
-                    className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-gray-100"
-                  >
-                    <option value="">{isLoadingData ? 'Đang tải danh sách lớp...' : 'Chọn lớp áp dụng (không bắt buộc)'}</option>
-                    {filteredClassrooms.map((classroom) => (
-                      <option key={classroom.id} value={classroom.id}>
-                        {classroom.name}
-                        {classroom.gradeName ? ` • Khối ${classroom.gradeName}` : ''}
-                      </option>
-                    ))}
-                  </select>
-                  {classrooms.length === 0 && !isLoadingData && (
-                    <p className="mt-1 text-xs text-orange-500">
-                      Bạn chưa có lớp học nào. Hãy tạo lớp trong mục Quản lý lớp học để gán đề thi cho lớp cụ thể.
-                    </p>
-                  )}
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Thời lượng làm bài (phút) <span className="text-red-500">*</span>
-                  </label>
-                  <Input
-                    type="number"
-                    value={form.durationMinutes ?? ''}
-                    onChange={(event) => handleChange('durationMinutes', Number(event.target.value))}
-                    min={1}
-                    placeholder="Ví dụ: 45"
-                    required
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700">
-                    Tổng điểm <span className="text-red-500">*</span>
-                  </label>
-                  <Input
-                    type="number"
-                    value={form.totalPoints ?? ''}
-                    onChange={(event) => handleChange('totalPoints', Number(event.target.value))}
-                    min={0}
-                    placeholder="Ví dụ: 10"
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-end gap-3 border-t border-gray-200 bg-gray-50 px-6 py-4">
-            <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
-              Hủy
-            </Button>
-            <Button type="submit" disabled={!canSubmit || isSubmitting}>
-              {isSubmitting ? 'Đang tạo...' : 'Tạo đề thi'}
-            </Button>
-          </div>
-        </form>
+    <>
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6 sm:px-6">
+        <div className="relative h-full w-full max-w-3xl overflow-hidden rounded-2xl bg-white shadow-xl sm:h-auto">
+          {formElement}
+        </div>
       </div>
-    </div>
+      {questionModalElement}
+      {questionBankElement}
+    </>
   );
 };
