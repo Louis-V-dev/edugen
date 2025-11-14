@@ -108,14 +108,14 @@ export const MatrixImportModal: React.FC<MatrixImportModalProps> = ({
               </div>
 
               <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                <p className="text-sm text-blue-800">
+                <div className="text-sm text-blue-800">
                   <strong>Lưu ý:</strong> File Excel phải có đúng định dạng với các sheet:
                   <ul className="list-disc list-inside mt-1 space-y-1">
                     <li>Thông tin ma trận</li>
                     <li>Chi tiết ma trận</li>
                     <li>Tỷ lệ phần trăm (tùy chọn)</li>
                   </ul>
-                </p>
+                </div>
               </div>
             </div>
 

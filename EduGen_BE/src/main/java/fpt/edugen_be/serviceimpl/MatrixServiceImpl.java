@@ -716,6 +716,8 @@ public class MatrixServiceImpl implements MatrixService {
                 .matrixName(matrix.getName())
                 .gradeId(matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null)
                 .gradeName(matrix.getGrade() != null ? matrix.getGrade().getGradeName() : null)
+                .assessmentType(matrix.getAssessmentType() != null ? matrix.getAssessmentType().name() : null)
+                .assessmentTypeLabel(matrix.getAssessmentType() != null ? matrix.getAssessmentType().getDisplayName() : null)
                 .totalQuestions(matrix.getTotalQuestions())
                 .percentage(matrix.getPercentage() != null ? toResponsePercentage(matrix.getPercentage()) : null)
                 .levels(levels)

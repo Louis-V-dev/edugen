@@ -19,6 +19,8 @@ public class MatrixTableResponse {
     private String matrixName;
     private Long gradeId;
     private String gradeName;
+    private String assessmentType; // Enum name (e.g., "MIDTERM")
+    private String assessmentTypeLabel; // Display name (e.g., "Kiểm tra giữa kỳ")
     private Integer totalQuestions;
     private MatrixPercentageResponse percentage;
 

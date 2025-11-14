@@ -1,5 +1,6 @@
 package fpt.edugen_be.util;
 
+import fpt.edugen_be.dto.response.MatrixPercentageResponse;
 import fpt.edugen_be.dto.response.MatrixTableResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.*;
@@ -20,7 +21,7 @@ import java.util.stream.Collectors;
 public class ExcelGenerator {
 
     /**
-     * Generate Excel file for matrix export in table format matching the image
+     * Generate Excel file for matrix export with 4 sheets: Overview (table), Information, Details, and Percentages
      */
     public Resource generateMatrixExcel(MatrixTableResponse matrixTable) {
         try (XSSFWorkbook workbook = new XSSFWorkbook();
@@ -34,10 +35,27 @@ public class ExcelGenerator {
             CellStyle summaryStyle = createSummaryStyle(workbook);
             CellStyle totalStyle = createTotalStyle(workbook);
 
-            // Create single sheet with table format
-            Sheet sheet = workbook.createSheet("Ma trận đề");
-            createMatrixTableSheet(sheet, matrixTable, titleStyle, headerStyle, dataStyle, 
+            // Sheet 1: Overview (Tổng quan) - Matrix table format
+            Sheet overviewSheet = workbook.createSheet("Tổng quan");
+            createMatrixTableSheet(overviewSheet, matrixTable, titleStyle, headerStyle, dataStyle, 
                     skillHeaderStyle, summaryStyle, totalStyle);
+
+            // Sheet 2: Matrix Information
+            Sheet infoSheet = workbook.createSheet("Thông tin ma trận");
+            createMatrixInfoSheet(infoSheet, matrixTable, titleStyle, headerStyle, dataStyle);
+
+            // Sheet 3: Matrix Details
+            Sheet detailsSheet = workbook.createSheet("Chi tiết ma trận");
+            createMatrixDetailsSheet(detailsSheet, matrixTable, titleStyle, headerStyle, dataStyle);
+
+            // Sheet 4: Percentages
+            Sheet percentageSheet = workbook.createSheet("Tỷ lệ phần trăm");
+            MatrixPercentageResponse percentage = matrixTable.getPercentage();
+            if (percentage == null) {
+                // Create empty percentage response if null
+                percentage = MatrixPercentageResponse.builder().build();
+            }
+            createPercentageSheet(percentageSheet, percentage, titleStyle, headerStyle, dataStyle);
 
             workbook.write(out);
             return new ByteArrayResource(out.toByteArray());
@@ -311,6 +329,195 @@ public class ExcelGenerator {
         for (int i = 0; i <= colTotalPercent; i++) {
             sheet.autoSizeColumn(i);
         }
+    }
+
+    /**
+     * Create matrix information sheet
+     */
+    private void createMatrixInfoSheet(Sheet sheet, MatrixTableResponse matrixTable, 
+            CellStyle titleStyle, CellStyle headerStyle, CellStyle dataStyle) {
+        int rowNum = 0;
+
+        // Title
+        Row titleRow = sheet.createRow(rowNum++);
+        Cell titleCell = titleRow.createCell(0);
+        titleCell.setCellValue("THÔNG TIN MA TRẬN ĐỀ");
+        titleCell.setCellStyle(titleStyle);
+        sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 1));
+
+        rowNum++; // Skip a row
+
+        // Headers
+        Row headerRow = sheet.createRow(rowNum++);
+        createCell(headerRow, 0, "Thông tin", headerStyle);
+        createCell(headerRow, 1, "Giá trị", headerStyle);
+
+        // Matrix Name
+        createInfoRow(sheet, rowNum++, "Tên ma trận", 
+                matrixTable.getMatrixName() != null ? matrixTable.getMatrixName() : "", dataStyle);
+
+        // Grade
+        createInfoRow(sheet, rowNum++, "Khối lớp", 
+                matrixTable.getGradeName() != null ? matrixTable.getGradeName() : "", dataStyle);
+
+        // Assessment Type
+        createInfoRow(sheet, rowNum++, "Loại đánh giá", 
+                matrixTable.getAssessmentTypeLabel() != null ? matrixTable.getAssessmentTypeLabel() : "", dataStyle);
+
+        // Total Questions
+        createInfoRow(sheet, rowNum++, "Tổng số câu hỏi", 
+                matrixTable.getTotalQuestions() != null ? matrixTable.getTotalQuestions().toString() : "0", dataStyle);
+
+        // Auto-size columns
+        for (int i = 0; i < 2; i++) {
+            sheet.autoSizeColumn(i);
+        }
+    }
+
+    /**
+     * Create percentage sheet
+     */
+    private void createPercentageSheet(Sheet sheet, MatrixPercentageResponse percentage, 
+            CellStyle titleStyle, CellStyle headerStyle, CellStyle dataStyle) {
+        log.info("Creating percentage sheet - Reading: {}, Writing: {}, Recognition: {}, Understanding: {}, Basic: {}, Advanced={}",
+            percentage.getPercentageReading(),
+            percentage.getPercentageWriting(),
+            percentage.getPercentageRecognition(),
+            percentage.getPercentageUnderstanding(),
+            percentage.getPercentageBasic(),
+            percentage.getPercentageAdvanced());
+
+        int rowNum = 0;
+
+        // Title
+        Row titleRow = sheet.createRow(rowNum++);
+        Cell titleCell = titleRow.createCell(0);
+        titleCell.setCellValue("TỶ LỆ PHẦN TRĂM");
+        titleCell.setCellStyle(titleStyle);
+        sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 1));
+
+        rowNum++; // Skip a row
+
+        // Headers
+        Row headerRow = sheet.createRow(rowNum++);
+        createCell(headerRow, 0, "Loại", headerStyle);
+        createCell(headerRow, 1, "Tỷ lệ (%)", headerStyle);
+
+        // Skill percentages - always show all rows, use "0%" if null
+        String readingValue = (percentage.getPercentageReading() != null)
+            ? percentage.getPercentageReading().toString() + "%"
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Đọc", readingValue, dataStyle);
+
+        String writingValue = (percentage.getPercentageWriting() != null)
+            ? percentage.getPercentageWriting().toString() + "%"
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Viết", writingValue, dataStyle);
+
+        rowNum++; // Skip a row
+
+        // Level percentages - always show all rows, use "0%" if null
+        String recognitionValue = (percentage.getPercentageRecognition() != null)
+            ? percentage.getPercentageRecognition().toString() + "%"
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Nhận biết", recognitionValue, dataStyle);
+
+        String understandingValue = (percentage.getPercentageUnderstanding() != null)
+            ? percentage.getPercentageUnderstanding().toString() + "%"
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Thông hiểu", understandingValue, dataStyle);
+
+        String applicationValue = (percentage.getPercentageApplication() != null)
+            ? percentage.getPercentageApplication().toString() + "%"
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Vận dụng", applicationValue, dataStyle);
+
+        String highApplicationValue = (percentage.getPercentageHighApplication() != null)
+            ? percentage.getPercentageHighApplication().toString() + "%"
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Vận dụng cao", highApplicationValue, dataStyle);
+
+        rowNum++; // Skip a row
+
+        // Difficulty group percentages - always show all rows, use "0%" if null
+        String basicValue = (percentage.getPercentageBasic() != null)
+            ? percentage.getPercentageBasic().toString() + "%"
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Cơ bản", basicValue, dataStyle);
+
+        String advancedValue = (percentage.getPercentageAdvanced() != null)
+            ? percentage.getPercentageAdvanced().toString() + "%"
+            : "0%";
+        createInfoRow(sheet, rowNum++, "Nâng cao", advancedValue, dataStyle);
+
+        rowNum++; // Skip a row
+
+        // Total Score
+        String totalScoreValue = (percentage.getTotalScore() != null)
+            ? percentage.getTotalScore().toString() + " điểm"
+            : "0 điểm";
+        createInfoRow(sheet, rowNum++, "Tổng điểm", totalScoreValue, dataStyle);
+
+        // Auto-size columns
+        for (int i = 0; i < 2; i++) {
+            sheet.autoSizeColumn(i);
+        }
+    }
+
+    /**
+     * Create matrix details sheet with list format
+     */
+    private void createMatrixDetailsSheet(Sheet sheet, MatrixTableResponse matrixTable,
+            CellStyle titleStyle, CellStyle headerStyle, CellStyle dataStyle) {
+        int rowNum = 0;
+
+        // Title
+        Row titleRow = sheet.createRow(rowNum++);
+        Cell titleCell = titleRow.createCell(0);
+        titleCell.setCellValue("CHI TIẾT MA TRẬN");
+        titleCell.setCellStyle(titleStyle);
+        sheet.addMergedRegion(new CellRangeAddress(0, 0, 0, 5));
+
+        rowNum++; // Skip a row
+
+        // Headers
+        Row headerRow = sheet.createRow(rowNum++);
+        createCell(headerRow, 0, "STT", headerStyle);
+        createCell(headerRow, 1, "Chủ đề", headerStyle);
+        createCell(headerRow, 2, "Mức độ", headerStyle);
+        createCell(headerRow, 3, "Loại câu hỏi", headerStyle);
+        createCell(headerRow, 4, "Kỹ năng", headerStyle);
+        createCell(headerRow, 5, "Số lượng", headerStyle);
+
+        // Data rows
+        int stt = 1;
+        for (MatrixTableResponse.MatrixRow matrixRow : matrixTable.getRows()) {
+            for (MatrixTableResponse.MatrixCell cell : matrixRow.getCells()) {
+                if (cell.getQuantity() != null && cell.getQuantity() > 0) {
+                    Row dataRow = sheet.createRow(rowNum++);
+                    createCell(dataRow, 0, String.valueOf(stt++), dataStyle);
+                    createCell(dataRow, 1, matrixRow.getTopicsDescription(), dataStyle);
+                    createCell(dataRow, 2, cell.getLevelName(), dataStyle);
+                    createCell(dataRow, 3, cell.getQuestionTypeName(), dataStyle);
+                    createCell(dataRow, 4, matrixRow.getSkillName(), dataStyle);
+                    createCell(dataRow, 5, cell.getQuantity().toString(), dataStyle);
+                }
+            }
+        }
+
+        // Auto-size columns
+        for (int i = 0; i < 6; i++) {
+            sheet.autoSizeColumn(i);
+        }
+    }
+
+    /**
+     * Helper method to create an info row (label, value)
+     */
+    private void createInfoRow(Sheet sheet, int rowNum, String label, String value, CellStyle dataStyle) {
+        Row row = sheet.createRow(rowNum);
+        createCell(row, 0, label, dataStyle);
+        createCell(row, 1, value, dataStyle);
     }
 
     private void createCell(Row row, int col, String value, CellStyle style) {
