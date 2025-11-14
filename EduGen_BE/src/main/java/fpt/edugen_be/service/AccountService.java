@@ -26,5 +26,7 @@ public interface AccountService {
 
     AccountResponse getCurrentAccount();
 
+    AccountResponse updateCurrentAccountEmail(String email);
+
     int getActiveUsers();
 }

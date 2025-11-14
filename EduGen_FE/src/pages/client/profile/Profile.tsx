@@ -57,93 +57,95 @@ export const Profile: React.FC = () => {
   }
 
   return (
-    <div className="max-w-4xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
-      {/* Header */}
-      <div className="mb-6">
-        <button
-          onClick={() => navigate('/')}
-          className="flex items-center text-gray-600 hover:text-gray-900 mb-4"
-        >
-          <ArrowLeft className="h-5 w-5 mr-2" />
-          <span>Quay lại</span>
-        </button>
-        <h1 className="text-3xl font-bold text-gray-900">Hồ sơ cá nhân</h1>
-        <p className="text-gray-600 mt-2">Xem và quản lý thông tin tài khoản của bạn</p>
-      </div>
-
-      {/* Profile Card */}
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
-        {/* Avatar Section */}
-        <div className="bg-gradient-to-r from-primary-500 to-primary-600 px-6 py-8">
-          <div className="flex items-center space-x-6">
-            <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center">
-              <span className="text-3xl font-bold text-primary-600">
-                {getInitials(account.username)}
-              </span>
-            </div>
-            <div className="text-white">
-              <h2 className="text-2xl font-bold">{account.username}</h2>
-              <p className="text-primary-100 mt-1">{account.email || 'Chưa cập nhật email'}</p>
-            </div>
-          </div>
+    <div className="min-h-screen bg-gray-50 py-8 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-4xl mx-auto">
+        {/* Header */}
+        <div className="mb-8">
+          <button
+            onClick={() => navigate('/')}
+            className="flex items-center text-gray-600 hover:text-gray-900 mb-4 transition-colors"
+          >
+            <ArrowLeft className="h-5 w-5 mr-2" />
+            <span>Quay lại</span>
+          </button>
+          <h1 className="text-3xl font-bold text-gray-900">Hồ sơ cá nhân</h1>
+          <p className="text-gray-600 mt-2">Xem và quản lý thông tin tài khoản của bạn</p>
         </div>
 
-        {/* Info Section */}
-        <div className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Username */}
-            <div className="flex items-start space-x-4">
-              <div className="flex-shrink-0">
-                <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
-                  <User className="h-5 w-5 text-primary-600" />
-                </div>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-500">Tên đăng nhập</p>
-                <p className="text-base font-semibold text-gray-900 mt-1">{account.username}</p>
-              </div>
-            </div>
-
-            {/* Email */}
-            <div className="flex items-start space-x-4">
-              <div className="flex-shrink-0">
-                <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
-                  <Mail className="h-5 w-5 text-primary-600" />
-                </div>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-500">Email</p>
-                <p className="text-base font-semibold text-gray-900 mt-1">
-                  {account.email || 'Chưa cập nhật'}
-                </p>
-              </div>
-            </div>
-
-            {/* Role */}
-            <div className="flex items-start space-x-4">
-              <div className="flex-shrink-0">
-                <div className="w-10 h-10 bg-primary-100 rounded-lg flex items-center justify-center">
-                  <Shield className="h-5 w-5 text-primary-600" />
-                </div>
-              </div>
-              <div className="flex-1 min-w-0">
-                <p className="text-sm font-medium text-gray-500">Vai trò</p>
-                <span className="inline-block mt-1 px-3 py-1 text-sm font-semibold rounded-full bg-primary-100 text-primary-700">
-                  {getRoleDisplayName(account.roleName)}
+        {/* Profile Card */}
+        <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+          {/* Avatar Section */}
+          <div className="bg-gradient-to-r from-primary-500 via-primary-600 to-primary-700 px-8 py-10">
+            <div className="flex items-center space-x-6">
+              <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center shadow-lg">
+                <span className="text-4xl font-bold text-primary-600">
+                  {getInitials(account.username)}
                 </span>
+              </div>
+              <div className="text-white">
+                <h2 className="text-3xl font-bold">{account.username}</h2>
+                <p className="text-primary-100 mt-2 text-lg">{account.email || 'Chưa cập nhật email'}</p>
               </div>
             </div>
           </div>
 
-          {/* Action Buttons */}
-          <div className="mt-8 pt-6 border-t border-gray-200">
-            <button
-              onClick={() => navigate('/profile/edit')}
-              className="inline-flex items-center px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors"
-            >
-              <Edit className="h-4 w-4 mr-2" />
-              <span>Chỉnh sửa hồ sơ</span>
-            </button>
+          {/* Info Section */}
+          <div className="p-8">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Username */}
+              <div className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
+                    <User className="h-6 w-6 text-primary-600" />
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-500 mb-1">Tên đăng nhập</p>
+                  <p className="text-lg font-semibold text-gray-900">{account.username}</p>
+                </div>
+              </div>
+
+              {/* Email */}
+              <div className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
+                    <Mail className="h-6 w-6 text-primary-600" />
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-500 mb-1">Email</p>
+                  <p className="text-lg font-semibold text-gray-900 break-words">
+                    {account.email || 'Chưa cập nhật'}
+                  </p>
+                </div>
+              </div>
+
+              {/* Role */}
+              <div className="flex items-start space-x-4 p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors md:col-span-2">
+                <div className="flex-shrink-0">
+                  <div className="w-12 h-12 bg-primary-100 rounded-xl flex items-center justify-center">
+                    <Shield className="h-6 w-6 text-primary-600" />
+                  </div>
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium text-gray-500 mb-2">Vai trò</p>
+                  <span className="inline-block px-4 py-2 text-sm font-semibold rounded-full bg-primary-100 text-primary-700">
+                    {getRoleDisplayName(account.roleName)}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Action Buttons */}
+            <div className="mt-8 pt-6 border-t border-gray-200">
+              <button
+                onClick={() => navigate('/profile/edit')}
+                className="inline-flex items-center px-6 py-3 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors shadow-md hover:shadow-lg"
+              >
+                <Edit className="h-5 w-5 mr-2" />
+                <span>Chỉnh sửa hồ sơ</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

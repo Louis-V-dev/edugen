@@ -170,6 +170,36 @@ public class AccountServiceImpl implements AccountService {
         return toResponse(account);
     }
 
+    @Override
+    @Transactional
+    public AccountResponse updateCurrentAccountEmail(String email) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        
+        if (authentication == null || !(authentication.getPrincipal() instanceof CustomUserDetails userDetails)) {
+            log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
+            throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+        }
+
+        Account account = userDetails.getAccount();
+        
+        if (account == null) {
+            log.warn(AccountConstant.LOG_FAILED_ACCOUNT_NOT_FOUND, "current user");
+            throw new ResourceNotFoundException(AccountConstant.MESSAGE_FAILED_ACCOUNT_NOT_FOUND);
+        }
+
+        // Check if email already exists (excluding current user's email)
+        if (!email.equals(account.getEmail()) && accountRepository.existsByEmail(email)) {
+            log.warn("Email already exists: {}", email);
+            throw new ResourceAlreadyExistsException(AccountConstant.MESSAGE_FAILED_EMAIL_EXISTS);
+        }
+
+        account.setEmail(email);
+        Account updatedAccount = accountRepository.save(account);
+        log.info("Updated email for account: {}", account.getId());
+        
+        return toResponse(updatedAccount);
+    }
+
 
 
     private Account toEntity(AccountRequest request, Role role) {
@@ -208,7 +238,12 @@ public class AccountServiceImpl implements AccountService {
             account.setPassword(passwordEncoder.encode(request.getPassword()));
         }
 
-        if(account.getEmail() != null && !account.getEmail().isEmpty()) {
+        if(request.getEmail() != null && !request.getEmail().isEmpty()) {
+            // Check if email already exists (excluding current user's email)
+            if (!request.getEmail().equals(account.getEmail()) && accountRepository.existsByEmail(request.getEmail())) {
+                log.warn("Email already exists: {}", request.getEmail());
+                throw new ResourceAlreadyExistsException(AccountConstant.MESSAGE_FAILED_EMAIL_EXISTS);
+            }
             account.setEmail(request.getEmail());
         }
 

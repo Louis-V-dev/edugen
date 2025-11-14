@@ -137,10 +137,7 @@ public class WalletController {
                 vnp_TransactionStatus, vnp_TxnRef, vnp_SecureHash, request);
     }
 
-    /**
-     * Endpoint dự phòng cho VNPay callback (nếu VNPay merchant portal cấu hình URL này)
-     * Forward đến payment-callback handler
-     */
+
     @GetMapping("/api/vnpay/payment-return")
     @Operation(summary = "VNPay payment return endpoint (alias for payment-callback)")
     public ResponseEntity<?> vnpayPaymentReturn(
@@ -162,9 +159,6 @@ public class WalletController {
                 vnp_TransactionStatus, vnp_TxnRef, vnp_SecureHash, request);
     }
 
-    /**
-     * Xử lý payment callback từ VNPay
-     */
     private ResponseEntity<?> processPaymentCallback(
             @RequestParam(required = false) String vnp_Amount,
             @RequestParam(required = false) String vnp_BankCode,
