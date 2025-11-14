@@ -135,4 +135,56 @@ public class GeminiConstant {
         === CÂU HỎI THỨ %d ===
         Hãy tạo câu hỏi và trả về JSON theo format trên. LƯU Ý: questionText PHẢI bắt đầu bằng "(Khối %d) ".
         """;
+
+    public static final String PROMPT_MULTIPLE_CHOICE_PASSAGE = """
+        Bạn là giáo viên ngữ văn THPT. Tạo 1 câu hỏi trắc nghiệm lớp %d dựa trên bài đọc sau:
+
+        === BÀI ĐỌC ===
+        %s
+
+        === YÊU CẦU ===
+        - CHỈ TRẢ VỀ JSON THUẦN, KHÔNG thêm ```json, KHÔNG giải thích
+        - 4 đáp án A B C D, chỉ 1 đúng (isCorrect: true)
+        - Câu hỏi PHẢI bắt đầu bằng format: "(Khối %d) " + nội dung câu hỏi
+        - Câu hỏi phải liên quan trực tiếp đến nội dung bài đọc
+        - %s
+
+        === FORMAT JSON BẮT BUỘC ===
+        {
+          "questionText": "(Khối %d) Nội dung câu hỏi",
+          "explanationText": "Giải thích đáp án đúng. Giải thích tại sao các đáp án khác sai.",
+          "options": [
+            {"text": "A. Đáp án A", "isCorrect": false},
+            {"text": "B. Đáp án B", "isCorrect": true},
+            {"text": "C. Đáp án C", "isCorrect": false},
+            {"text": "D. Đáp án D", "isCorrect": false}
+          ]
+        }
+
+        === CÂU HỎI THỨ %d ===
+        Hãy tạo câu hỏi và trả về JSON theo format trên. LƯU Ý: questionText PHẢI bắt đầu bằng "(Khối %d) ".
+        """;
+
+    public static final String PROMPT_ESSAY_PASSAGE = """
+        Bạn là giáo viên ngữ văn THPT. Tạo 1 câu hỏi tự luận lớp %d dựa trên bài đọc sau:
+
+        === BÀI ĐỌC ===
+        %s
+
+        === YÊU CẦU ===
+        - CHỈ TRẢ VỀ JSON THUẦN, KHÔNG thêm ```json, KHÔNG giải thích
+        - Không có options (câu tự luận)
+        - Câu hỏi PHẢI bắt đầu bằng format: "(Khối %d) " + nội dung câu hỏi
+        - Câu hỏi phải liên quan trực tiếp đến nội dung bài đọc
+        - %s
+
+        === FORMAT JSON BẮT BUỘC ===
+        {
+          "questionText": "(Khối %d) Nội dung câu hỏi tự luận",
+          "explanationText": "Hướng dẫn giải và gợi ý trả lời"
+        }
+
+        === CÂU HỎI THỨ %d ===
+        Hãy tạo câu hỏi và trả về JSON theo format trên. LƯU Ý: questionText PHẢI bắt đầu bằng "(Khối %d) ".
+        """;
 }

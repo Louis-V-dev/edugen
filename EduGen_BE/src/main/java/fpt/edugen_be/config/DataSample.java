@@ -15,6 +15,10 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.NoResultException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -44,6 +48,10 @@ public class DataSample implements CommandLineRunner {
     private final TopicRepository topicRepository;
     private final SettingsRepository settingsRepository;
     private final WalletService walletService;
+    private final PassageRepository passageRepository;
+    
+    @PersistenceContext
+    private EntityManager entityManager;
 
     @Value("${spring.security.user.password}")
     private String adminPassword;
@@ -70,6 +78,7 @@ public class DataSample implements CommandLineRunner {
         addTopicsAndLessons();
         addMatrices();
         addMatrixDetails();
+        addSamplePassages();
         addSampleQuestions();
         addSettings();
     }
@@ -441,6 +450,7 @@ public class DataSample implements CommandLineRunner {
         }
     }
 
+    @Transactional
     private void addCurriculums() {
         if (curriculumRepository.count() == 0) {
             // Tạo curriculum mặc định cho mỗi grade
@@ -1351,95 +1361,157 @@ public class DataSample implements CommandLineRunner {
         }
     }
 
+    @Transactional
     private void addMatrices() {
         if (matrixRepository.count() == 0) {
-            Grade grade10 = gradeRepository.findAll().stream()
-                    .filter(g -> g.getGradeName().equals("Lớp 10"))
-                    .findFirst()
-                    .orElse(null);
-
-            if (grade10 != null) {
-                // Create MatrixPercentage for seed data
-                // Ma trận: Đọc 60%, Viết 40%
-                // Mức độ: Nhận biết 30%, Thông hiểu 40%, Vận dụng 20%, Vận dụng cao 10%
-                MatrixPercentage percentage = MatrixPercentage.builder()
-                        .percentageReading(60.0)           // 60% Đọc
-                        .percentageWriting(40.0)           // 40% Viết
-                        .percentageRecognition(30.0)       // 30% Nhận biết
-                        .percentageUnderstanding(40.0)     // 40% Thông hiểu
-                        .percentageApplication(20.0)       // 20% Vận dụng
-                        .percentageHighApplication(10.0)   // 10% Vận dụng cao
-                        .percentageBasic(70.0)             // 70% Cơ bản (tự động tính)
-                        .percentageAdvanced(30.0)          // 30% Nâng cao (tự động tính)
-                        .totalScore(10)                    // 10 điểm
-                        .build();
+            log.info("Creating matrices for all grades and assessment types...");
+            
+            // Lấy tất cả các khối lớp
+            List<Grade> grades = gradeRepository.findAll();
+            
+            for (Grade grade : grades) {
+                int gradeLevel = grade.getGradeLevel();
                 
-                Matrix matrix = Matrix.builder()
-                        .grade(grade10)
-                        .name("Ma trận đề kiểm tra định kỳ môn Ngữ văn lớp 10 - Học kỳ 1")
-                        .totalQuestions(10)
-                        .percentage(percentage)
-                        .build();
-                matrix.setAssessmentType(AssessmentType.MIDTERM);
-                matrix.setDeleted(false);
-                matrix.setActive(true);
-                matrixRepository.save(matrix);
-                log.info("Matrix created for Grade 10 with percentage data");
+                // Tạo ma trận cho các assessment_type phổ biến
+                createMatrixForGrade(grade, AssessmentType.MIDTERM, "Giữa kì 1", 1);
+                createMatrixForGrade(grade, AssessmentType.MIDTERM, "Giữa kì 2", 2);
+                createMatrixForGrade(grade, AssessmentType.FINAL, "Cuối kì 1", 1);
+                createMatrixForGrade(grade, AssessmentType.FINAL, "Cuối kì 2", 2);
+                
+                // Tạo một vài ma trận kiểm tra 1 tiết và 15 phút cho các lớp
+                if (gradeLevel >= 6 && gradeLevel <= 9) {
+                    // THCS: thêm kiểm tra 1 tiết và 15 phút
+                    createMatrixForGrade(grade, AssessmentType.PERIOD, "Kiểm tra 1 tiết", 1);
+                    createMatrixForGrade(grade, AssessmentType.FIFTEEN_MINUTE, "Kiểm tra 15 phút", 1);
+                }
             }
+            
+            log.info("Matrices created for all grades and assessment types");
         }
     }
+    
+    private void createMatrixForGrade(Grade grade, AssessmentType assessmentType, 
+                                     String periodName, int semesterNumber) {
+        String gradeName = grade.getGradeName();
+        int totalQuestions = getTotalQuestionsForAssessment(assessmentType);
+        
+        // Tạo MatrixPercentage với tỷ lệ phù hợp theo loại kiểm tra
+        MatrixPercentage percentage = createPercentageForAssessment(assessmentType, totalQuestions);
+        
+        // Tạo tên ma trận
+        String matrixName = String.format("Ma trận đề %s môn Ngữ văn %s - %s", 
+                assessmentType.getDisplayName(), gradeName, periodName);
+        
+        Matrix matrix = Matrix.builder()
+                .grade(grade)
+                .name(matrixName)
+                .totalQuestions(totalQuestions)
+                .percentage(percentage)
+                .build();
+        matrix.setAssessmentType(assessmentType);
+        matrix.setDeleted(false);
+        matrix.setActive(true);
+        matrixRepository.save(matrix);
+        
+        log.info("Matrix created: {} - {}", gradeName, matrixName);
+    }
+    
+    private int getTotalQuestionsForAssessment(AssessmentType assessmentType) {
+        return switch (assessmentType) {
+            case FIFTEEN_MINUTE -> 5;      // Kiểm tra 15 phút: 5 câu
+            case PERIOD -> 8;              // Kiểm tra 1 tiết: 8 câu
+            case MIDTERM -> 10;            // Giữa kì: 10 câu
+            case FINAL -> 12;              // Cuối kì: 12 câu
+            default -> 10;
+        };
+    }
+    
+    private MatrixPercentage createPercentageForAssessment(AssessmentType assessmentType, int totalQuestions) {
+        return switch (assessmentType) {
+            case FIFTEEN_MINUTE -> {
+                // Kiểm tra 15 phút: Đọc 100%, Nhận biết 60%, Thông hiểu 40%
+                yield MatrixPercentage.builder()
+                        .percentageReading(100.0)
+                        .percentageWriting(0.0)
+                        .percentageRecognition(60.0)
+                        .percentageUnderstanding(40.0)
+                        .percentageApplication(0.0)
+                        .percentageHighApplication(0.0)
+                        .percentageBasic(100.0)
+                        .percentageAdvanced(0.0)
+                        .totalScore(10)
+                        .build();
+            }
+            case PERIOD -> {
+                // Kiểm tra 1 tiết: Đọc 70%, Viết 30%, Nhận biết 40%, Thông hiểu 40%, Vận dụng 20%
+                yield MatrixPercentage.builder()
+                        .percentageReading(70.0)
+                        .percentageWriting(30.0)
+                        .percentageRecognition(40.0)
+                        .percentageUnderstanding(40.0)
+                        .percentageApplication(20.0)
+                        .percentageHighApplication(0.0)
+                        .percentageBasic(80.0)
+                        .percentageAdvanced(20.0)
+                        .totalScore(10)
+                        .build();
+            }
+            case MIDTERM -> {
+                // Giữa kì: Đọc 60%, Viết 40%, Nhận biết 30%, Thông hiểu 40%, Vận dụng 20%, Vận dụng cao 10%
+                yield MatrixPercentage.builder()
+                        .percentageReading(60.0)
+                        .percentageWriting(40.0)
+                        .percentageRecognition(30.0)
+                        .percentageUnderstanding(40.0)
+                        .percentageApplication(20.0)
+                        .percentageHighApplication(10.0)
+                        .percentageBasic(70.0)
+                        .percentageAdvanced(30.0)
+                        .totalScore(10)
+                        .build();
+            }
+            case FINAL -> {
+                // Cuối kì: Đọc 50%, Viết 50%, Nhận biết 25%, Thông hiểu 35%, Vận dụng 25%, Vận dụng cao 15%
+                yield MatrixPercentage.builder()
+                        .percentageReading(50.0)
+                        .percentageWriting(50.0)
+                        .percentageRecognition(25.0)
+                        .percentageUnderstanding(35.0)
+                        .percentageApplication(25.0)
+                        .percentageHighApplication(15.0)
+                        .percentageBasic(60.0)
+                        .percentageAdvanced(40.0)
+                        .totalScore(10)
+                        .build();
+            }
+            default -> {
+                // Mặc định: giống giữa kì
+                yield MatrixPercentage.builder()
+                        .percentageReading(60.0)
+                        .percentageWriting(40.0)
+                        .percentageRecognition(30.0)
+                        .percentageUnderstanding(40.0)
+                        .percentageApplication(20.0)
+                        .percentageHighApplication(10.0)
+                        .percentageBasic(70.0)
+                        .percentageAdvanced(30.0)
+                        .totalScore(10)
+                        .build();
+            }
+        };
+    }
 
+    @Transactional
     private void addMatrixDetails() {
         if (matrixDetailRepository.count() == 0) {
-            Matrix matrix = matrixRepository.findAll().stream().findFirst().orElse(null);
-
-            if (matrix == null) {
-                log.warn("No matrix found to create matrix details");
+            List<Matrix> matrices = matrixRepository.findAll();
+            
+            if (matrices.isEmpty()) {
+                log.warn("No matrices found to create matrix details");
                 return;
             }
 
-            // Lấy các topics của lớp 10 học kỳ 1
-            Grade grade10 = gradeRepository.findAll().stream()
-                    .filter(g -> g.getGradeName().equals("Lớp 10"))
-                    .findFirst()
-                    .orElse(null);
-
-            if (grade10 == null) {
-                log.warn("Grade 10 not found");
-                return;
-            }
-
-            // Tìm curriculum của lớp 10
-            Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(grade10.getGradeId())
-                    .stream()
-                    .findFirst()
-                    .orElse(null);
-
-            if (curriculum == null) {
-                log.warn("No curriculum found for grade 10");
-                return;
-            }
-
-            // Tìm học kỳ 1
-            CurriculumSemester semester1 = curriculumSemesterRepository
-                    .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), 1)
-                    .orElse(null);
-
-            if (semester1 == null) {
-                log.warn("No semester 1 found");
-                return;
-            }
-
-            // Lấy tất cả topics của học kỳ 1
-            java.util.List<Topic> topics = topicRepository
-                    .findByIsDeletedFalseAndCurriculumSemester_IdOrderByTopicOrder(semester1.getId());
-
-            if (topics.size() < 4) {
-                log.warn("Not enough topics found for semester 1");
-                return;
-            }
-
-            // Lấy levels và skills
+            // Lấy levels và skills một lần
             Level nhanBiet = levelRepository.findAll().stream()
                     .filter(l -> "Nhận biết".equals(l.getName()))
                     .findFirst()
@@ -1472,67 +1544,290 @@ public class DataSample implements CommandLineRunner {
                 return;
             }
 
-            // Lấy 4 topics đầu cho kĩ năng ĐỌC
-            // Topic 1: Thần thoại và sử thi
-            // Topic 2: Truyện
-            // Topic 3: Thơ trữ tình
-            // Topic 4: Sân khấu dân gian (chèo/tuồng)
-            Topic topic1 = topics.size() > 0 ? topics.get(0) : null;
-            Topic topic2 = topics.size() > 1 ? topics.get(1) : null;
-            Topic topic3 = topics.size() > 2 ? topics.get(2) : null;
-            Topic topic4 = topics.size() > 3 ? topics.get(3) : null;
-
-            // Lấy 2 topics cho kĩ năng VIẾT (nếu có thêm, không thì dùng lại)
-            Topic topic5 = topics.size() > 4 ? topics.get(4) : topic1;
-            Topic topic6 = topics.size() > 5 ? topics.get(5) : topic2;
-
-            java.util.List<Topic> docTopics = java.util.Arrays.asList(topic1, topic2, topic3, topic4);
-            java.util.List<Topic> vietTopics = java.util.Arrays.asList(topic5, topic6);
-
             QuestionTypeEnums tracNghiem = QuestionTypeEnums.MULTIPLE_CHOICE;
             QuestionTypeEnums tuLuan = QuestionTypeEnums.ESSAY;
 
-            // ========================================
-            // PHÂN BỐ THEO MA TRẬN: 70% CƠ BẢN - 30% NÂNG CAO
-            // ========================================
-            // 📊 70% Cơ bản = Nhận biết (30%) + Thông hiểu (40%)
-            // 🚀 30% Nâng cao = Vận dụng (20%) + Vận dụng cao (10%)
+            // Tạo matrix details cho tất cả các ma trận
+            for (Matrix matrix : matrices) {
+                createMatrixDetailsForMatrix(matrix, nhanBiet, thongHieu, vanDung, vanDungCao, 
+                                            docSkill, vietSkill, tracNghiem, tuLuan);
+            }
 
-            // Tổng: 10 câu
-            // Theo Kỹ năng: Đọc 60% = 6 câu | Viết 40% = 4 câu
-            // Theo Mức độ: Nhận biết 30% = 3 câu | Thông hiểu 40% = 4 câu | Vận dụng 20% = 2 câu | Vận dụng cao 10% = 1 câu
-
-            // ========================================
-            // KĨ NĂNG ĐỌC - 60% (6 câu)
-            // ========================================
-            // Nhận biết TN: 3 câu (phần Đọc)
-            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, 3);
-
-            // Thông hiểu TL: 1 câu (phần Đọc)
-            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tuLuan, 1);
-
-            // Vận dụng TL: 1 câu (phần Đọc)
-            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDung, tuLuan, 1);
-
-            // Vận dụng cao TL: 1 câu (phần Đọc)
-            createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDungCao, tuLuan, 1);
-
-            // ========================================
-            // KĨ NĂNG VIẾT - 40% (4 câu)
-            // ========================================
-            // Thông hiểu TL: 3 câu (phần Viết - chọn 1*)
-            createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, thongHieu, tuLuan, 3);
-
-            // Vận dụng TL: 1 câu (phần Viết - chọn 1*)
-            createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, vanDung, tuLuan, 1);
-
-            log.info("✅ Matrix details created successfully - Total: 10 questions (Đọc 6 + Viết 4)");
-            log.info("📖 Đọc (60% = 6 câu): Nhận biết 3TN, Thông hiểu 1TL, Vận dụng 1TL, Vận dụng cao 1TL");
-            log.info("✍️ Viết (40% = 4 câu): Thông hiểu 3TL (chọn 1*), Vận dụng 1TL (chọn 1*)");
-            log.info("📊 Tổng: Nhận biết 30% (3 câu), Thông hiểu 40% (4 câu), Vận dụng 20% (2 câu), Vận dụng cao 10% (1 câu)");
+            log.info("✅ Matrix details created for {} matrices", matrices.size());
         }
     }
+    
+    private void createMatrixDetailsForMatrix(Matrix matrix, Level nhanBiet, Level thongHieu, 
+                                            Level vanDung, Level vanDungCao,
+                                            Skill docSkill, Skill vietSkill,
+                                            QuestionTypeEnums tracNghiem, QuestionTypeEnums tuLuan) {
+        // Lấy gradeId trực tiếp từ database mà không cần truy cập Grade proxy
+        Long gradeId;
+        try {
+            gradeId = (Long) entityManager.createNativeQuery(
+                "SELECT grade_id FROM matrix WHERE matrix_id = :matrixId"
+            )
+            .setParameter("matrixId", matrix.getId())
+            .getSingleResult();
+        } catch (NoResultException e) {
+            log.warn("Matrix not found in database with id: {}", matrix.getId());
+            return;
+        }
+        
+        if (gradeId == null) {
+            log.warn("GradeId is null for matrix: {}", matrix.getId());
+            return;
+        }
+        
+        // Fetch Grade entity trực tiếp từ repository
+        Grade fullGrade = gradeRepository.findById(gradeId).orElse(null);
+        if (fullGrade == null) {
+            log.warn("Grade not found with id: {}", gradeId);
+            return;
+        }
+        
+        // Fetch lại matrix để đảm bảo có đầy đủ thông tin
+        Matrix matrixWithGrade = matrixRepository.findById(matrix.getId()).orElse(null);
+        if (matrixWithGrade == null) {
+            log.warn("Matrix not found with id: {}", matrix.getId());
+            return;
+        }
+        
+        AssessmentType assessmentType = matrixWithGrade.getAssessmentType();
+        
+        // Xác định học kỳ dựa trên tên ma trận
+        int semesterNumber = 1; // Mặc định học kỳ 1
+        String matrixName = matrix.getName();
+        if (matrixName.contains("kì 2") || matrixName.contains("kỳ 2")) {
+            semesterNumber = 2;
+        }
+        
+        // Tìm curriculum của grade
+        Curriculum curriculum = curriculumRepository.findByGradeGradeIdAndIsDeletedFalse(gradeId)
+                .stream()
+                .findFirst()
+                .orElse(null);
 
+        if (curriculum == null) {
+            log.warn("No curriculum found for grade: {}", fullGrade.getGradeName());
+            return;
+        }
+
+        // Tìm học kỳ
+        CurriculumSemester semester = curriculumSemesterRepository
+                .findByCurriculumIdAndSemesterNumberAndIsDeletedFalse(curriculum.getId(), semesterNumber)
+                .orElse(null);
+
+        if (semester == null) {
+            log.warn("No semester {} found for grade: {}", semesterNumber, fullGrade.getGradeName());
+            return;
+        }
+
+        // Lấy topics của học kỳ
+        java.util.List<Topic> topics = topicRepository
+                .findByIsDeletedFalseAndCurriculumSemester_IdOrderByTopicOrder(semester.getId());
+
+        if (topics.isEmpty()) {
+            log.warn("No topics found for semester {} of grade: {}", semesterNumber, fullGrade.getGradeName());
+            return;
+        }
+
+        // Chọn topics cho Đọc và Viết
+        Topic topic1 = topics.size() > 0 ? topics.get(0) : null;
+        Topic topic2 = topics.size() > 1 ? topics.get(1) : null;
+        Topic topic3 = topics.size() > 2 ? topics.get(2) : null;
+        Topic topic4 = topics.size() > 3 ? topics.get(3) : topic1;
+
+        java.util.List<Topic> docTopics = java.util.Arrays.asList(topic1, topic2, topic3, topic4);
+        java.util.List<Topic> vietTopics = java.util.Arrays.asList(
+                topics.size() > 4 ? topics.get(4) : topic1,
+                topics.size() > 5 ? topics.get(5) : topic2
+        );
+
+        // Tạo matrix details dựa trên assessment type
+        MatrixPercentage percentage = matrix.getPercentage();
+        int totalQuestions = matrix.getTotalQuestions();
+        
+        if (assessmentType == AssessmentType.FIFTEEN_MINUTE) {
+            // Kiểm tra 15 phút: 5 câu, chỉ Đọc, Nhận biết 60%, Thông hiểu 40%
+            int nhanBietCount = (int) Math.round(totalQuestions * percentage.getPercentageRecognition() / 100.0);
+            int thongHieuCount = totalQuestions - nhanBietCount;
+            
+            if (nhanBietCount > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, nhanBietCount);
+            }
+            if (thongHieuCount > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tracNghiem, thongHieuCount);
+            }
+        } else if (assessmentType == AssessmentType.PERIOD) {
+            // Kiểm tra 1 tiết: 8 câu, Đọc 70%, Viết 30%
+            int docCount = (int) Math.round(totalQuestions * percentage.getPercentageReading() / 100.0);
+            int vietCount = totalQuestions - docCount;
+            
+            // Đọc: Nhận biết 40%, Thông hiểu 40%, Vận dụng 20%
+            int docNhanBiet = (int) Math.round(docCount * 0.5);
+            int docThongHieu = (int) Math.round(docCount * 0.3);
+            int docVanDung = docCount - docNhanBiet - docThongHieu;
+            
+            if (docNhanBiet > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, docNhanBiet);
+            }
+            if (docThongHieu > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tuLuan, docThongHieu);
+            }
+            if (docVanDung > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDung, tuLuan, docVanDung);
+            }
+            
+            // Viết: Thông hiểu 100%
+            if (vietCount > 0) {
+                createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, thongHieu, tuLuan, vietCount);
+            }
+        } else if (assessmentType == AssessmentType.MIDTERM) {
+            // Giữa kì: 10 câu, Đọc 60%, Viết 40%
+            int docCount = (int) Math.round(totalQuestions * percentage.getPercentageReading() / 100.0);
+            int vietCount = totalQuestions - docCount;
+            
+            // Đọc: Nhận biết 30%, Thông hiểu 40%, Vận dụng 20%, Vận dụng cao 10%
+            int docNhanBiet = (int) Math.round(docCount * percentage.getPercentageRecognition() / 100.0);
+            int docThongHieu = (int) Math.round(docCount * percentage.getPercentageUnderstanding() / 100.0);
+            int docVanDung = (int) Math.round(docCount * percentage.getPercentageApplication() / 100.0);
+            int docVanDungCao = docCount - docNhanBiet - docThongHieu - docVanDung;
+            
+            if (docNhanBiet > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, docNhanBiet);
+            }
+            if (docThongHieu > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tuLuan, docThongHieu);
+            }
+            if (docVanDung > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDung, tuLuan, docVanDung);
+            }
+            if (docVanDungCao > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDungCao, tuLuan, docVanDungCao);
+            }
+            
+            // Viết: Thông hiểu 75%, Vận dụng 25%
+            int vietThongHieu = (int) Math.round(vietCount * 0.75);
+            int vietVanDung = vietCount - vietThongHieu;
+            
+            if (vietThongHieu > 0) {
+                createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, thongHieu, tuLuan, vietThongHieu);
+            }
+            if (vietVanDung > 0) {
+                createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, vanDung, tuLuan, vietVanDung);
+            }
+        } else if (assessmentType == AssessmentType.FINAL) {
+            // Cuối kì: 12 câu, Đọc 50%, Viết 50%
+            int docCount = (int) Math.round(totalQuestions * percentage.getPercentageReading() / 100.0);
+            int vietCount = totalQuestions - docCount;
+            
+            // Đọc: Nhận biết 25%, Thông hiểu 35%, Vận dụng 25%, Vận dụng cao 15%
+            int docNhanBiet = (int) Math.round(docCount * percentage.getPercentageRecognition() / 100.0);
+            int docThongHieu = (int) Math.round(docCount * percentage.getPercentageUnderstanding() / 100.0);
+            int docVanDung = (int) Math.round(docCount * percentage.getPercentageApplication() / 100.0);
+            int docVanDungCao = docCount - docNhanBiet - docThongHieu - docVanDung;
+            
+            if (docNhanBiet > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, nhanBiet, tracNghiem, docNhanBiet);
+            }
+            if (docThongHieu > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, thongHieu, tuLuan, docThongHieu);
+            }
+            if (docVanDung > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDung, tuLuan, docVanDung);
+            }
+            if (docVanDungCao > 0) {
+                createMatrixDetailMultipleTopics(matrix, docTopics, docSkill, vanDungCao, tuLuan, docVanDungCao);
+            }
+            
+            // Viết: Thông hiểu 40%, Vận dụng 40%, Vận dụng cao 20%
+            int vietThongHieu = (int) Math.round(vietCount * 0.4);
+            int vietVanDung = (int) Math.round(vietCount * 0.4);
+            int vietVanDungCao = vietCount - vietThongHieu - vietVanDung;
+            
+            if (vietThongHieu > 0) {
+                createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, thongHieu, tuLuan, vietThongHieu);
+            }
+            if (vietVanDung > 0) {
+                createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, vanDung, tuLuan, vietVanDung);
+            }
+            if (vietVanDungCao > 0) {
+                createMatrixDetailMultipleTopics(matrix, vietTopics, vietSkill, vanDungCao, tuLuan, vietVanDungCao);
+            }
+        }
+        
+        log.debug("Matrix details created for: {} - {}", fullGrade.getGradeName(), matrix.getName());
+    }
+
+    @Transactional
+    private void addSamplePassages() {
+        if (passageRepository.count() > 0) {
+            log.info("Passages already exist, skipping sample passage seeding");
+            return;
+        }
+
+        List<Lesson> lessons = lessonRepository.findAll();
+        if (lessons.isEmpty()) {
+            log.warn("No lessons found; skipping passage seeding");
+            return;
+        }
+
+        int totalPassages = 0;
+        for (Lesson lesson : lessons) {
+            // Lấy gradeId trực tiếp từ database mà không cần truy cập Grade proxy
+            Long gradeId;
+            try {
+                gradeId = (Long) entityManager.createNativeQuery(
+                    "SELECT grade_id FROM lesson WHERE lesson_id = :lessonId"
+                )
+                .setParameter("lessonId", lesson.getId())
+                .getSingleResult();
+            } catch (NoResultException e) {
+                log.warn("Lesson not found in database with id: {}", lesson.getId());
+                continue;
+            }
+            
+            if (gradeId == null) {
+                log.warn("GradeId is null for lesson: {}", lesson.getId());
+                continue;
+            }
+            
+            // Fetch Grade entity trực tiếp từ repository
+            Grade fullGrade = gradeRepository.findById(gradeId).orElse(null);
+            if (fullGrade == null) {
+                log.warn("Grade not found with id: {}", gradeId);
+                continue;
+            }
+
+            // Tạo passage mẫu cho lesson
+            String passageTitle = String.format("Bài đọc: %s", lesson.getLessonName());
+            String passageContent = String.format(
+                """
+                <p>Đây là bài đọc mẫu cho bài học <strong>%s</strong> của khối lớp <strong>%s</strong>.</p>
+                <p>Bài đọc này cung cấp nội dung liên quan đến chủ đề của bài học, giúp học sinh hiểu sâu hơn về nội dung đã được học.</p>
+                <p>Giáo viên có thể sử dụng bài đọc này để tạo các câu hỏi đọc hiểu hoặc tự luận phù hợp với mức độ của học sinh.</p>
+                """,
+                lesson.getLessonName(),
+                fullGrade.getGradeName()
+            );
+
+            Passage passage = Passage.builder()
+                    .title(passageTitle)
+                    .content(passageContent)
+                    .lesson(lesson)
+                    .grade(fullGrade)
+                    .build();
+            passage.setDeleted(false);
+            passage.setActive(true);
+            passageRepository.save(passage);
+            totalPassages++;
+        }
+
+        log.info("Seeded {} sample passages for {} lessons", totalPassages, lessons.size());
+    }
+
+    @Transactional
     private void addSampleQuestions() {
         if (questionRepository.count() > 0) {
             log.info("Questions already exist, skipping sample question seeding");
@@ -1588,11 +1883,34 @@ public class DataSample implements CommandLineRunner {
         int totalQuestions = 0;
 
         for (Lesson lesson : lessons) {
-            Grade gradeRef = resolveLessonGrade(lesson);
-            if (gradeRef == null || gradeRef.getGradeId() == null) {
+            // Lấy gradeId trực tiếp từ database mà không cần truy cập Grade proxy
+            Long gradeId;
+            try {
+                gradeId = (Long) entityManager.createNativeQuery(
+                    "SELECT grade_id FROM lesson WHERE lesson_id = :lessonId"
+                )
+                .setParameter("lessonId", lesson.getId())
+                .getSingleResult();
+            } catch (NoResultException e) {
+                log.warn("Lesson not found in database with id: {}", lesson.getId());
                 continue;
             }
-            Grade gradeEntity = gradeCache.getOrDefault(gradeRef.getGradeId(), gradeRef);
+            
+            if (gradeId == null) {
+                log.warn("GradeId is null for lesson: {}", lesson.getId());
+                continue;
+            }
+            
+            // Lấy Grade entity từ cache hoặc repository
+            Grade gradeEntity = gradeCache.get(gradeId);
+            if (gradeEntity == null) {
+                gradeEntity = gradeRepository.findById(gradeId).orElse(null);
+                if (gradeEntity == null) {
+                    log.warn("Grade not found with id: {}", gradeId);
+                    continue;
+                }
+            }
+            
             String gradeLabel = Optional.ofNullable(gradeEntity.getGradeName()).orElse("Khối không xác định");
             String lessonName = Optional.ofNullable(lesson.getLessonName()).orElse("Bài học không tên");
 
@@ -1670,16 +1988,11 @@ public class DataSample implements CommandLineRunner {
         log.info("Seeded {} sample questions across {} lessons", totalQuestions, lessons.size());
     }
 
+    // Method này không còn được sử dụng, đã được thay thế bằng cách lấy gradeId trực tiếp từ database
+    @Deprecated
     private Grade resolveLessonGrade(Lesson lesson) {
-        if (lesson.getGrade() != null) {
-            return lesson.getGrade();
-        }
-        if (lesson.getTopic() != null && lesson.getTopic().getGrade() != null) {
-            return lesson.getTopic().getGrade();
-        }
-        if (lesson.getCurriculumSemester() != null && lesson.getCurriculumSemester().getCurriculum() != null) {
-            return lesson.getCurriculumSemester().getCurriculum().getGrade();
-        }
+        // Không sử dụng method này nữa vì nó truy cập Grade proxy có thể gây LazyInitializationException
+        // Thay vào đó, sử dụng native query để lấy gradeId trực tiếp từ database
         return null;
     }
 
