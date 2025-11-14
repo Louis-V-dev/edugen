@@ -39,6 +39,131 @@ export const examService = {
     }
     return response.data;
   },
+
+  // Export functions
+  exportToDoc: async (examId: number): Promise<void> => {
+    const response = await apiClient.get(`/${EXAMS}/${examId}/export/doc`, {
+      responseType: 'blob',
+    });
+    if (response.status >= 400) {
+      throw new Error('Không thể xuất đề thi');
+    }
+    const blob = new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `exam_${examId}.docx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  exportToScorm: async (examId: number): Promise<void> => {
+    const response = await apiClient.get(`/${EXAMS}/${examId}/export/scorm`, {
+      responseType: 'blob',
+    });
+    if (response.status >= 400) {
+      throw new Error('Không thể xuất đề thi SCORM');
+    }
+    const blob = new Blob([response.data], { type: 'application/zip' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `exam_${examId}_scorm.zip`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  exportToQti: async (examId: number): Promise<void> => {
+    const response = await apiClient.get(`/${EXAMS}/${examId}/export/qti`, {
+      responseType: 'blob',
+    });
+    if (response.status >= 400) {
+      throw new Error('Không thể xuất đề thi QTI');
+    }
+    const blob = new Blob([response.data], { type: 'application/xml' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `exam_${examId}_qti.xml`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  exportAnswerKey: async (examId: number): Promise<void> => {
+    const response = await apiClient.get(`/${EXAMS}/${examId}/export/answer-key`, {
+      responseType: 'blob',
+    });
+    if (response.status >= 400) {
+      throw new Error('Không thể xuất đáp án');
+    }
+    const blob = new Blob([response.data], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `answer_key_${examId}.docx`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.URL.revokeObjectURL(url);
+  },
+
+  // Import functions
+  importFromDoc: async (file: File, matrixId?: number, gradeId?: number): Promise<{ examId: number; examName: string; questionsImported: number; entitiesCreated: number; message: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (matrixId) formData.append('matrixId', matrixId.toString());
+    if (gradeId) formData.append('gradeId', gradeId.toString());
+
+    const response = await apiClient.post(`/${EXAMS}/import/doc`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || 'Không thể nhập đề thi');
+    }
+    return response.data;
+  },
+
+  importFromScorm: async (file: File, matrixId?: number, gradeId?: number): Promise<{ examId: number; examName: string; questionsImported: number; entitiesCreated: number; message: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (matrixId) formData.append('matrixId', matrixId.toString());
+    if (gradeId) formData.append('gradeId', gradeId.toString());
+
+    const response = await apiClient.post(`/${EXAMS}/import/scorm`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || 'Không thể nhập đề thi SCORM');
+    }
+    return response.data;
+  },
+
+  importFromQti: async (file: File, matrixId?: number, gradeId?: number): Promise<{ examId: number; examName: string; questionsImported: number; entitiesCreated: number; message: string }> => {
+    const formData = new FormData();
+    formData.append('file', file);
+    if (matrixId) formData.append('matrixId', matrixId.toString());
+    if (gradeId) formData.append('gradeId', gradeId.toString());
+
+    const response = await apiClient.post(`/${EXAMS}/import/qti`, formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || 'Không thể nhập đề thi QTI');
+    }
+    return response.data;
+  },
 };
 
 

@@ -3,22 +3,30 @@ package fpt.edugen_be.controller;
 import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.base.PageResponse;
 import fpt.edugen_be.constant.MatrixConstant;
+import fpt.edugen_be.dto.request.MatrixImportRequest;
 import fpt.edugen_be.dto.request.MatrixRequest;
 import fpt.edugen_be.dto.request.MatrixWithDetailsRequest;
+import fpt.edugen_be.dto.response.MatrixImportResponse;
 import fpt.edugen_be.dto.response.MatrixResponse;
 import fpt.edugen_be.dto.response.MatrixTableResponse;
+import fpt.edugen_be.service.MatrixExportService;
+import fpt.edugen_be.service.MatrixImportService;
 import fpt.edugen_be.service.MatrixService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -29,6 +37,8 @@ import java.util.List;
 public class MatrixController {
 
     private final MatrixService matrixService;
+    private final MatrixExportService matrixExportService;
+    private final MatrixImportService matrixImportService;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
@@ -153,5 +163,35 @@ public class MatrixController {
                 .success(true)
                 .message(MatrixConstant.MESSAGE_SUCCESS_RESTORE_MATRIX)
                 .build());
+    }
+
+    // Export endpoint
+    @GetMapping("/{id}/export/excel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Xuất ma trận đề dạng Excel")
+    public ResponseEntity<Resource> exportMatrixToExcel(@PathVariable Long id) {
+        Resource resource = matrixExportService.exportToExcel(id);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"matrix_" + id + ".xlsx\"")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(resource);
+    }
+
+    // Import endpoint
+    @PostMapping("/import/excel")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Nhập ma trận đề từ file Excel")
+    public ResponseEntity<ApiResponse<MatrixImportResponse>> importMatrixFromExcel(
+            @RequestParam("file") MultipartFile file) {
+        MatrixImportRequest request = MatrixImportRequest.builder()
+                .createMissingEntities(true)
+                .build();
+        MatrixImportResponse response = matrixImportService.importFromExcel(file, request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.<MatrixImportResponse>builder()
+                        .success(true)
+                        .message("Nhập ma trận đề thành công")
+                        .data(response)
+                        .build());
     }
 }

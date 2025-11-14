@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, RefreshCcw, Edit, Trash2, X, FileText, Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Plus, RefreshCcw, Edit, Trash2, X, FileText, Search, ChevronLeft, ChevronRight, Upload } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { useMatrices } from '../../../hooks/useMatrices';
 import { useGrades } from '../../../hooks/useGrades';
 import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from '../../../constants/assessmentTypes';
+import { MatrixExportButton } from '../../../components/feature/matrix/MatrixExportButton';
+import { MatrixImportModal } from '../../../components/feature/matrix/MatrixImportModal';
 import type { MatrixResponse, MatrixRequest, MatrixPercentageRequest } from '../../../types';
 
 interface MatrixForm extends MatrixRequest {
@@ -41,6 +43,7 @@ export const MatrixManagement = () => {
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingMatrix, setEditingMatrix] = useState<MatrixResponse | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [formData, setFormData] = useState<MatrixForm>({
     gradeId: 0,
     name: '',
@@ -371,6 +374,14 @@ export const MatrixManagement = () => {
             Làm mới
           </Button>
           <Button
+            variant="outline"
+            onClick={() => setIsImportModalOpen(true)}
+            className="flex items-center gap-2"
+          >
+            <Upload className="h-4 w-4" />
+            Nhập ma trận
+          </Button>
+          <Button
             onClick={handleCreate}
             className="flex items-center gap-2"
           >
@@ -511,6 +522,7 @@ export const MatrixManagement = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
                         <div className="flex items-center justify-end gap-2">
+                          <MatrixExportButton matrixId={matrix.id} matrixName={matrix.name} />
                           <Button
                             variant="ghost"
                             size="sm"
@@ -977,6 +989,19 @@ export const MatrixManagement = () => {
         </div>
       )}
 
+      <MatrixImportModal
+        open={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSuccess={() => {
+          searchMatrices({
+            keyword: searchKeyword,
+            gradeId: filterGradeId,
+            page: currentPage,
+            size: pageSize,
+            sort: sortBy,
+          });
+        }}
+      />
     </div>
   );
 };
