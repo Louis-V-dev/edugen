@@ -9,6 +9,7 @@ import { ClientDashboard } from "../../pages/client/dashboard/Dashboard";
 import { ClientWalletManagement } from "../../pages/client/wallet/ClientWalletManagement";
 import { ExamTaking } from "../../pages/client/exam/ExamTaking";
 import { ExamReview } from "../../pages/client/exam/ExamReview";
+import { MyClassroom } from "../../pages/client/classroom/MyClassroom";
 
 export const ClientRoutes: RouteObject[] = [
     { path: "/", element: <HomePage /> },
@@ -21,5 +22,6 @@ export const ClientRoutes: RouteObject[] = [
     { path: "/wallet", element: <ClientWalletManagement /> },
     { path: "/exam/:examId", element: <ExamTaking /> },
     { path: "/exam/:examId/review", element: <ExamReview /> },
+    { path: "/my-classroom", element: <MyClassroom /> },
     // Add more client routes here
 ];

@@ -1,10 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
-import { CheckCircle2, XCircle, Clock, ArrowLeft } from 'lucide-react';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
+import { ChevronLeft, CheckCircle2, XCircle } from 'lucide-react';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
+import { notify } from '../../../components/common/Toast';
+import { useConfirmDialog } from '../../../components/common/ConfirmDialog';
 
-interface QuestionReview {
+// Import shared data structure
+interface QuestionOption {
+  value: string;
+  label: string;
+}
+
+interface QuestionData {
   id: number;
   questionText: string;
   points: number;
@@ -15,257 +23,163 @@ interface QuestionReview {
     name: string;
     displayName: string;
   };
-  options?: Array<{
-    value: string;
-    label: string;
-    isCorrect?: boolean;
-  }>;
-  studentAnswer?: string | string[];
-  correctAnswer?: string | string[];
-  isCorrect?: boolean;
-  score?: number;
+  requiredAnswers?: number;
+  options?: QuestionOption[];
 }
 
 export const ExamReview: React.FC = () => {
-  const { examId } = useParams<{ examId: string }>();
   const navigate = useNavigate();
-  const [loading, setLoading] = useState(true);
-  const [exam, setExam] = useState<any>(null);
-  const [questions, setQuestions] = useState<QuestionReview[]>([]);
-  const [totalScore, setTotalScore] = useState<number>(0);
-  const [maxScore, setMaxScore] = useState<number>(0);
+  const { examId } = useParams<{ examId: string }>();
+  const location = useLocation();
+  const { confirm, Dialog } = useConfirmDialog();
+
+  // Get answers from location state or localStorage
+  const [answers, setAnswers] = useState<Record<number, string | string[]>>({});
+  const [questions, setQuestions] = useState<QuestionData[]>([]);
 
   useEffect(() => {
-    // TODO: Fetch exam review data from API
-    // For now, using mock data
-    const loadExamReview = async () => {
-      setLoading(true);
-      try {
-        // Mock data - replace with actual API call
-        const mockExam = {
-          id: examId,
-          name: 'Kiểm tra 1 tiết: Văn học trung đại',
-          totalPoints: 100,
-        };
-
-        const mockQuestions: QuestionReview[] = [
-          {
-            id: 1,
-            questionText: 'Tác giả của "Truyện Kiều" là ai?',
-            points: 10,
-            questionType: 'SINGLE_CHOICE',
-            displayOrder: 1,
-            skill: { id: 1, name: 'RECOGNITION', displayName: 'Nhận biết' },
-            options: [
-              { value: 'A', label: 'Nguyễn Du', isCorrect: true },
-              { value: 'B', label: 'Nguyễn Trãi', isCorrect: false },
-              { value: 'C', label: 'Hồ Xuân Hương', isCorrect: false },
-              { value: 'D', label: 'Nguyễn Bỉnh Khiêm', isCorrect: false },
-            ],
-            studentAnswer: 'A',
-            correctAnswer: 'A',
-            isCorrect: true,
-            score: 10,
-          },
-        ];
-
-        setExam(mockExam);
-        setQuestions(mockQuestions);
-        setTotalScore(mockQuestions.reduce((sum, q) => sum + (q.score || 0), 0));
-        setMaxScore(mockExam.totalPoints);
-      } catch (error) {
-        console.error('Error loading exam review:', error);
-      } finally {
-        setLoading(false);
+    // Get answers from location state
+    if (location.state?.answers) {
+      setAnswers(location.state.answers);
+    } else {
+      // Fallback to localStorage
+      const savedAnswers = localStorage.getItem(`exam_${examId}_answers`);
+      if (savedAnswers) {
+        setAnswers(JSON.parse(savedAnswers));
       }
-    };
+    }
 
-    loadExamReview();
-  }, [examId]);
+    // Get questions from location state
+    if (location.state?.questions) {
+      setQuestions(location.state.questions);
+    } else {
+      // Fallback - should not happen in production
+      notify.error('Không tìm thấy dữ liệu câu hỏi. Vui lòng quay lại trang làm bài.');
+    }
+  }, [location.state, examId]);
 
-  if (loading) {
+  // Kiểm tra trạng thái câu hỏi
+  const checkQuestionStatus = (question: QuestionData): boolean => {
+    const answer = answers[question.id];
+    
+    if (question.questionType === 'MULTIPLE_CHOICE') {
+      const selectedCount = Array.isArray(answer) ? answer.length : 0;
+      const requiredCount = question.requiredAnswers || 1;
+      return selectedCount >= requiredCount;
+    } else {
+      if (Array.isArray(answer)) {
+        return answer.length > 0;
+      } else if (typeof answer === 'string') {
+        const tempDiv = document.createElement('div');
+        tempDiv.innerHTML = answer;
+        const textContent = tempDiv.textContent || tempDiv.innerText || '';
+        return textContent.trim().length > 0;
+      }
+      return false;
+    }
+  };
+
+  const handleGoBack = () => {
+    navigate(`/exam/${examId}`);
+  };
+
+  const handleFinalSubmit = async () => {
+    // Kiểm tra xem đã trả lời đủ câu hỏi chưa
+    const unansweredQuestions = questions.filter(q => !checkQuestionStatus(q));
+    
+    // Xác nhận nộp bài (có cảnh báo nếu còn câu chưa trả lời)
+    let confirmMessage = 'Bạn có chắc chắn muốn nộp bài? Sau khi nộp, bạn không thể chỉnh sửa.';
+    
+    if (unansweredQuestions.length > 0) {
+      confirmMessage = `Bạn còn ${unansweredQuestions.length} câu hỏi chưa trả lời. Các câu này sẽ được tính 0 điểm. Bạn có chắc chắn muốn nộp bài? Sau khi nộp, bạn không thể chỉnh sửa.`;
+    }
+    
+    const confirmed = await confirm(
+      confirmMessage,
+      {
+        title: 'Xác nhận nộp bài',
+        confirmText: 'Nộp bài',
+        cancelText: 'Hủy',
+        variant: unansweredQuestions.length > 0 ? 'warning' : 'default',
+      }
+    );
+
+    if (confirmed) {
+      console.log('Submitting answers:', answers);
+      notify.success('Tính năng nộp bài đang được phát triển. Đáp án của bạn đã được lưu tạm thời.');
+      // Navigate back to dashboard or exam result page
+      navigate('/dashboard');
+    }
+  };
+
+  const handleQuestionClick = (questionId: number) => {
+    navigate(`/exam/${examId}`, {
+      state: { scrollToQuestion: questionId, answers }
+    });
+  };
+
+  const answeredCount = questions.filter(q => checkQuestionStatus(q)).length;
+  const unansweredCount = questions.length - answeredCount;
+
+  if (questions.length === 0) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600"></div>
-          <p className="mt-2 text-gray-600">Đang tải kết quả...</p>
-        </div>
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
+        <Card className="max-w-md w-full text-center">
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Không có bài làm để xem lại</h2>
+          <p className="text-gray-600 mb-4">Vui lòng quay lại trang làm bài để bắt đầu.</p>
+          <Button onClick={() => navigate(`/exam/${examId}`)}>Quay lại làm bài</Button>
+        </Card>
       </div>
     );
   }
 
-  if (!exam) {
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <Card className="max-w-md w-full">
-          <div className="text-center">
-            <XCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-            <h2 className="text-xl font-bold text-gray-900 mb-2">Không tìm thấy kết quả</h2>
-            <p className="text-gray-600 mb-4">Không thể tải kết quả bài thi này.</p>
-            <Button variant="outline" onClick={() => navigate(-1)}>
-              Quay lại
+  return (
+    <div className="min-h-screen bg-gray-50 p-6">
+      <div className="max-w-4xl mx-auto">
+        <Card className="mb-6">
+          <div className="flex items-center justify-between mb-4">
+            <h1 className="text-2xl font-bold text-gray-900">Kiểm tra lại bài làm</h1>
+            <Button variant="outline" onClick={handleGoBack}>
+              <ChevronLeft className="h-4 w-4 mr-2" /> Quay lại làm bài
+            </Button>
+          </div>
+          <p className="text-gray-600 mb-6">Xem lại tất cả câu hỏi và câu trả lời của bạn trước khi nộp bài.</p>
+
+          <div className="space-y-6">
+            {questions.map((question, index) => {
+              const isAnswered = checkQuestionStatus(question);
+              const questionNumber = index + 1;
+              const answer = answers[question.id];
+
+              return (
+                <Card key={question.id} className="p-4">
+                  <div className="flex items-start gap-4">
+                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm
+                      ${isAnswered ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+                      {questionNumber}
+                    </div>
+                    <div className="flex-1">
+                      <div className="text-gray-900 font-semibold">{question.questionText}</div>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          <div className="mt-8 flex justify-end gap-3">
+            <Button variant="outline" onClick={handleGoBack}>
+              Quay lại làm bài
+            </Button>
+            <Button
+              onClick={handleFinalSubmit}
+            >
+              Xác nhận nộp bài
             </Button>
           </div>
         </Card>
       </div>
-    );
-  }
-
-  const percentage = maxScore > 0 ? Math.round((totalScore / maxScore) * 100) : 0;
-
-  return (
-    <div className="min-h-screen bg-gray-50 py-8">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Header */}
-        <div className="mb-6">
-          <Button
-            variant="outline"
-            onClick={() => navigate(-1)}
-            className="mb-4 flex items-center gap-2"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Quay lại
-          </Button>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">{exam.name}</h1>
-          <p className="text-gray-600">Kết quả bài thi</p>
-        </div>
-
-        {/* Score Summary */}
-        <Card className="mb-6">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-lg font-semibold text-gray-900 mb-2">Tổng điểm</h2>
-              <div className="flex items-baseline gap-2">
-                <span className="text-4xl font-bold text-primary-600">{totalScore}</span>
-                <span className="text-xl text-gray-500">/ {maxScore}</span>
-              </div>
-            </div>
-            <div className="text-right">
-              <div className="text-sm text-gray-600 mb-1">Tỷ lệ đạt</div>
-              <div className="text-3xl font-bold text-gray-900">{percentage}%</div>
-            </div>
-          </div>
-          <div className="mt-4">
-            <div className="w-full bg-gray-200 rounded-full h-3">
-              <div
-                className={`h-3 rounded-full ${
-                  percentage >= 50 ? 'bg-green-500' : percentage >= 30 ? 'bg-yellow-500' : 'bg-red-500'
-                }`}
-                style={{ width: `${percentage}%` }}
-              ></div>
-            </div>
-          </div>
-        </Card>
-
-        {/* Questions Review */}
-        <div className="space-y-4">
-          <h2 className="text-xl font-bold text-gray-900 mb-4">Chi tiết câu trả lời</h2>
-          {questions.map((question, index) => (
-            <Card key={question.id} className="p-6">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="font-semibold text-gray-900">Câu {index + 1}</span>
-                    <span className="text-sm text-gray-500">
-                      ({question.points} điểm)
-                    </span>
-                    <span className="text-xs px-2 py-1 bg-blue-100 text-blue-800 rounded">
-                      {question.skill.displayName}
-                    </span>
-                  </div>
-                  <p className="text-gray-900 mb-4">{question.questionText}</p>
-                </div>
-                {question.isCorrect !== undefined && (
-                  <div className="ml-4">
-                    {question.isCorrect ? (
-                      <CheckCircle2 className="w-6 h-6 text-green-500" />
-                    ) : (
-                      <XCircle className="w-6 h-6 text-red-500" />
-                    )}
-                  </div>
-                )}
-              </div>
-
-              {/* Options for multiple choice */}
-              {question.questionType !== 'ESSAY' && question.options && (
-                <div className="space-y-2 mb-4">
-                  {question.options.map((option) => {
-                    const isStudentAnswer = question.studentAnswer === option.value || 
-                      (Array.isArray(question.studentAnswer) && question.studentAnswer.includes(option.value));
-                    const isCorrectAnswer = option.isCorrect;
-                    const isWrong = isStudentAnswer && !isCorrectAnswer;
-
-                    return (
-                      <div
-                        key={option.value}
-                        className={`p-3 rounded-lg border-2 ${
-                          isCorrectAnswer
-                            ? 'bg-green-50 border-green-500'
-                            : isWrong
-                            ? 'bg-red-50 border-red-500'
-                            : 'bg-gray-50 border-gray-200'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="font-medium">{option.value}.</span>
-                          <span>{option.label}</span>
-                          {isCorrectAnswer && (
-                            <CheckCircle2 className="w-4 h-4 text-green-500 ml-auto" />
-                          )}
-                          {isWrong && (
-                            <XCircle className="w-4 h-4 text-red-500 ml-auto" />
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {/* Essay answer */}
-              {question.questionType === 'ESSAY' && (
-                <div className="space-y-3">
-                  <div>
-                    <p className="text-sm font-medium text-gray-700 mb-2">Câu trả lời của bạn:</p>
-                    <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
-                      <p className="text-gray-900 whitespace-pre-wrap">
-                        {question.studentAnswer || '(Chưa trả lời)'}
-                      </p>
-                    </div>
-                  </div>
-                  {question.correctAnswer && (
-                    <div>
-                      <p className="text-sm font-medium text-gray-700 mb-2">Đáp án đúng:</p>
-                      <div className="p-3 bg-green-50 rounded-lg border border-green-200">
-                        <p className="text-gray-900 whitespace-pre-wrap">{question.correctAnswer}</p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {/* Score */}
-              <div className="mt-4 pt-4 border-t border-gray-200">
-                <div className="flex items-center justify-between">
-                  <span className="text-sm text-gray-600">Điểm đạt được:</span>
-                  <span className="font-semibold text-gray-900">
-                    {question.score || 0} / {question.points}
-                  </span>
-                </div>
-              </div>
-            </Card>
-          ))}
-        </div>
-
-        {/* Footer Actions */}
-        <div className="mt-6 flex justify-end gap-3">
-          <Button variant="outline" onClick={() => navigate('/dashboard')}>
-            Về trang chủ
-          </Button>
-        </div>
-      </div>
+      {Dialog}
     </div>
   );
 };
-
-
