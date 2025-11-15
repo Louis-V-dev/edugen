@@ -109,6 +109,16 @@ public class AttemptsServiceImpl implements AttemptsService {
         Exam exam = examRepository.findById(examId)
                 .orElseThrow(() -> new RuntimeException("Exam not found with id: " + examId));
 
+        // Kiểm tra số lần làm bài tối đa
+        if (exam.getMaxAttempts() != null && exam.getMaxAttempts() > 0) {
+            long currentAttemptCount = attemptsRepository.countByUserIdAndExamIdAndIsDeletedFalse(userId, examId);
+            if (currentAttemptCount >= exam.getMaxAttempts()) {
+                throw new RuntimeException(
+                    String.format("Bạn đã đạt số lần làm bài tối đa (%d lần) cho đề thi này.", exam.getMaxAttempts())
+                );
+            }
+        }
+
         Attempts attempt = Attempts.builder()
                 .user(user)
                 .exam(exam)
