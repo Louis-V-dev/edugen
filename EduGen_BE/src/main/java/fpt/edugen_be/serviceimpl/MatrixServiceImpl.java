@@ -326,6 +326,8 @@ public class MatrixServiceImpl implements MatrixService {
                 .isActive(matrix.isActive())
                 .createdAt(matrix.getCreatedAt())
                 .updatedAt(matrix.getUpdatedAt())
+                .createdBy(matrix.getCreatedBy())
+                .updatedBy(matrix.getUpdatedBy())
                 .build();
     }
 
@@ -350,6 +352,8 @@ public class MatrixServiceImpl implements MatrixService {
                 .details(detailResponses)
                 .isDeleted(matrix.isDeleted())
                 .isActive(matrix.isActive())
+                .createdBy(matrix.getCreatedBy())
+                .updatedBy(matrix.getUpdatedBy())
                 .createdAt(matrix.getCreatedAt())
                 .updatedAt(matrix.getUpdatedAt())
                 .build();

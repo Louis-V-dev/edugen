@@ -333,11 +333,7 @@ export const MatrixManagement = () => {
             <RefreshCcw className={`h-4 w-4 ${isLoading ? "animate-spin" : ""}`} />
             Làm mới
           </Button>
-          <Button
-            variant="outline"
-            onClick={() => setIsImportModalOpen(true)}
-            className="flex items-center gap-2"
-          >
+          <Button variant="outline" onClick={() => setIsImportModalOpen(true)} className="flex items-center gap-2">
             <Upload className="h-4 w-4" />
             Nhập ma trận
           </Button>
@@ -429,46 +425,51 @@ export const MatrixManagement = () => {
           </div>
         ) : (
           <>
-            <div className="overflow-x-auto">
-              <table className="w-full">
+            <div>
+              <table className="w-full table-fixed">
                 <thead className="bg-gray-50 border-b border-gray-200">
                   <tr>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      STT
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    <th className="w-12 px-2 py-3 text-left text-xs font-medium text-gray-500 uppercase">STT</th>
+                    <th className="w-80 px-3 py-3 text-left text-xs font-medium text-gray-500 uppercase">
                       Tên ma trận
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Khối lớp
+                    <th className="w-20 px-2 py-3 text-left text-xs font-medium text-gray-500 uppercase">Khối</th>
+                    <th className="w-32 px-2 py-3 text-left text-xs font-medium text-gray-500 uppercase">
+                      Loại kiểm tra
                     </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Loại bài kiểm tra
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Tổng câu hỏi
-                    </th>
-                    <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
-                      Thao tác
-                    </th>
+                    <th className="w-20 px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase">Số câu</th>
+                    <th className="w-28 px-2 py-3 text-left text-xs font-medium text-gray-500 uppercase">Tạo bởi</th>
+                    <th className="w-48 px-2 py-3 text-center text-xs font-medium text-gray-500 uppercase">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-gray-200">
                   {matrices.map((matrix, index) => (
                     <tr key={matrix.id} className="hover:bg-gray-50">
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                      <td className="px-2 py-3 text-sm text-gray-900 text-center">
                         {currentPage * pageSize + index + 1}
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{matrix.name}</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {getGradeName(matrix.gradeId)}
+                      <td className="px-3 py-3 text-sm font-medium text-gray-900">
+                        <div className="truncate" title={matrix.name}>
+                          {matrix.name}
+                        </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
-                        {getAssessmentTypeLabel(matrix.assessmentType)}
+                      <td className="px-2 py-3 text-xs text-gray-500">{getGradeName(matrix.gradeId)}</td>
+                      <td className="px-2 py-3 text-xs text-gray-500">
+                        <div
+                          className="truncate"
+                          title={matrix.assessmentTypeLabel || getAssessmentTypeLabel(matrix.assessmentType)}
+                        >
+                          {matrix.assessmentTypeLabel || getAssessmentTypeLabel(matrix.assessmentType)}
+                        </div>
                       </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{matrix.totalQuestions} câu</td>
-                      <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium">
-                        <div className="flex items-center justify-end gap-2">
+                      <td className="px-2 py-3 text-sm text-gray-500 text-center">{matrix.totalQuestions}</td>
+                      <td className="px-2 py-3 text-xs text-gray-500">
+                        <div className="truncate" title={matrix.createdBy || "N/A"}>
+                          {matrix.createdBy || "N/A"}
+                        </div>
+                      </td>
+                      <td className="px-2 py-3 text-sm font-medium">
+                        <div className="flex items-center justify-center gap-1">
                           <MatrixExportButton matrixId={matrix.id} matrixName={matrix.name} />
                           <Button
                             variant="ghost"
