@@ -22,6 +22,8 @@ interface QuestionFormModalProps {
   questionTypeDetails: QuestionTypeDetail[];
   defaultGradeId?: number | null;
   defaultLessonId?: number | null;
+  defaultLevelId?: number | null;
+  defaultQuestionType?: string | null;
   onBulkCreateSuccess?: (count: number) => void;
   onApprove?: (questionId: number) => Promise<void>; // Callback để duyệt câu hỏi
   onReject?: (questionId: number) => Promise<void>; // Callback để từ chối câu hỏi
@@ -38,6 +40,8 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   questionTypeDetails,
   defaultGradeId,
   defaultLessonId,
+  defaultLevelId,
+  defaultQuestionType,
   onBulkCreateSuccess,
   onApprove,
   onReject,
@@ -225,13 +229,13 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
           lessonId: question.lessonId ?? defaultLessonId ?? undefined,
         });
       } else {
-        // Reset form for create mode
+        // Reset form for create mode with defaults if provided
         setFormData({
-          questionType: '',
+          questionType: defaultQuestionType ?? '',
           questionText: '',
           explanationText: '',
           imgUrl: '',
-          levelId: 0, // Will be converted to empty string in select
+          levelId: defaultLevelId ?? 0, // Will be converted to empty string in select if 0
           gradeId: defaultGradeId ?? undefined,
           lessonId: defaultLessonId ?? undefined,
           skillId: undefined,

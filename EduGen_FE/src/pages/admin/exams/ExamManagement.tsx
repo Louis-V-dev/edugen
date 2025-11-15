@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Plus, RefreshCcw, ClipboardList, Timer, Hash, Target, Eye, Upload } from 'lucide-react';
+import { Plus, RefreshCcw, ClipboardList, Timer, Hash, Target, Eye, Upload, Edit } from 'lucide-react';
 import { examService } from '../../../services/examService';
 import type { ExamResponseDto } from '../../../types';
 import { ExamDetailsDrawer } from '../../../components/feature/exam/ExamDetailsDrawer';
@@ -51,6 +51,10 @@ export const ExamManagement: React.FC = () => {
   const handleCloseDetails = () => {
     setIsDetailOpen(false);
     setSelectedExamId(null);
+  };
+
+  const handleOpenEdit = (examId: number) => {
+    navigate(`/admin/exams/${examId}/edit`);
   };
 
   const handleDetailUpdated = useCallback(async () => {
@@ -293,11 +297,21 @@ export const ExamManagement: React.FC = () => {
                           <ExamExportMenu examId={exam.id} examName={exam.name} />
                           <Button
                             variant="outline"
-                            className="flex items-center gap-2"
+                            size="sm"
+                            className="flex items-center gap-1.5"
                             onClick={() => handleOpenDetails(exam.id)}
                           >
-                            <Eye className="h-4 w-4" />
-                            Xem chi tiết
+                            <Eye className="h-3.5 w-3.5" />
+                            Xem
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="flex items-center gap-1.5"
+                            onClick={() => handleOpenEdit(exam.id)}
+                          >
+                            <Edit className="h-3.5 w-3.5" />
+                            Sửa
                           </Button>
                         </div>
                       </td>
