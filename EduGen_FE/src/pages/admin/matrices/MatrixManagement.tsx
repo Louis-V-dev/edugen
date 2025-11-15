@@ -10,17 +10,19 @@ import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from "../../../constants/ass
 import type { MatrixResponse, MatrixRequest, MatrixPercentageRequest } from "../../../types";
 import { MatrixExportButton } from "../../../components/feature/matrix/MatrixExportButton";
 import { MatrixImportModal } from "../../../components/feature/matrix/MatrixImportModal";
+import { accountService } from "../../../services/accountService";
 
 interface MatrixForm extends MatrixRequest {
   id?: number;
 }
 
 export const MatrixManagement = () => {
-  const { matrices, pageData, isLoading, error, searchMatrices, createMatrix, updateMatrix, deleteMatrix, clearError } =
+  const { matrices, pageData, isLoading, error, searchMatrices, fetchMatricesByCreatorId, createMatrix, updateMatrix, deleteMatrix, clearError } =
     useMatrices();
 
   const { grades, fetchGrades } = useGrades();
   const navigate = useNavigate();
+  const [currentUser, setCurrentUser] = useState<{ id: number; roleName: string } | null>(null);
 
   const DEFAULT_ASSESSMENT_TYPE = "FIFTEEN_MINUTE";
 
@@ -62,18 +64,42 @@ export const MatrixManagement = () => {
 
   useEffect(() => {
     fetchGrades();
+    // Fetch current user info
+    const fetchCurrentUser = async () => {
+      try {
+        const account = await accountService.getCurrentUser();
+        const userId = account.id ? Number(account.id) : null;
+        if (userId) {
+          setCurrentUser({
+            id: userId,
+            roleName: account.roleName || '',
+          });
+        }
+      } catch (err) {
+        console.error('Error fetching current user:', err);
+      }
+    };
+    fetchCurrentUser();
   }, [fetchGrades]);
 
   useEffect(() => {
-    // Use search with pagination instead of fetchMatrices
-    searchMatrices({
-      keyword: searchKeyword,
-      gradeId: filterGradeId,
-      page: currentPage,
-      size: pageSize,
-      sort: sortBy,
-    });
-  }, [searchMatrices, searchKeyword, filterGradeId, currentPage, pageSize, sortBy]);
+    // If user is TEACHER, fetch only their matrices
+    // If user is ADMIN, use search with pagination
+    if (currentUser) {
+      if (currentUser.roleName === 'TEACHER' && currentUser.id) {
+        fetchMatricesByCreatorId(currentUser.id);
+      } else {
+        // ADMIN or other roles use search
+        searchMatrices({
+          keyword: searchKeyword,
+          gradeId: filterGradeId,
+          page: currentPage,
+          size: pageSize,
+          sort: sortBy,
+        });
+      }
+    }
+  }, [currentUser, searchMatrices, fetchMatricesByCreatorId, searchKeyword, filterGradeId, currentPage, pageSize, sortBy]);
 
   const handleSearch = (keyword: string) => {
     setSearchKeyword(keyword);
@@ -95,13 +121,17 @@ export const MatrixManagement = () => {
   };
 
   const handleRefresh = () => {
-    searchMatrices({
-      keyword: searchKeyword,
-      gradeId: filterGradeId,
-      page: currentPage,
-      size: pageSize,
-      sort: sortBy,
-    });
+    if (currentUser?.roleName === 'TEACHER' && currentUser.id) {
+      fetchMatricesByCreatorId(currentUser.id);
+    } else {
+      searchMatrices({
+        keyword: searchKeyword,
+        gradeId: filterGradeId,
+        page: currentPage,
+        size: pageSize,
+        sort: sortBy,
+      });
+    }
   };
 
   const handleCreate = () => {
@@ -354,39 +384,41 @@ export const MatrixManagement = () => {
         </div>
       )}
 
-      {/* Search and Filter */}
-      <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-        <div className="flex flex-col md:flex-row gap-4">
-          <div className="flex-1">
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
-              <Input
-                type="text"
-                placeholder="Tìm kiếm ma trận theo tên..."
-                value={searchKeyword}
-                onChange={(e) => handleSearch(e.target.value)}
-                className="pl-10"
-              />
+      {/* Search and Filter - Only show for ADMIN */}
+      {currentUser?.roleName !== 'TEACHER' && (
+        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
+          <div className="flex flex-col md:flex-row gap-4">
+            <div className="flex-1">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
+                <Input
+                  type="text"
+                  placeholder="Tìm kiếm ma trận theo tên..."
+                  value={searchKeyword}
+                  onChange={(e) => handleSearch(e.target.value)}
+                  className="pl-10"
+                />
+              </div>
+            </div>
+            <div className="w-full md:w-64">
+              <select
+                value={filterGradeId || ""}
+                onChange={(e) => handleFilterGrade(e.target.value ? Number(e.target.value) : undefined)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              >
+                <option value="">Tất cả khối lớp</option>
+                {grades
+                  .filter((g) => g.status === "active")
+                  .map((grade) => (
+                    <option key={grade.gradeId} value={grade.gradeId}>
+                      {grade.gradeName}
+                    </option>
+                  ))}
+              </select>
             </div>
           </div>
-          <div className="w-full md:w-64">
-            <select
-              value={filterGradeId || ""}
-              onChange={(e) => handleFilterGrade(e.target.value ? Number(e.target.value) : undefined)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-            >
-              <option value="">Tất cả khối lớp</option>
-              {grades
-                .filter((g) => g.status === "active")
-                .map((grade) => (
-                  <option key={grade.gradeId} value={grade.gradeId}>
-                    {grade.gradeName}
-                  </option>
-                ))}
-            </select>
-          </div>
         </div>
-      </div>
+      )}
 
       {/* Statistics */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">

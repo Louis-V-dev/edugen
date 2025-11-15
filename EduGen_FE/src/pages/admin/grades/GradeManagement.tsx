@@ -243,7 +243,7 @@ export const GradeManagement = () => {
       )}
 
       {/* Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Tổng khối lớp</div>
           <div className="text-2xl font-bold text-gray-900 mt-1">{grades.length}</div>
@@ -258,12 +258,6 @@ export const GradeManagement = () => {
           <div className="text-sm text-gray-600">Không hoạt động</div>
           <div className="text-2xl font-bold text-red-600 mt-1">
             {grades.filter(g => g.status === 'inactive' || g.status === 'deleted').length}
-          </div>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-          <div className="text-sm text-gray-600">Đang tải</div>
-          <div className="text-2xl font-bold text-gray-900 mt-1">
-            {isLoading ? '...' : 'Xong'}
           </div>
         </div>
       </div>

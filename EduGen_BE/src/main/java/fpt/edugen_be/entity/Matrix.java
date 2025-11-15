@@ -47,4 +47,7 @@ public class Matrix extends BaseEntity {
     @OneToMany(mappedBy = "matrix", fetch = FetchType.LAZY)
     @Builder.Default
     private List<Exam> exams = new ArrayList<>();
+
+    @Column(name = "created_by_id")
+    private Long createdById;
 }

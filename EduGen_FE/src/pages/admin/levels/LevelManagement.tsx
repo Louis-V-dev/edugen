@@ -145,7 +145,7 @@ export const LevelManagement = () => {
       )}
 
       {/* Statistics */}
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
           <div className="text-sm text-gray-600">Tổng mức độ</div>
           <div className="text-2xl font-bold text-gray-900 mt-1">{levels.length}</div>
@@ -160,12 +160,6 @@ export const LevelManagement = () => {
           <div className="text-sm text-gray-600">Đã xóa</div>
           <div className="text-2xl font-bold text-red-600 mt-1">
             {levels.filter(l => l.isDeleted).length}
-          </div>
-        </div>
-        <div className="bg-white p-4 rounded-lg shadow-sm border border-gray-200">
-          <div className="text-sm text-gray-600">Đang tải</div>
-          <div className="text-2xl font-bold text-gray-900 mt-1">
-            {isLoading ? '...' : 'Xong'}
           </div>
         </div>
       </div>

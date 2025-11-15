@@ -5,7 +5,6 @@ import {
   BookOpen,
   HelpCircle,
   Settings,
-  BarChart3,
   LogOut,
   Menu,
   X,
@@ -179,7 +178,7 @@ export const AdminLayout: React.FC = () => {
       href: "/admin/topics",
       icon: FolderTree,
       current: location.pathname.startsWith("/admin/topics"),
-      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
+      roles: ["ADMIN"], // Chỉ admin
     },
     {
       name: "Quản lý lớp học",
@@ -207,7 +206,7 @@ export const AdminLayout: React.FC = () => {
       href: "/admin/matrices",
       icon: Grid2x2Icon,
       current: location.pathname.startsWith("/admin/matrices"),
-      roles: ["ADMIN"], // Chỉ admin
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
     },
     {
       name: "Quản lý đề thi",
@@ -264,13 +263,6 @@ export const AdminLayout: React.FC = () => {
       icon: FileText,
       current: location.pathname.startsWith("/admin/passages"),
       roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
-    },
-    {
-      name: "Báo cáo thống kê",
-      href: "/admin/reports",
-      icon: BarChart3,
-      current: location.pathname.startsWith("/admin/reports"),
-      roles: ["ADMIN"], // Chỉ admin
     },
     {
       name: "Cài đặt",

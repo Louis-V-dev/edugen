@@ -81,6 +81,22 @@ export const matrixService = {
     return apiResponse.data;
   },
 
+  getMatricesByCreatorId: async (creatorId: number): Promise<MatrixResponse[]> => {
+    const response = await apiClient.get<ApiResponse<MatrixResponse[]>>(`${API_BASE}/creator/${creatorId}`);
+
+    if (response.status >= 400) {
+      throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+    }
+
+    // Handle ApiResponse wrapper
+    const apiResponse = response.data;
+    if (!apiResponse?.success) {
+      throw new Error(apiResponse?.message || 'Không thể tải danh sách ma trận');
+    }
+
+    return Array.isArray(apiResponse.data) ? apiResponse.data : [];
+  },
+
   createMatrix: async (data: MatrixRequest): Promise<MatrixResponse> => {
     try {
       const response = await apiClient.post<ApiResponse<MatrixResponse>>(API_BASE, data);

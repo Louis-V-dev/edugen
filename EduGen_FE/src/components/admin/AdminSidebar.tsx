@@ -95,11 +95,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ open, handleDrawerCl
   const allMenuItems = [
     { text: "Dashboard", icon: <DashboardIcon />, path: "/admin", roles: ["ADMIN", "TEACHER"] },
     { text: "Quản lý khối lớp", icon: <ClassIcon />, path: "/admin/grades", roles: ["ADMIN"] },
-    { text: "Quản lý chủ đề", icon: <TopicIcon />, path: "/admin/topics", roles: ["ADMIN", "TEACHER"] },
+    { text: "Quản lý chủ đề", icon: <TopicIcon />, path: "/admin/topics", roles: ["ADMIN"] },
     { text: "Quản lý lớp học", icon: <GroupIcon />, path: "/admin/classrooms", roles: ["ADMIN", "TEACHER"] },
     { text: "Quản lý khung chương trình", icon: <MenuBookIcon />, path: "/admin/curriculum", roles: ["ADMIN"] },
     { text: "Quản lý mức độ", icon: <SchoolIcon />, path: "/admin/levels", roles: ["ADMIN", "TEACHER"] },
-    { text: "Quản lý ma trận", icon: <GridOnIcon />, path: "/admin/matrices", roles: ["ADMIN"] },
+    { text: "Quản lý ma trận", icon: <GridOnIcon />, path: "/admin/matrices", roles: ["ADMIN", "TEACHER"] },
     { text: "Chi tiết ma trận", icon: <ViewModuleIcon />, path: "/admin/matrix-details", roles: ["ADMIN"] },
     { text: "Quản lý Đề thi", icon: <QuizIcon />, path: "/admin/exams", roles: ["ADMIN", "TEACHER"] },
     { text: "Chấm điểm", icon: <GradeIcon />, path: "/admin/grading", roles: ["ADMIN", "TEACHER"] },
