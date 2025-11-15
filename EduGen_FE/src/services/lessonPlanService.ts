@@ -65,8 +65,9 @@ export const lessonPlanService = {
   exportToPdf: async (id: string) => {
     const response = await apiClient.get(`${API_BASE}/${id}/export/pdf`, {
       responseType: 'blob',
+      timeout: 60000, // 60 giây để đủ thời gian generate PDF
     });
-    return response;
+    return response.data; // Trả về blob data thay vì toàn bộ response object
   },
 };
 
