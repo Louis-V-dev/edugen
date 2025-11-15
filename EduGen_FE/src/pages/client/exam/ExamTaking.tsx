@@ -409,9 +409,68 @@ export const ExamTaking: React.FC = () => {
     return () => clearInterval(interval);
   }, [isExamStarted, currentAttempt, examId, answers, questions]);
 
+  // Validate exam time before starting
+  const validateExamTime = (): { isValid: boolean; message: string | null } => {
+    if (!exam) {
+      return { isValid: false, message: 'Không tìm thấy thông tin đề thi' };
+    }
+
+    // Nếu alwaysOpen = true, không cần kiểm tra thời gian
+    if (exam.alwaysOpen) {
+      return { isValid: true, message: null };
+    }
+
+    const now = new Date();
+    
+    // Kiểm tra thời gian bắt đầu
+    if (exam.startTime) {
+      const startTime = new Date(exam.startTime);
+      if (now < startTime) {
+        const formattedStart = startTime.toLocaleString('vi-VN', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+        return { 
+          isValid: false, 
+          message: `Đề thi chưa mở. Thời gian bắt đầu: ${formattedStart}` 
+        };
+      }
+    }
+
+    // Kiểm tra thời gian kết thúc
+    if (exam.endTime) {
+      const endTime = new Date(exam.endTime);
+      if (now > endTime) {
+        const formattedEnd = endTime.toLocaleString('vi-VN', {
+          day: '2-digit',
+          month: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        });
+        return { 
+          isValid: false, 
+          message: `Đề thi đã đóng. Thời gian kết thúc: ${formattedEnd}` 
+        };
+      }
+    }
+
+    return { isValid: true, message: null };
+  };
+
   // Handle start exam - call API to save startTime to database
   const handleStartExam = async () => {
     if (!exam || !examId) return;
+
+    // Validate exam time first
+    const timeValidation = validateExamTime();
+    if (!timeValidation.isValid) {
+      setError(timeValidation.message || 'Không thể bắt đầu làm bài');
+      return;
+    }
 
     try {
       const attempt = await attemptsService.startAttempt(Number(examId));
@@ -751,21 +810,63 @@ export const ExamTaking: React.FC = () => {
               Khi bạn bấm "Bắt đầu", thời gian làm bài sẽ bắt đầu đếm ngược. 
               Hãy đảm bảo bạn đã sẵn sàng trước khi bắt đầu.
             </p>
-          </div>
-          <div className="flex gap-3 justify-center">
-            <Button
-              variant="outline"
-              onClick={() => navigate(-1)}
-              className="px-6"
-            >
-              Quay lại
-            </Button>
-            <Button
-              onClick={handleStartExam}
-              className="px-8 py-3 text-lg"
-            >
-              Bắt đầu làm bài
-            </Button>
+            {exam && !exam.alwaysOpen && (exam.startTime || exam.endTime) && (
+              <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                <div className="text-sm text-blue-800">
+                  <div className="font-medium mb-1">Thời gian làm bài:</div>
+                  {exam.startTime && (
+                    <div>Bắt đầu: {new Date(exam.startTime).toLocaleString('vi-VN', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}</div>
+                  )}
+                  {exam.endTime && (
+                    <div>Kết thúc: {new Date(exam.endTime).toLocaleString('vi-VN', {
+                      day: '2-digit',
+                      month: '2-digit',
+                      year: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    })}</div>
+                  )}
+                </div>
+              </div>
+            )}
+            {(() => {
+              const timeValidation = exam ? validateExamTime() : { isValid: false, message: null };
+              const canStart = isPasswordVerified && timeValidation.isValid;
+              
+              return (
+                <>
+                  {!timeValidation.isValid && exam && (
+                    <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-lg">
+                      <div className="text-sm text-red-800 font-medium">
+                        {timeValidation.message}
+                      </div>
+                    </div>
+                  )}
+                  <div className="flex gap-3 justify-center">
+                    <Button
+                      variant="outline"
+                      onClick={() => navigate(-1)}
+                      className="px-6"
+                    >
+                      Quay lại
+                    </Button>
+                    <Button
+                      onClick={handleStartExam}
+                      className="px-8 py-3 text-lg"
+                      disabled={!canStart}
+                    >
+                      Bắt đầu làm bài
+                    </Button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </Card>
       </div>
