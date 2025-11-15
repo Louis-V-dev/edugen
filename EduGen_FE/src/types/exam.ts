@@ -24,11 +24,10 @@ export interface ExamRequest {
   startTime?: string | null;
   endTime?: string | null;
   alwaysOpen?: boolean | null;
-  shuffleQuestions?: boolean | null;
-  shuffleAnswers?: boolean | null;
   allowReviewAnswers?: boolean | null;
   allowInstantResult?: boolean | null;
   showScoreDuringExam?: boolean | null;
+  maxAttempts?: number | null; // Số lần làm bài tối đa (null = không giới hạn)
 }
 
 export interface ExamRequirementDto {
@@ -114,10 +113,9 @@ export interface ExamResponseDto {
   alwaysOpen?: boolean | null;
   startTime?: string | null;
   endTime?: string | null;
-  shuffleQuestions?: boolean | null;
-  shuffleAnswers?: boolean | null;
   allowReviewAnswers?: boolean | null;
   allowInstantResult?: boolean | null;
+  maxAttempts?: number | null; // Số lần làm bài tối đa (null = không giới hạn)
   isDeleted?: boolean;
   isActive?: boolean;
   createdAt?: string;

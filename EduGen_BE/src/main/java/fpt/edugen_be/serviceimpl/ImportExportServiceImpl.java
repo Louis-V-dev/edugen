@@ -211,8 +211,6 @@ public class ImportExportServiceImpl implements ImportExportService {
                    .durationMinutes(duration != null ? duration : 45)
                    .totalPoints(10)
                    .alwaysOpen(true)
-                   .shuffleQuestions(false)
-                   .shuffleAnswers(false)
                    .allowReviewAnswers(true)
                    .allowInstantResult(true)
                    .build();

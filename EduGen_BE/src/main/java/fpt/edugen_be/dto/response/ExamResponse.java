@@ -27,11 +27,10 @@ public class ExamResponse {
     private Boolean alwaysOpen;
     private LocalDateTime startTime;
     private LocalDateTime endTime;
-    private Boolean shuffleQuestions;
-    private Boolean shuffleAnswers;
     private Boolean allowReviewAnswers;
     private Boolean allowInstantResult;
     private Boolean showScoreDuringExam;
+    private Integer maxAttempts; // Số lần làm bài tối đa (null = không giới hạn)
     private Boolean isDeleted;
     private Boolean isActive;
     private LocalDateTime createdAt;
