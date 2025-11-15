@@ -96,7 +96,6 @@ public class LessonPlanController {
     @GetMapping("/{id}/export/pdf")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Xuất giáo án ra file PDF")
-    @org.springframework.web.bind.annotation.CrossOrigin(origins = {"http://localhost:3000", "http://localhost:5000"})
     public ResponseEntity<Resource> exportLessonPlanToPdf(@PathVariable Long id) {
         byte[] pdfBytes = lessonPlanService.exportToPdf(id);
         ByteArrayResource resource = new ByteArrayResource(pdfBytes);
@@ -106,9 +105,7 @@ public class LessonPlanController {
                 .header(HttpHeaders.CACHE_CONTROL, "no-cache, no-store, must-revalidate")
                 .header(HttpHeaders.PRAGMA, "no-cache")
                 .header(HttpHeaders.EXPIRES, "0")
-                .header(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, "http://localhost:3000")
-                .header(HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS, "Content-Disposition, Content-Type, Content-Length")
-                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .contentType(MediaType.APPLICATION_PDF)
                 .contentLength(pdfBytes.length)
                 .body(resource);
     }

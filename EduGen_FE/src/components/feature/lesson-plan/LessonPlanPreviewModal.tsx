@@ -48,6 +48,23 @@ export const LessonPlanPreviewModal = ({ open, lessonPlan, onClose }: LessonPlan
     setIsExporting(true);
     try {
       const blob = await lessonPlanService.exportToPdf(lessonPlan.id);
+      
+      // Kiểm tra blob có hợp lệ không
+      if (!blob || blob.size === 0) {
+        throw new Error('File PDF rỗng hoặc không hợp lệ');
+      }
+
+      // Kiểm tra nếu response là error (thường là JSON error được trả về dưới dạng blob)
+      if (blob.type === 'application/json' || blob.type === 'text/plain') {
+        const text = await blob.text();
+        try {
+          const errorData = JSON.parse(text);
+          throw new Error(errorData.message || errorData.error || 'Xuất PDF thất bại');
+        } catch {
+          throw new Error('Xuất PDF thất bại');
+        }
+      }
+
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
@@ -59,7 +76,8 @@ export const LessonPlanPreviewModal = ({ open, lessonPlan, onClose }: LessonPlan
       notify.success('Xuất PDF thành công');
     } catch (error: any) {
       console.error('Error exporting PDF:', error);
-      notify.error(error?.response?.data?.message || 'Xuất PDF thất bại');
+      const errorMessage = error?.message || error?.response?.data?.message || 'Xuất PDF thất bại';
+      notify.error(errorMessage);
     } finally {
       setIsExporting(false);
     }
