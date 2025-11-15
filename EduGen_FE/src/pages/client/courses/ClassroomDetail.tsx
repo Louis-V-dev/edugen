@@ -1,15 +1,20 @@
-import React, { useEffect, useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, BookOpen, FileText, Users, Calendar, CheckCircle2, Clock, ChevronRight } from 'lucide-react';
+import { ArrowLeft, BookOpen, FileText, Users, Calendar, CheckCircle2, Clock, ChevronRight, User } from 'lucide-react';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
 import { useStudentSubmissions } from '../../../hooks/useStudentSubmissions';
 import { useStudentClassrooms } from '../../../hooks/useClassrooms';
+import { classroomService } from '../../../services/classroomService';
+import { useAuthStore } from '../../../store/useAuthStore';
+import type { ClassEnrollmentResponse } from '../../../types/classroom';
 
 export const ClassroomDetail: React.FC = () => {
   const navigate = useNavigate();
   const { classroomId } = useParams<{ classroomId: string }>();
   const { joinedClassrooms, loading: loadingClassrooms, fetchJoined } = useStudentClassrooms();
+  const [enrollments, setEnrollments] = useState<ClassEnrollmentResponse[]>([]);
+  const [loadingEnrollments, setLoadingEnrollments] = useState(false);
   
   // Fetch classrooms khi component mount
   useEffect(() => {
@@ -21,6 +26,35 @@ export const ClassroomDetail: React.FC = () => {
     if (!classroomId) return null;
     return joinedClassrooms.find(c => c.id === Number(classroomId));
   }, [classroomId, joinedClassrooms]);
+
+  // Fetch danh sách học sinh trong lớp
+  const userRole = useAuthStore((state) => state.user?.role);
+  const isStudent = userRole === 'STUDENT';
+  
+  useEffect(() => {
+    const fetchEnrollments = async () => {
+      if (!classroomId) return;
+      
+      setLoadingEnrollments(true);
+      try {
+        // Nếu là học sinh, dùng endpoint cho học sinh
+        // Nếu là giáo viên/admin, dùng endpoint thông thường
+        const data = isStudent
+          ? await classroomService.getEnrollmentsForStudent(Number(classroomId))
+          : await classroomService.getEnrollments(Number(classroomId));
+        setEnrollments(data || []);
+      } catch (err) {
+        console.error('Failed to load enrollments', err);
+        setEnrollments([]);
+      } finally {
+        setLoadingEnrollments(false);
+      }
+    };
+
+    if (classroomId) {
+      fetchEnrollments();
+    }
+  }, [classroomId, isStudent]);
 
   // Fetch submissions theo classroomId (API tự động filter theo studentId từ authentication)
   const { submissions: classroomSubmissions, isLoading } = useStudentSubmissions(
@@ -137,6 +171,92 @@ export const ClassroomDetail: React.FC = () => {
               </div>
             </div>
           </Card>
+        </div>
+
+        {/* Danh sách học sinh */}
+        <div className="mb-6">
+          <h2 className="text-xl font-bold text-gray-900 mb-4">Danh sách học sinh</h2>
+          {loadingEnrollments ? (
+            <Card>
+              <div className="text-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-primary-600 mx-auto mb-4"></div>
+                <p className="text-gray-500">Đang tải danh sách học sinh...</p>
+              </div>
+            </Card>
+          ) : enrollments.length === 0 ? (
+            <Card>
+              <div className="text-center py-8 text-gray-500">
+                Chưa có học sinh nào trong lớp
+              </div>
+            </Card>
+          ) : (
+            <Card>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead className="bg-gray-50 border-b border-gray-200">
+                    <tr>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        STT
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Tên đăng nhập
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Email
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Thời gian tham gia
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                        Trạng thái
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-white divide-y divide-gray-200">
+                    {enrollments.map((enrollment, index) => (
+                      <tr key={enrollment.id} className="hover:bg-gray-50">
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                          {index + 1}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">
+                          <div className="flex items-center gap-2">
+                            <User className="h-4 w-4 text-gray-400" />
+                            {enrollment.studentUsername}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {enrollment.studentEmail || '-'}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                          {new Date(enrollment.joinedAt).toLocaleString('vi-VN')}
+                        </td>
+                        <td className="px-6 py-4 whitespace-nowrap text-sm">
+                          {enrollment.status === 'ACTIVE' ? (
+                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
+                              Đang tham gia
+                            </span>
+                          ) : enrollment.status === 'PENDING' ? (
+                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-yellow-100 text-yellow-800">
+                              Chờ duyệt
+                            </span>
+                          ) : (
+                            <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-red-100 text-red-800">
+                              Đã rời lớp
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <div className="px-6 py-4 border-t border-gray-200 bg-gray-50">
+                <p className="text-sm text-gray-600">
+                  Tổng số học sinh: <span className="font-semibold">{enrollments.length}</span>
+                </p>
+              </div>
+            </Card>
+          )}
         </div>
 
         {/* Bài kiểm tra đã làm */}

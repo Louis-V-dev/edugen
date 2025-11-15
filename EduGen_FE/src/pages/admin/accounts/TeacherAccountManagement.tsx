@@ -5,6 +5,8 @@ import { Input } from '../../../components/common/Input';
 import { useTeachers, useAccounts } from '../../../hooks/useAccounts';
 import type { AccountRequest, AccountUpdateRequest, AccountResponse } from '../../../types/account';
 import { notify } from '../../../components/common/Toast';
+import { classroomService } from '../../../services/classroomService';
+import type { ClassroomResponse } from '../../../types/classroom';
 
 interface TeacherForm {
   username: string;
@@ -29,6 +31,8 @@ export const TeacherAccountManagement = () => {
   const [submitting, setSubmitting] = useState(false);
   const [showDeletedOnly, setShowDeletedOnly] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [teacherClassrooms, setTeacherClassrooms] = useState<Record<string, ClassroomResponse[]>>({});
+  const [loadingClassrooms, setLoadingClassrooms] = useState<Record<string, boolean>>({});
   const [formData, setFormData] = useState<TeacherForm>({
     username: '',
     password: '',
@@ -38,6 +42,35 @@ export const TeacherAccountManagement = () => {
   useEffect(() => {
     fetchTeachers();
   }, [fetchTeachers]);
+
+  // Fetch classrooms for each teacher
+  useEffect(() => {
+    const fetchClassroomsForTeachers = async () => {
+      const activeTeachers = teachers.filter(t => !t.deleted);
+      const newTeacherClassrooms: Record<string, ClassroomResponse[]> = {};
+      const newLoadingClassrooms: Record<string, boolean> = {};
+
+      for (const teacher of activeTeachers) {
+        newLoadingClassrooms[teacher.id] = true;
+        try {
+          const classrooms = await classroomService.getClassroomsByTeacherId(Number(teacher.id));
+          newTeacherClassrooms[teacher.id] = classrooms;
+        } catch (err) {
+          console.error(`Error fetching classrooms for teacher ${teacher.id}:`, err);
+          newTeacherClassrooms[teacher.id] = [];
+        } finally {
+          newLoadingClassrooms[teacher.id] = false;
+        }
+      }
+
+      setTeacherClassrooms(newTeacherClassrooms);
+      setLoadingClassrooms(newLoadingClassrooms);
+    };
+
+    if (teachers.length > 0) {
+      fetchClassroomsForTeachers();
+    }
+  }, [teachers]);
 
   const handleCreate = () => {
     setFormMode('create');
@@ -295,6 +328,9 @@ export const TeacherAccountManagement = () => {
                     Email
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Lớp
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Trạng thái
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -313,6 +349,17 @@ export const TeacherAccountManagement = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {teacher.email}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                        {loadingClassrooms[teacher.id] ? (
+                          <span className="text-gray-400">Đang tải...</span>
+                        ) : teacherClassrooms[teacher.id] && teacherClassrooms[teacher.id].length > 0 ? (
+                          <span className="text-blue-600 font-medium">
+                            {teacherClassrooms[teacher.id].map(c => c.name).join(', ')}
+                          </span>
+                        ) : (
+                          <span className="text-gray-400">Chưa có lớp</span>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         {teacher.deleted ? (

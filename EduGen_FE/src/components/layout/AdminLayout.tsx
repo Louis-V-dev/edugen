@@ -150,104 +150,133 @@ export const AdminLayout: React.FC = () => {
     );
   }
 
-  const navigation = [
+  const displayName = userInfo?.username || useAuthStore.getState().user?.username || "User";
+  const displayEmail = userInfo?.email || useAuthStore.getState().user?.email || "";
+  const displayRole = userInfo?.roleName || useAuthStore.getState().user?.role || "";
+  const userRole = userInfo?.roleName || useAuthStore.getState().user?.role || "";
+  const isAdmin = userRole === "ADMIN";
+  const isTeacher = userRole === "TEACHER";
+
+  // Định nghĩa tất cả menu items - sắp xếp theo thứ tự trong "Thao tác nhanh"
+  const allMenuItems = [
     {
       name: "Tổng quan",
       href: "/admin",
       icon: LayoutDashboard,
       current: location.pathname === "/admin",
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên đều thấy
     },
     {
       name: "Quản lý khối lớp",
       href: "/admin/grades",
       icon: GraduationCap,
       current: location.pathname.startsWith("/admin/grades"),
-    },
-    {
-      name: "Quản lý khung chương trình",
-      href: "/admin/curriculum",
-      icon: BookOpen,
-      current: location.pathname.startsWith("/admin/curriculum"),
+      roles: ["ADMIN"], // Chỉ admin
     },
     {
       name: "Quản lý chủ đề",
       href: "/admin/topics",
       icon: FolderTree,
       current: location.pathname.startsWith("/admin/topics"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
     },
     {
       name: "Quản lý lớp học",
       href: "/admin/classrooms",
       icon: Users,
       current: location.pathname.startsWith("/admin/classrooms"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
     },
     {
-      name: "Quản lý giáo án",
-      href: "/admin/lesson-plans",
+      name: "Quản lý khung chương trình",
+      href: "/admin/curriculum",
       icon: BookOpen,
-      current: location.pathname.startsWith("/admin/lesson-plans"),
-    },
-    {
-      name: "Ngân hàng câu hỏi",
-      href: "/admin/questions",
-      icon: HelpCircle,
-      current: location.pathname.startsWith("/admin/questions"),
-    },
-    {
-      name: "Quản lý bài đọc",
-      href: "/admin/passages",
-      icon: FileText,
-      current: location.pathname.startsWith("/admin/passages"),
+      current: location.pathname.startsWith("/admin/curriculum"),
+      roles: ["ADMIN"], // Chỉ admin
     },
     {
       name: "Quản lý mức độ",
       href: "/admin/levels",
       icon: Layers,
       current: location.pathname.startsWith("/admin/levels"),
-    },
-    {
-      name: "Quản lý tài khoản giáo viên",
-      href: "/admin/accounts/teachers",
-      icon: UserCheck,
-      current: location.pathname.startsWith("/admin/accounts/teachers"),
-    },
-    {
-      name: "Quản lý tài khoản học sinh",
-      href: "/admin/accounts/students",
-      icon: UserCog,
-      current: location.pathname.startsWith("/admin/accounts/students"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
     },
     {
       name: "Quản lý ma trận",
       href: "/admin/matrices",
       icon: Grid2x2Icon,
       current: location.pathname.startsWith("/admin/matrices"),
-    },
-    {
-      name: "Quản lý ví",
-      href: "/admin/wallet",
-      icon: Wallet,
-      current: location.pathname.startsWith("/admin/wallet"),
+      roles: ["ADMIN"], // Chỉ admin
     },
     {
       name: "Quản lý đề thi",
       href: "/admin/exams",
       icon: ClipboardList,
       current: location.pathname.startsWith("/admin/exams"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
+    },
+    {
+      name: "Quản lý giáo án",
+      href: "/admin/lesson-plans",
+      icon: BookOpen,
+      current: location.pathname.startsWith("/admin/lesson-plans"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
+    },
+    {
+      name: "Ngân hàng câu hỏi",
+      href: "/admin/questions",
+      icon: HelpCircle,
+      current: location.pathname.startsWith("/admin/questions"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
+    },
+    {
+      name: "Quản lý tài khoản giáo viên",
+      href: "/admin/accounts/teachers",
+      icon: UserCheck,
+      current: location.pathname.startsWith("/admin/accounts/teachers"),
+      roles: ["ADMIN"], // Chỉ admin
+    },
+    {
+      name: "Quản lý tài khoản học sinh",
+      href: "/admin/accounts/students",
+      icon: UserCog,
+      current: location.pathname.startsWith("/admin/accounts/students"),
+      roles: ["ADMIN"], // Chỉ admin
+    },
+    {
+      name: "Quản lý ví",
+      href: "/admin/wallet",
+      icon: Wallet,
+      current: location.pathname.startsWith("/admin/wallet"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
+    },
+    {
+      name: "Quản lý bài đọc",
+      href: "/admin/passages",
+      icon: FileText,
+      current: location.pathname.startsWith("/admin/passages"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
     },
     {
       name: "Báo cáo thống kê",
       href: "/admin/reports",
       icon: BarChart3,
       current: location.pathname.startsWith("/admin/reports"),
+      roles: ["ADMIN"], // Chỉ admin
     },
     {
       name: "Cài đặt",
       href: "/admin/settings",
       icon: Settings,
       current: location.pathname.startsWith("/admin/settings"),
+      roles: ["ADMIN"], // Chỉ admin
     },
   ];
+
+  // Filter menu items dựa trên role của user
+  const navigation = allMenuItems.filter(item => 
+    item.roles.includes(userRole)
+  );
 
   const handleLogout = () => {
     // Clear auth from store
@@ -274,10 +303,6 @@ export const AdminLayout: React.FC = () => {
         return roleName || "User";
     }
   };
-
-  const displayName = userInfo?.username || useAuthStore.getState().user?.username || "User";
-  const displayEmail = userInfo?.email || useAuthStore.getState().user?.email || "";
-  const displayRole = userInfo?.roleName || useAuthStore.getState().user?.role || "";
 
   return (
     <div className="flex h-screen overflow-hidden bg-gray-50">

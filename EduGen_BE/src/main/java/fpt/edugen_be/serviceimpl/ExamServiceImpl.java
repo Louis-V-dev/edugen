@@ -157,6 +157,9 @@ public class ExamServiceImpl implements ExamService {
         exam.getExamQuestions().clear();
         populateRequirementsFromMatrix(exam, matrix, topicLessonSelections, skillLessonSelections);
 
+        // Auto-map exam with classrooms based on grade if no specific classroom is selected
+        mapExamToClassrooms(exam, request.getClassroomId());
+
         Exam saved = examRepository.save(exam);
         
         // Auto-create ExamQuestions from selectedQuestionIds if provided
@@ -648,6 +651,106 @@ public class ExamServiceImpl implements ExamService {
         log.warn("No exact match found for question {}, using first requirement {}", 
                 questionId, matchingRequirements.get(0).getId());
         return matchingRequirements.get(0);
+    }
+
+    /**
+     * Sync exam-classroom mapping for all exams that don't have specific classroom selected
+     * This method can be called when new classrooms are created or when classroom grade is updated
+     */
+    @Override
+    public void syncExamClassroomMappings() {
+        log.info("Starting sync of exam-classroom mappings");
+        List<Exam> exams = examRepository.findAll().stream()
+                .filter(exam -> !exam.isDeleted() && exam.getGrade() != null)
+                .toList();
+
+        int syncedCount = 0;
+        for (Exam exam : exams) {
+            // Only sync exams that don't have specific classroom (classroom field is null)
+            // These are exams that should be auto-mapped to all classrooms with same grade
+            if (exam.getClassroom() == null && exam.getGrade() != null) {
+                List<Classroom> classrooms = classroomRepository.findByGrade_GradeIdAndIsDeletedFalseAndIsActiveTrue(
+                        exam.getGrade().getGradeId());
+                
+                if (exam.getClassrooms() == null) {
+                    exam.setClassrooms(new ArrayList<>());
+                } else {
+                    exam.getClassrooms().clear();
+                }
+                exam.getClassrooms().addAll(classrooms);
+                examRepository.save(exam);
+                syncedCount++;
+                log.debug("Synced exam {} with {} classrooms", exam.getId(), classrooms.size());
+            }
+        }
+        log.info("Completed sync of exam-classroom mappings. Synced {} exams", syncedCount);
+    }
+
+    /**
+     * Sync exam-classroom mapping for a specific grade
+     * Called when a classroom is created or updated with a specific grade
+     */
+    @Override
+    public void syncExamClassroomMappingsForGrade(Long gradeId) {
+        if (gradeId == null) {
+            return;
+        }
+        log.info("Syncing exam-classroom mappings for grade {}", gradeId);
+        
+        List<Exam> exams = examRepository.findAll().stream()
+                .filter(exam -> !exam.isDeleted() 
+                        && exam.getGrade() != null 
+                        && exam.getGrade().getGradeId().equals(gradeId)
+                        && exam.getClassroom() == null) // Only auto-mapped exams
+                .toList();
+
+        List<Classroom> classrooms = classroomRepository.findByGrade_GradeIdAndIsDeletedFalseAndIsActiveTrue(gradeId);
+
+        for (Exam exam : exams) {
+            if (exam.getClassrooms() == null) {
+                exam.setClassrooms(new ArrayList<>());
+            } else {
+                exam.getClassrooms().clear();
+            }
+            exam.getClassrooms().addAll(classrooms);
+            examRepository.save(exam);
+            log.debug("Synced exam {} with {} classrooms for grade {}", exam.getId(), classrooms.size(), gradeId);
+        }
+        log.info("Synced {} exams for grade {}", exams.size(), gradeId);
+    }
+
+    /**
+     * Auto-map exam with classrooms based on grade
+     * If classroomId is provided, map only that classroom
+     * If classroomId is null, map with all active classrooms that have the same grade as exam
+     */
+    private void mapExamToClassrooms(Exam exam, Long classroomId) {
+        if (exam == null) {
+            return;
+        }
+
+        if (exam.getClassrooms() == null) {
+            exam.setClassrooms(new ArrayList<>());
+        } else {
+            exam.getClassrooms().clear();
+        }
+
+        if (classroomId != null) {
+            // Map with specific classroom
+            Classroom classroom = classroomRepository.findByIdAndIsDeletedFalse(classroomId)
+                    .orElseThrow(() -> new RuntimeException("Classroom not found with id: " + classroomId));
+            exam.getClassrooms().add(classroom);
+            log.info("Mapped exam to specific classroom {}", classroomId);
+        } else if (exam.getGrade() != null && exam.getGrade().getGradeId() != null) {
+            // Auto-map with all active classrooms that have the same grade
+            List<Classroom> classrooms = classroomRepository.findByGrade_GradeIdAndIsDeletedFalseAndIsActiveTrue(
+                    exam.getGrade().getGradeId());
+            exam.getClassrooms().addAll(classrooms);
+            log.info("Auto-mapped exam to {} classrooms with grade {} (gradeId: {})", 
+                    classrooms.size(), exam.getGrade().getGradeName(), exam.getGrade().getGradeId());
+        } else {
+            log.warn("Cannot auto-map exam to classrooms: exam has no grade or gradeId is null");
+        }
     }
 
     private ExamRequirementResponse toRequirementResponse(ExamRequirement requirement) {

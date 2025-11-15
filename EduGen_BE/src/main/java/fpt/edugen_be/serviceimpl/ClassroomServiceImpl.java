@@ -19,12 +19,14 @@ import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.exception.ForbiddenException;
 import fpt.edugen_be.exception.IllegalArgumentException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
+import fpt.edugen_be.exception.ResourceAlreadyExistsException;
 import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.repository.ClassEnrollmentRepository;
 import fpt.edugen_be.repository.ClassroomRepository;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.service.ClassroomService;
+import fpt.edugen_be.service.ExamService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -48,6 +50,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     private final AccountRepository accountRepository;
     private final GradeRepository gradeRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ExamService examService;
 
     @Override
     public ClassroomResponse createClassroom(ClassroomCreateRequest request) {
@@ -56,10 +59,40 @@ public class ClassroomServiceImpl implements ClassroomService {
 
         Grade grade = getActiveGrade(request.getGradeId());
 
+        // Kiểm tra tên lớp đã tồn tại chưa
+        String className = request.getName().trim();
+        Optional<Classroom> existingClassroom = classroomRepository.findByNameAndIsDeletedFalse(className);
+        if (existingClassroom.isPresent()) {
+            throw new ResourceAlreadyExistsException(ClassroomConstant.MESSAGE_FAILED_CLASSROOM_NAME_EXISTS);
+        }
+
+        // Xác định giáo viên cho lớp học
+        Account teacher = currentUser;
+        if (request.getTeacherId() != null) {
+            // Nếu admin chỉ định giáo viên
+            if (RoleEnum.ADMIN.name().equalsIgnoreCase(currentUser.getRole().getRoleName())) {
+                teacher = accountRepository.findById(request.getTeacherId())
+                        .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giáo viên với ID: " + request.getTeacherId()));
+                
+                // Kiểm tra giáo viên có phải là TEACHER không
+                if (!RoleEnum.TEACHER.name().equalsIgnoreCase(teacher.getRole().getRoleName())) {
+                    throw new IllegalArgumentException("Tài khoản được chọn không phải là giáo viên");
+                }
+                
+                // Kiểm tra giáo viên không bị xóa
+                if (teacher.isDeleted()) {
+                    throw new ResourceNotFoundException("Giáo viên đã bị xóa");
+                }
+            } else {
+                // Teacher không được chỉ định giáo viên khác
+                throw new ForbiddenException("Chỉ admin mới được chỉ định giáo viên cho lớp học");
+            }
+        }
+
         Classroom classroom = Classroom.builder()
-                .name(request.getName().trim())
+                .name(className)
                 .passwordHash(passwordEncoder.encode(request.getPassword()))
-                .teacher(currentUser)
+                .teacher(teacher)
                 .grade(grade)
                 .maxStudents(request.getMaxStudents())
                 .build();
@@ -69,6 +102,20 @@ public class ClassroomServiceImpl implements ClassroomService {
 
         Classroom saved = classroomRepository.save(classroom);
         log.info(ClassroomConstant.LOG_CLASSROOM_CREATED, saved.getId());
+        
+        // Auto-sync exam-classroom mappings for the grade when new classroom is created
+        if (saved.getGrade() != null && saved.getGrade().getGradeId() != null) {
+            try {
+                examService.syncExamClassroomMappingsForGrade(saved.getGrade().getGradeId());
+                log.debug("Synced exam-classroom mappings for grade {} after creating classroom {}", 
+                        saved.getGrade().getGradeId(), saved.getId());
+            } catch (Exception e) {
+                log.warn("Failed to sync exam-classroom mappings for grade {}: {}", 
+                        saved.getGrade().getGradeId(), e.getMessage());
+                // Don't fail classroom creation if sync fails
+            }
+        }
+        
         return toResponse(saved);
     }
 
@@ -78,7 +125,13 @@ public class ClassroomServiceImpl implements ClassroomService {
         Classroom classroom = getClassroomForTeacher(id, currentUser);
 
         if (StringUtils.hasText(request.getName())) {
-            classroom.setName(request.getName().trim());
+            String newClassName = request.getName().trim();
+            // Kiểm tra tên lớp đã tồn tại chưa (trừ lớp hiện tại đang được cập nhật)
+            Optional<Classroom> existingClassroom = classroomRepository.findByNameAndIsDeletedFalse(newClassName);
+            if (existingClassroom.isPresent() && !existingClassroom.get().getId().equals(classroom.getId())) {
+                throw new ResourceAlreadyExistsException(ClassroomConstant.MESSAGE_FAILED_CLASSROOM_NAME_EXISTS);
+            }
+            classroom.setName(newClassName);
         }
 
         if (StringUtils.hasText(request.getPassword())) {
@@ -93,6 +146,8 @@ public class ClassroomServiceImpl implements ClassroomService {
             classroom.setMaxStudents(request.getMaxStudents());
         }
 
+        Long oldGradeId = classroom.getGrade() != null ? classroom.getGrade().getGradeId() : null;
+        
         if (request.getGradeId() != null) {
             Grade grade = getActiveGrade(request.getGradeId());
             classroom.setGrade(grade);
@@ -100,6 +155,29 @@ public class ClassroomServiceImpl implements ClassroomService {
 
         Classroom saved = classroomRepository.save(classroom);
         log.info(ClassroomConstant.LOG_CLASSROOM_UPDATED, saved.getId());
+        
+        // Auto-sync exam-classroom mappings if grade changed
+        Long newGradeId = saved.getGrade() != null ? saved.getGrade().getGradeId() : null;
+        if (newGradeId != null && !newGradeId.equals(oldGradeId)) {
+            try {
+                // Sync for new grade
+                examService.syncExamClassroomMappingsForGrade(newGradeId);
+                log.debug("Synced exam-classroom mappings for grade {} after updating classroom {}", 
+                        newGradeId, saved.getId());
+                
+                // Also sync for old grade if it was changed
+                if (oldGradeId != null) {
+                    examService.syncExamClassroomMappingsForGrade(oldGradeId);
+                    log.debug("Synced exam-classroom mappings for old grade {} after updating classroom {}", 
+                            oldGradeId, saved.getId());
+                }
+            } catch (Exception e) {
+                log.warn("Failed to sync exam-classroom mappings after updating classroom {}: {}", 
+                        saved.getId(), e.getMessage());
+                // Don't fail classroom update if sync fails
+            }
+        }
+        
         return toResponse(saved);
     }
 
@@ -119,8 +197,25 @@ public class ClassroomServiceImpl implements ClassroomService {
         Account currentUser = getCurrentAccount();
         validateTeacher(currentUser);
 
-        return classroomRepository.findByTeacher_IdAndIsDeletedFalse(currentUser.getId()).stream()
-                .sorted(Comparator.comparing(Classroom::getCreatedAt, Comparator.nullsLast(Comparator.reverseOrder())))
+        // Admin có thể xem tất cả lớp học, giáo viên chỉ xem lớp học của mình
+        List<Classroom> classrooms;
+        if (RoleEnum.ADMIN.name().equalsIgnoreCase(currentUser.getRole().getRoleName())) {
+            // Admin xem tất cả lớp học
+            classrooms = classroomRepository.findAllByIsDeletedFalse().stream()
+                    .sorted(Comparator
+                            .comparing((Classroom c) -> c.getGrade() != null ? c.getGrade().getGradeLevel() : Integer.MAX_VALUE)
+                            .thenComparing(Classroom::getName))
+                    .toList();
+        } else {
+            // Giáo viên chỉ xem lớp học của mình
+            classrooms = classroomRepository.findByTeacher_IdAndIsDeletedFalse(currentUser.getId()).stream()
+                    .sorted(Comparator
+                            .comparing((Classroom c) -> c.getGrade() != null ? c.getGrade().getGradeLevel() : Integer.MAX_VALUE)
+                            .thenComparing(Classroom::getName))
+                    .toList();
+        }
+
+        return classrooms.stream()
                 .map(this::toResponse)
                 .toList();
     }
@@ -150,12 +245,14 @@ public class ClassroomServiceImpl implements ClassroomService {
 
     @Override
     public List<ClassroomSummaryResponse> searchClassrooms(String keyword) {
-        List<Classroom> classrooms;
-        if (StringUtils.hasText(keyword)) {
-            classrooms = classroomRepository.findByIsDeletedFalseAndIsActiveTrueAndNameContainingIgnoreCase(keyword.trim());
-        } else {
-            classrooms = classroomRepository.findByIsDeletedFalseAndIsActiveTrueAndNameContainingIgnoreCase("");
+        // Yêu cầu keyword phải có ít nhất 2 ký tự để tìm kiếm
+        if (!StringUtils.hasText(keyword) || keyword.trim().length() < 2) {
+            return List.of();
         }
+
+        String trimmedKeyword = keyword.trim();
+        List<Classroom> classrooms = classroomRepository
+                .findByIsDeletedFalseAndIsActiveTrueAndNameContainingIgnoreCase(trimmedKeyword);
 
         return classrooms.stream()
                 .sorted(Comparator.comparing(Classroom::getName, String.CASE_INSENSITIVE_ORDER))
@@ -185,6 +282,9 @@ public class ClassroomServiceImpl implements ClassroomService {
         if (existingEnrollmentOpt.isPresent() && !existingEnrollmentOpt.get().isDeleted()) {
             throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_ALREADY_JOINED);
         }
+
+        // Kiểm tra xem học sinh đã tham gia lớp khác chưa
+        checkStudentNotInAnotherClass(currentUser.getId(), classroom.getId());
 
         ensureClassroomHasCapacity(classroom);
 
@@ -236,6 +336,31 @@ public class ClassroomServiceImpl implements ClassroomService {
     }
 
     @Override
+    public List<ClassEnrollmentResponse> getClassroomEnrollmentsForStudent(Long classroomId) {
+        Account currentUser = getCurrentAccount();
+        validateStudent(currentUser);
+
+        Classroom classroom = classroomRepository.findByIdAndIsDeletedFalse(classroomId)
+                .orElseThrow(() -> new ResourceNotFoundException(ClassroomConstant.MESSAGE_FAILED_NOT_FOUND));
+
+        if (!classroom.isActive()) {
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_CLASSROOM_INACTIVE);
+        }
+
+        // Kiểm tra xem học sinh có tham gia lớp này không
+        Optional<ClassEnrollment> enrollment = classEnrollmentRepository
+                .findByClassroom_IdAndStudent_Id(classroomId, currentUser.getId());
+        
+        if (enrollment.isEmpty() || enrollment.get().isDeleted()) {
+            throw new ForbiddenException("Bạn chưa tham gia lớp học này");
+        }
+
+        return classEnrollmentRepository.findByClassroom_IdAndIsDeletedFalse(classroomId).stream()
+                .map(this::toEnrollmentResponse)
+                .toList();
+    }
+
+    @Override
     public ClassEnrollmentResponse addStudentByEmail(Long classroomId, ClassroomAddStudentRequest request) {
         Account currentUser = getCurrentAccount();
         Classroom classroom = getClassroomForTeacher(classroomId, currentUser);
@@ -259,6 +384,9 @@ public class ClassroomServiceImpl implements ClassroomService {
         if (existingEnrollmentOpt.isPresent() && !existingEnrollmentOpt.get().isDeleted()) {
             throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_STUDENT_ALREADY_IN_CLASS);
         }
+
+        // Kiểm tra xem học sinh đã tham gia lớp khác chưa
+        checkStudentNotInAnotherClass(student.getId(), classroom.getId());
 
         ensureClassroomHasCapacity(classroom);
 
@@ -409,6 +537,71 @@ public class ClassroomServiceImpl implements ClassroomService {
         return gradeRepository.findById(gradeId)
                 .filter(grade -> !grade.isDeleted())
                 .orElseThrow(() -> new ResourceNotFoundException(GradeConstant.MESSAGE_FAILED_GRADE_NOT_FOUND));
+    }
+
+    @Override
+    public List<ClassroomResponse> getClassroomsByStudentId(Long studentId) {
+        Account currentUser = getCurrentAccount();
+        // Chỉ admin mới có thể xem lớp học của học sinh khác
+        if (!RoleEnum.ADMIN.name().equalsIgnoreCase(currentUser.getRole().getRoleName())) {
+            throw new ForbiddenException("Chỉ admin mới được xem lớp học của học sinh khác");
+        }
+
+        // Kiểm tra học sinh có tồn tại không
+        Account student = accountRepository.findById(studentId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy học sinh với ID: " + studentId));
+
+        if (!RoleEnum.STUDENT.name().equalsIgnoreCase(student.getRole().getRoleName())) {
+            throw new IllegalArgumentException("Tài khoản không phải là học sinh");
+        }
+
+        return classEnrollmentRepository.findByStudent_IdAndIsDeletedFalse(studentId).stream()
+                .map(ClassEnrollment::getClassroom)
+                .filter(classroom -> !classroom.isDeleted() && classroom.isActive())
+                .map(this::toResponse)
+                .toList();
+    }
+
+    @Override
+    public List<ClassroomResponse> getClassroomsByTeacherId(Long teacherId) {
+        Account currentUser = getCurrentAccount();
+        // Chỉ admin mới có thể xem lớp học của giáo viên khác
+        if (!RoleEnum.ADMIN.name().equalsIgnoreCase(currentUser.getRole().getRoleName())) {
+            throw new ForbiddenException("Chỉ admin mới được xem lớp học của giáo viên khác");
+        }
+
+        // Kiểm tra giáo viên có tồn tại không
+        Account teacher = accountRepository.findById(teacherId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy giáo viên với ID: " + teacherId));
+
+        if (!RoleEnum.TEACHER.name().equalsIgnoreCase(teacher.getRole().getRoleName())) {
+            throw new IllegalArgumentException("Tài khoản không phải là giáo viên");
+        }
+
+        return classroomRepository.findByTeacher_IdAndIsDeletedFalse(teacherId).stream()
+                .sorted(Comparator
+                        .comparing((Classroom c) -> c.getGrade() != null ? c.getGrade().getGradeLevel() : Integer.MAX_VALUE)
+                        .thenComparing(Classroom::getName))
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private void checkStudentNotInAnotherClass(Long studentId, Long currentClassroomId) {
+        List<ClassEnrollment> existingEnrollments = classEnrollmentRepository.findByStudent_IdAndIsDeletedFalse(studentId);
+        
+        // Kiểm tra xem có enrollment nào active trong lớp khác không
+        boolean hasActiveEnrollmentInAnotherClass = existingEnrollments.stream()
+                .anyMatch(enrollment -> {
+                    Classroom enrolledClassroom = enrollment.getClassroom();
+                    return enrolledClassroom != null 
+                            && !enrolledClassroom.getId().equals(currentClassroomId)
+                            && !enrolledClassroom.isDeleted()
+                            && enrolledClassroom.isActive();
+                });
+        
+        if (hasActiveEnrollmentInAnotherClass) {
+            throw new IllegalArgumentException(ClassroomConstant.MESSAGE_FAILED_STUDENT_ALREADY_IN_ANOTHER_CLASS);
+        }
     }
 
     private void ensureClassroomHasCapacity(Classroom classroom) {

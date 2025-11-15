@@ -33,6 +33,7 @@ export interface ClassroomCreateRequest {
   password: string;
   gradeId: number;
   maxStudents?: number | null;
+  teacherId?: number | null;
 }
 
 export interface ClassroomUpdateRequest {

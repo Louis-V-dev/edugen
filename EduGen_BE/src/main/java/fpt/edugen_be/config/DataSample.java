@@ -7,6 +7,7 @@ import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.enums.QuestionStatus;
 import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.enums.SkillEnums;
+import fpt.edugen_be.enums.ClassEnrollmentStatus;
 import fpt.edugen_be.repository.*;
 import fpt.edugen_be.repository.SettingsRepository;
 import fpt.edugen_be.service.WalletService;
@@ -22,10 +23,14 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.NoResultException;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Random;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -51,9 +56,13 @@ public class DataSample implements CommandLineRunner {
     private final SettingsRepository settingsRepository;
     private final WalletService walletService;
     private final PassageRepository passageRepository;
+    private final ClassroomRepository classroomRepository;
+    private final ClassEnrollmentRepository classEnrollmentRepository;
     
     @PersistenceContext
     private EntityManager entityManager;
+    
+    private final Random random = new Random();
 
     @Value("${spring.security.user.password}")
     private String adminPassword;
@@ -83,6 +92,7 @@ public class DataSample implements CommandLineRunner {
         addSamplePassages();
         addSampleQuestions();
         addSettings();
+        addClassrooms();
     }
 
     private void addAccount() {
@@ -115,71 +125,79 @@ public class DataSample implements CommandLineRunner {
         // Tạo tài khoản giáo viên mẫu
         Role roleTeacher = roleRepository.findByRoleName(RoleEnum.TEACHER.name());
         if (roleTeacher != null) {
-            // Giáo viên 1
-            if (accountRepository.findByUsername("teacher1").isEmpty()) {
-                Account teacher1 = Account.builder()
-                        .email("teacher1@gmail.com")
-                        .username("teacher1")
-                        .password(passwordEncoder.encode("teacher123"))
-                        .role(roleTeacher)
-                        .isDeleted(false)
-                        .build();
-                Account savedTeacher1 = accountRepository.save(teacher1);
-                try {
-                    walletService.initializeWallet(savedTeacher1.getId());
-                } catch (Exception e) {
-                    log.error("Failed to initialize wallet for teacher1: {}", e.getMessage());
-                }
-                log.info("Teacher account created: teacher1");
-            } else {
-                // Nếu teacher1 account đã tồn tại nhưng bị deleted, restore nó
-                Account existingTeacher1 = accountRepository.findByUsername("teacher1").orElse(null);
-                if (existingTeacher1 != null && existingTeacher1.isDeleted()) {
-                    existingTeacher1.setDeleted(false);
-                    existingTeacher1.setPassword(passwordEncoder.encode("teacher123")); // Update password
-                    accountRepository.save(existingTeacher1);
-                    log.info("Teacher account restored: teacher1");
-                } else if (existingTeacher1 != null && !existingTeacher1.isDeleted()) {
-                    // Nếu account tồn tại và không bị deleted, vẫn update password để đảm bảo đúng
-                    existingTeacher1.setPassword(passwordEncoder.encode("teacher123"));
-                    accountRepository.save(existingTeacher1);
-                    log.info("Teacher account password updated: teacher1");
-                }
-            }
-
-            // Giáo viên 2
-            if (accountRepository.findByUsername("teacher2").isEmpty()) {
-                Account teacher2 = Account.builder()
-                        .email("teacher2@gmail.com")
-                        .username("teacher2")
-                        .password(passwordEncoder.encode("teacher123"))
-                        .role(roleTeacher)
-                        .isDeleted(false)
-                        .build();
-                Account savedTeacher2 = accountRepository.save(teacher2);
-                try {
-                    walletService.initializeWallet(savedTeacher2.getId());
-                } catch (Exception e) {
-                    log.error("Failed to initialize wallet for teacher2: {}", e.getMessage());
-                }
-                log.info("Teacher account created: teacher2");
-            } else {
-                // Nếu teacher2 account đã tồn tại nhưng bị deleted, restore nó
-                Account existingTeacher2 = accountRepository.findByUsername("teacher2").orElse(null);
-                if (existingTeacher2 != null && existingTeacher2.isDeleted()) {
-                    existingTeacher2.setDeleted(false);
-                    existingTeacher2.setPassword(passwordEncoder.encode("teacher123")); // Update password
-                    accountRepository.save(existingTeacher2);
-                    log.info("Teacher account restored: teacher2");
-                } else if (existingTeacher2 != null && !existingTeacher2.isDeleted()) {
-                    // Nếu account tồn tại và không bị deleted, vẫn update password để đảm bảo đúng
-                    existingTeacher2.setPassword(passwordEncoder.encode("teacher123"));
-                    accountRepository.save(existingTeacher2);
-                    log.info("Teacher account password updated: teacher2");
+            // Tạo 17 giáo viên (teacher1 đến teacher17)
+            for (int i = 1; i <= 17; i++) {
+                String username = "teacher" + i;
+                String email = "teacher" + i + "@gmail.com";
+                
+                if (accountRepository.findByUsername(username).isEmpty()) {
+                    Account teacher = Account.builder()
+                            .email(email)
+                            .username(username)
+                            .password(passwordEncoder.encode("teacher123"))
+                            .role(roleTeacher)
+                            .isDeleted(false)
+                            .build();
+                    Account savedTeacher = accountRepository.save(teacher);
+                    try {
+                        walletService.initializeWallet(savedTeacher.getId());
+                    } catch (Exception e) {
+                        log.error("Failed to initialize wallet for {}: {}", username, e.getMessage());
+                    }
+                    log.info("Teacher account created: {}", username);
+                } else {
+                    // Nếu account đã tồn tại nhưng bị deleted, restore nó
+                    Account existingTeacher = accountRepository.findByUsername(username).orElse(null);
+                    if (existingTeacher != null && existingTeacher.isDeleted()) {
+                        existingTeacher.setDeleted(false);
+                        existingTeacher.setPassword(passwordEncoder.encode("teacher123")); // Update password
+                        accountRepository.save(existingTeacher);
+                        log.info("Teacher account restored: {}", username);
+                    } else if (existingTeacher != null && !existingTeacher.isDeleted()) {
+                        // Nếu account tồn tại và không bị deleted, vẫn update password để đảm bảo đúng
+                        existingTeacher.setPassword(passwordEncoder.encode("teacher123"));
+                        accountRepository.save(existingTeacher);
+                        log.info("Teacher account password updated: {}", username);
+                    }
                 }
             }
         }
 
+        // Tạo tài khoản học sinh mẫu
+        Role roleStudent = roleRepository.findByRoleName(RoleEnum.STUDENT.name());
+        if (roleStudent != null) {
+            // Tạo 315 học sinh (student1 đến student315) - đủ cho 21 lớp * 15 học sinh
+            for (int i = 1; i <= 315; i++) {
+                String username = "student" + i;
+                String email = "student" + i + "@gmail.com";
+                
+                if (accountRepository.findByUsername(username).isEmpty()) {
+                    Account student = Account.builder()
+                            .email(email)
+                            .username(username)
+                            .password(passwordEncoder.encode("student123"))
+                            .role(roleStudent)
+                            .isDeleted(false)
+                            .build();
+                    accountRepository.save(student);
+                    log.info("Student account created: {}", username);
+                } else {
+                    // Nếu account đã tồn tại nhưng bị deleted, restore nó
+                    Account existingStudent = accountRepository.findByUsername(username).orElse(null);
+                    if (existingStudent != null && existingStudent.isDeleted()) {
+                        existingStudent.setDeleted(false);
+                        existingStudent.setPassword(passwordEncoder.encode("student123")); // Update password
+                        accountRepository.save(existingStudent);
+                        log.info("Student account restored: {}", username);
+                    } else if (existingStudent != null && !existingStudent.isDeleted()) {
+                        // Nếu account tồn tại và không bị deleted, vẫn update password để đảm bảo đúng
+                        existingStudent.setPassword(passwordEncoder.encode("student123"));
+                        accountRepository.save(existingStudent);
+                        log.info("Student account password updated: {}", username);
+                    }
+                }
+            }
+        }
 
     }
     private void addSettings() {
@@ -2293,6 +2311,146 @@ public class DataSample implements CommandLineRunner {
         detail.setDeleted(false);
         detail.setActive(true);
         matrixDetailRepository.save(detail);
+    }
+
+    @Transactional
+    private void addClassrooms() {
+        // Kiểm tra xem đã có lớp học nào chưa bị xóa chưa
+        long existingClassrooms = classroomRepository.findAll().stream()
+                .filter(c -> !c.isDeleted())
+                .count();
+        
+        if (existingClassrooms > 0) {
+            log.info("Classrooms already exist ({} active classrooms), skipping classroom seeding", existingClassrooms);
+            return;
+        }
+
+        Role roleTeacher = roleRepository.findByRoleName(RoleEnum.TEACHER.name());
+        Role roleStudent = roleRepository.findByRoleName(RoleEnum.STUDENT.name());
+        
+        if (roleTeacher == null || roleStudent == null) {
+            log.warn("Teacher or Student role not found, skipping classroom creation");
+            return;
+        }
+
+        // Lấy danh sách giáo viên (sử dụng EntityManager với JOIN FETCH để tránh LazyInitializationException)
+        @SuppressWarnings("unchecked")
+        List<Account> teachers = entityManager.createQuery(
+                "SELECT a FROM Account a JOIN FETCH a.role WHERE a.role.roleName = :roleName AND a.isDeleted = false",
+                Account.class)
+                .setParameter("roleName", RoleEnum.TEACHER.name())
+                .getResultList();
+
+        if (teachers.isEmpty()) {
+            log.warn("No teachers found, skipping classroom creation");
+            return;
+        }
+
+        // Lấy danh sách học sinh (sử dụng EntityManager với JOIN FETCH để tránh LazyInitializationException)
+        @SuppressWarnings("unchecked")
+        List<Account> students = entityManager.createQuery(
+                "SELECT a FROM Account a JOIN FETCH a.role WHERE a.role.roleName = :roleName AND a.isDeleted = false",
+                Account.class)
+                .setParameter("roleName", RoleEnum.STUDENT.name())
+                .getResultList();
+
+        if (students.isEmpty()) {
+            log.warn("No students found, skipping classroom creation");
+            return;
+        }
+
+        // Lấy danh sách khối lớp (6-12)
+        List<Grade> grades = gradeRepository.findAll().stream()
+                .filter(grade -> !grade.isDeleted() 
+                        && grade.getGradeLevel() >= 6 
+                        && grade.getGradeLevel() <= 12)
+                .sorted((g1, g2) -> Integer.compare(g1.getGradeLevel(), g2.getGradeLevel()))
+                .collect(Collectors.toList());
+
+        if (grades.isEmpty()) {
+            log.warn("No grades found (6-12), skipping classroom creation");
+            return;
+        }
+
+        // Xáo trộn danh sách học sinh để phân bổ ngẫu nhiên
+        List<Account> shuffledStudents = new ArrayList<>(students);
+        Collections.shuffle(shuffledStudents, random);
+
+        int studentIndex = 0;
+        int teacherIndex = 0;
+        int totalClassrooms = 0;
+
+        // Tạo lớp học cho mỗi khối (6-12), mỗi khối 3 lớp
+        for (Grade grade : grades) {
+            for (int classNumber = 1; classNumber <= 3; classNumber++) {
+                // Chọn giáo viên (phân bổ đều)
+                Account teacher = teachers.get(teacherIndex % teachers.size());
+                teacherIndex++;
+
+                // Tạo tên lớp: ví dụ "6A1", "6A2", "6A3", "7A1", ...
+                String className = grade.getGradeLevel() + "A" + classNumber;
+
+                // Kiểm tra xem lớp đã tồn tại chưa
+                boolean classroomExists = classroomRepository.findAll().stream()
+                        .anyMatch(c -> className.equals(c.getName()) && !c.isDeleted());
+
+                if (!classroomExists) {
+                    // Tạo lớp học
+                    Classroom classroom = Classroom.builder()
+                            .name(className)
+                            .passwordHash(passwordEncoder.encode("123456")) // Mật khẩu mặc định
+                            .teacher(teacher)
+                            .grade(grade)
+                            .maxStudents(20) // Tối đa 20 học sinh
+                            .studentsCount(0)
+                            .build();
+                    classroom.setDeleted(false);
+                    classroom.setActive(true);
+                    Classroom savedClassroom = classroomRepository.save(classroom);
+
+                    // Phân bổ học sinh vào lớp (10-15 học sinh/lớp)
+                    int studentsInClass = 10 + random.nextInt(6); // 10-15 học sinh
+                    int actualStudentsAdded = 0;
+
+                    for (int i = 0; i < studentsInClass && studentIndex < shuffledStudents.size(); i++) {
+                        Account student = shuffledStudents.get(studentIndex);
+                        studentIndex++;
+
+                        // Kiểm tra xem học sinh đã tham gia lớp khác chưa
+                        List<ClassEnrollment> existingEnrollments = classEnrollmentRepository.findByStudent_IdAndIsDeletedFalse(student.getId());
+                        boolean alreadyEnrolled = existingEnrollments.stream()
+                                .anyMatch(enrollment -> enrollment.getStatus() == ClassEnrollmentStatus.ACTIVE
+                                        && enrollment.getClassroom() != null
+                                        && !enrollment.getClassroom().isDeleted()
+                                        && enrollment.getClassroom().isActive());
+
+                        if (!alreadyEnrolled) {
+                            // Tạo enrollment
+                            ClassEnrollment enrollment = ClassEnrollment.builder()
+                                    .classroom(savedClassroom)
+                                    .student(student)
+                                    .joinedAt(LocalDateTime.now())
+                                    .status(ClassEnrollmentStatus.ACTIVE)
+                                    .build();
+                            enrollment.setDeleted(false);
+                            enrollment.setActive(true);
+                            classEnrollmentRepository.save(enrollment);
+                            actualStudentsAdded++;
+                        }
+                    }
+
+                    // Cập nhật số lượng học sinh
+                    savedClassroom.setStudentsCount(actualStudentsAdded);
+                    classroomRepository.save(savedClassroom);
+
+                    totalClassrooms++;
+                    log.info("Created classroom: {} with {} students, teacher: {}", 
+                            className, actualStudentsAdded, teacher.getUsername());
+                }
+            }
+        }
+
+        log.info("Created {} classrooms across grades 6-12", totalClassrooms);
     }
 }
 
