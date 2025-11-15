@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { RefreshCcw, ClipboardCheck, User, Clock, CheckCircle2, XCircle, AlertCircle, Search, Filter } from 'lucide-react';
+import { RefreshCcw, ClipboardCheck, User, Clock, CheckCircle2, AlertCircle, Search } from 'lucide-react';
 import { attemptsService } from '../../../services/attemptsService';
 import { examService } from '../../../services/examService';
-import type { AttemptsResponse } from '../../../types';
+import type { AttemptsResponseDto } from '../../../services/attemptsService';
 import type { ExamResponseDto } from '../../../types';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { GradingDetailModal } from '../../../components/feature/grading/GradingDetailModal';
 
 export const GradingManagement: React.FC = () => {
-  const [attempts, setAttempts] = useState<AttemptsResponse[]>([]);
+  const [attempts, setAttempts] = useState<AttemptsResponseDto[]>([]);
   const [exams, setExams] = useState<ExamResponseDto[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -328,7 +328,8 @@ export const GradingManagement: React.FC = () => {
               <tbody className="divide-y divide-gray-200 bg-white">
                 {filteredAttempts.map((attempt) => {
                   const exam = exams.find((e) => e.id === attempt.examId);
-                  const needsGrading = attempt.status === 'COMPLETED' && !attempt.score;
+                  const needsGrading = attempt.status === 'COMPLETED' && (attempt.score === null || attempt.score === undefined);
+                  const isGraded = attempt.status === 'COMPLETED' && attempt.score !== null && attempt.score !== undefined;
 
                   return (
                     <tr key={attempt.id} className="hover:bg-gray-50 transition-colors">
@@ -339,11 +340,8 @@ export const GradingManagement: React.FC = () => {
                           </div>
                           <div>
                             <div className="text-sm font-medium text-gray-900">
-                              {attempt.userName || `Học sinh #${attempt.userId}`}
+                              Học sinh #{attempt.userId}
                             </div>
-                            {attempt.userEmail && (
-                              <div className="text-xs text-gray-500">{attempt.userEmail}</div>
-                            )}
                           </div>
                         </div>
                       </td>
@@ -365,6 +363,13 @@ export const GradingManagement: React.FC = () => {
                           <div className="mt-1">
                             <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-orange-50 text-orange-600 ring-1 ring-inset ring-orange-200">
                               Cần chấm điểm
+                            </span>
+                          </div>
+                        )}
+                        {isGraded && (
+                          <div className="mt-1">
+                            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium bg-emerald-50 text-emerald-600 ring-1 ring-inset ring-emerald-200">
+                              Đã chấm điểm
                             </span>
                           </div>
                         )}
@@ -394,7 +399,7 @@ export const GradingManagement: React.FC = () => {
                           className="flex items-center gap-2"
                         >
                           <ClipboardCheck className="h-4 w-4" />
-                          {needsGrading ? 'Chấm điểm' : 'Xem chi tiết'}
+                          {needsGrading ? 'Chấm điểm' : isGraded ? 'Xem kết quả' : 'Xem chi tiết'}
                         </Button>
                       </td>
                     </tr>

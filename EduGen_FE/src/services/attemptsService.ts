@@ -21,6 +21,64 @@ const ATTEMPTS_BASE = 'attempts';
 
 export const attemptsService = {
   /**
+   * Lấy tất cả attempts (chỉ ADMIN, TEACHER)
+   */
+  getAllAttempts: async (): Promise<AttemptsResponseDto[]> => {
+    try {
+      const response = await apiClient.get<AttemptsResponseDto[]>(`/${ATTEMPTS_BASE}`);
+      
+      if (response.status >= 400) {
+        throw new Error(response.statusText || `HTTP ${response.status}`);
+      }
+      
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (error: any) {
+      console.error('Failed to get all attempts:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy attempt theo ID
+   */
+  getAttemptById: async (attemptId: number): Promise<AttemptsResponseDto> => {
+    try {
+      const response = await apiClient.get<AttemptsResponseDto>(`/${ATTEMPTS_BASE}/${attemptId}`);
+      
+      if (response.status >= 400) {
+        throw new Error(response.statusText || `HTTP ${response.status}`);
+      }
+      
+      if (!response.data) {
+        throw new Error('Không tìm thấy bài làm');
+      }
+      
+      return response.data;
+    } catch (error: any) {
+      console.error('Failed to get attempt by id:', error);
+      throw error;
+    }
+  },
+
+  /**
+   * Lấy attempts theo exam ID (chỉ ADMIN, TEACHER)
+   */
+  getAttemptsByExamId: async (examId: number): Promise<AttemptsResponseDto[]> => {
+    try {
+      const response = await apiClient.get<AttemptsResponseDto[]>(`/${ATTEMPTS_BASE}/exam/${examId}`);
+      
+      if (response.status >= 400) {
+        throw new Error(response.statusText || `HTTP ${response.status}`);
+      }
+      
+      return Array.isArray(response.data) ? response.data : [];
+    } catch (error: any) {
+      console.error('Failed to get attempts by exam id:', error);
+      throw error;
+    }
+  },
+
+  /**
    * Lấy attempt đang IN_PROGRESS cho exam (tự động lấy userId từ token)
    */
   getInProgressAttempt: async (examId: number): Promise<AttemptsResponseDto | null> => {

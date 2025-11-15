@@ -41,11 +41,14 @@ export interface MatrixResponse {
   gradeName?: string;
   name: string;
   assessmentType: string;
+  assessmentTypeLabel?: string;
   totalQuestions: number;
   percentage?: MatrixPercentageResponse | null;
   details?: MatrixDetailResponse[];
   isDeleted?: boolean;
   isActive?: boolean;
+  createdBy?: string;
+  updatedBy?: string;
   createdAt?: string;
   updatedAt?: string;
 }

@@ -204,5 +204,31 @@ export const studentAnswerService = {
     );
     return response;
   },
+
+  /**
+   * Cập nhật điểm cho câu trả lời
+   * PUT /api/student-answers/{id}/points
+   */
+  updateAnswerPoints: async (answerId: number, pointsEarned: number): Promise<StudentAnswerResponse> => {
+    try {
+      const response = await apiClient.put<ApiResponse<StudentAnswerResponse>>(
+        `${API_BASE}/${answerId}/points`,
+        { pointsEarned }
+      );
+      
+      if (response.status >= 400) {
+        throw new Error(response.data?.message || response.statusText || `HTTP ${response.status}`);
+      }
+      
+      if (!response.data?.success || !response.data.data) {
+        throw new Error(response.data?.message || 'Không thể cập nhật điểm');
+      }
+      
+      return response.data.data;
+    } catch (error: any) {
+      console.error('Failed to update answer points:', error);
+      throw error;
+    }
+  },
 };
 

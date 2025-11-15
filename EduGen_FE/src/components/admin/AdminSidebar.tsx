@@ -25,6 +25,7 @@ import TopicIcon from "@mui/icons-material/Topic";
 import PersonIcon from "@mui/icons-material/Person";
 import PeopleIcon from "@mui/icons-material/People";
 import FileTextIcon from "@mui/icons-material/FileText";
+import GradeIcon from "@mui/icons-material/Grade";
 import { Link } from "react-router-dom";
 import { useAuthStore } from "../../store/useAuthStore";
 
@@ -101,6 +102,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ open, handleDrawerCl
     { text: "Quản lý ma trận", icon: <GridOnIcon />, path: "/admin/matrices", roles: ["ADMIN"] },
     { text: "Chi tiết ma trận", icon: <ViewModuleIcon />, path: "/admin/matrix-details", roles: ["ADMIN"] },
     { text: "Quản lý Đề thi", icon: <QuizIcon />, path: "/admin/exams", roles: ["ADMIN", "TEACHER"] },
+    { text: "Chấm điểm", icon: <GradeIcon />, path: "/admin/grading", roles: ["ADMIN", "TEACHER"] },
     { text: "Quản lý Giáo án", icon: <DescriptionIcon />, path: "/admin/lesson-plans", roles: ["ADMIN", "TEACHER"] },
     { text: "Ngân hàng Câu hỏi", icon: <QuestionAnswerIcon />, path: "/admin/questions", roles: ["ADMIN", "TEACHER"] },
     { text: "Quản lý tài khoản giáo viên", icon: <PersonIcon />, path: "/admin/accounts/teachers", roles: ["ADMIN"] },
