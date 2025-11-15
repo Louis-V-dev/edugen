@@ -18,17 +18,22 @@ import fpt.edugen_be.entity.LessonPlan;
 import fpt.edugen_be.entity.Matrix;
 import fpt.edugen_be.entity.MatrixDetail;
 import fpt.edugen_be.entity.Topic;
+import fpt.edugen_be.entity.QuestionEntity;
 import fpt.edugen_be.enums.AssessmentType;
 import fpt.edugen_be.repository.ClassroomRepository;
+import fpt.edugen_be.repository.QuestionRepository;
 import fpt.edugen_be.repository.CurriculumSemesterRepository;
 import fpt.edugen_be.repository.ExamRepository;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LessonPlanRepository;
 import fpt.edugen_be.repository.LessonRepository;
 import fpt.edugen_be.repository.MatrixRepository;
+import fpt.edugen_be.service.ExamQuestionService;
 import fpt.edugen_be.service.ExamService;
+import fpt.edugen_be.dto.request.ExamQuestionRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,6 +60,9 @@ public class ExamServiceImpl implements ExamService {
     private final LessonRepository lessonRepository;
     private final LessonPlanRepository lessonPlanRepository;
     private final ClassroomRepository classroomRepository;
+    private final PasswordEncoder passwordEncoder;
+    private final ExamQuestionService examQuestionService;
+    private final QuestionRepository questionRepository;
 
     private static final int DEFAULT_DURATION_MINUTES = 45;
     private static final int DEFAULT_TOTAL_POINTS = 10;
@@ -87,7 +95,8 @@ public class ExamServiceImpl implements ExamService {
                 .orElseThrow(() -> new RuntimeException("Exam not found with id: " + id));
         updateEntity(request, exam);
         Map<Long, List<Long>> topicLessonSelections = buildTopicLessonSelections(request.getTopicSelections());
-        populateRequirementsFromMatrix(exam, exam.getMatrix(), topicLessonSelections);
+        Map<String, Long> skillLessonSelections = buildSkillLessonSelections(request.getTopicSelections());
+        populateRequirementsFromMatrix(exam, exam.getMatrix(), topicLessonSelections, skillLessonSelections);
         Exam updatedExam = examRepository.save(exam);
         return toResponse(updatedExam);
     }
@@ -141,13 +150,23 @@ public class ExamServiceImpl implements ExamService {
         ensureMatrixHasConfiguredDetails(matrix);
 
         Map<Long, List<Long>> topicLessonSelections = buildTopicLessonSelections(request.getTopicSelections());
+        Map<String, Long> skillLessonSelections = buildSkillLessonSelections(request.getTopicSelections());
 
         Exam exam = buildExamFromMatrix(matrix, request);
         exam.setActive(false); // Draft until questions are manually curated
         exam.getExamQuestions().clear();
-        populateRequirementsFromMatrix(exam, matrix, topicLessonSelections);
+        populateRequirementsFromMatrix(exam, matrix, topicLessonSelections, skillLessonSelections);
+
+        // Auto-map exam with classrooms based on grade if no specific classroom is selected
+        mapExamToClassrooms(exam, request.getClassroomId());
 
         Exam saved = examRepository.save(exam);
+        
+        // Auto-create ExamQuestions from selectedQuestionIds if provided
+        if (request.getTopicSelections() != null && !request.getTopicSelections().isEmpty()) {
+            createExamQuestionsFromSelections(saved, request.getTopicSelections(), matrix);
+        }
+        
         return toResponse(saved);
     }
 
@@ -161,7 +180,9 @@ public class ExamServiceImpl implements ExamService {
     private Exam buildExamFromMatrix(Matrix matrix, ExamRequest request) {
         Grade grade = resolveGrade(matrix, request.getGradeId());
         CurriculumSemester curriculumSemester = resolveCurriculumSemester(request.getCurriculumSemesterId());
-        Lesson lesson = resolveLesson(request.getLessonId());
+        // Note: lesson is not set here because each skill can have its own lesson
+        // Lessons are stored in ExamRequirement.lessons instead
+        Lesson lesson = null; // Don't set exam.lesson when creating from matrix with multiple skills
         LessonPlan lessonPlan = resolveLessonPlan(request.getLessonPlanId());
         Classroom classroom = resolveClassroom(request.getClassroomId());
 
@@ -196,6 +217,7 @@ public class ExamServiceImpl implements ExamService {
                 .shuffleAnswers(Boolean.TRUE.equals(request.getShuffleAnswers()))
                 .allowReviewAnswers(Boolean.TRUE.equals(request.getAllowReviewAnswers()))
                 .allowInstantResult(Boolean.TRUE.equals(request.getAllowInstantResult()))
+                .showScoreDuringExam(Boolean.TRUE.equals(request.getShowScoreDuringExam()))
                 .build();
 
         exam.setDeleted(false);
@@ -223,12 +245,42 @@ public class ExamServiceImpl implements ExamService {
             if (selection == null || selection.getTopicId() == null) {
                 continue;
             }
-            LinkedHashSet<Long> lessonIdSet = selection.getLessonIds() == null
-                    ? new LinkedHashSet<>()
-                    : selection.getLessonIds().stream()
-                    .filter(Objects::nonNull)
-                    .collect(Collectors.toCollection(LinkedHashSet::new));
-            result.put(selection.getTopicId(), new ArrayList<>(lessonIdSet));
+            LinkedHashSet<Long> lessonIdSet = new LinkedHashSet<>();
+            
+            // Add lessonId if present (single lesson for skill-based selection)
+            if (selection.getLessonId() != null) {
+                lessonIdSet.add(selection.getLessonId());
+            }
+            
+            // Add lessonIds if present (multiple lessons)
+            if (selection.getLessonIds() != null) {
+                lessonIdSet.addAll(selection.getLessonIds().stream()
+                        .filter(Objects::nonNull)
+                        .collect(Collectors.toList()));
+            }
+            
+            if (!lessonIdSet.isEmpty()) {
+                result.put(selection.getTopicId(), new ArrayList<>(lessonIdSet));
+            }
+        }
+        return result;
+    }
+    
+    // Map to store lessonId by (topicId, skillId) for skill-based lesson selection
+    private Map<String, Long> buildSkillLessonSelections(List<ExamTopicSelectionRequest> selections) {
+        if (selections == null || selections.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Long> result = new HashMap<>();
+        for (ExamTopicSelectionRequest selection : selections) {
+            if (selection == null || selection.getTopicId() == null || selection.getSkillId() == null) {
+                continue;
+            }
+            // Use lessonId (single lesson for skill-based selection)
+            if (selection.getLessonId() != null) {
+                String key = selection.getTopicId() + "_" + selection.getSkillId();
+                result.put(key, selection.getLessonId());
+            }
         }
         return result;
     }
@@ -325,10 +377,10 @@ public class ExamServiceImpl implements ExamService {
         if (password == null || password.isBlank()) {
             return null;
         }
-        return password.trim();
+        return passwordEncoder.encode(password.trim());
     }
 
-    private void populateRequirementsFromMatrix(Exam exam, Matrix matrix, Map<Long, List<Long>> topicLessonSelections) {
+    private void populateRequirementsFromMatrix(Exam exam, Matrix matrix, Map<Long, List<Long>> topicLessonSelections, Map<String, Long> skillLessonSelections) {
         if (exam == null || matrix == null) {
             return;
         }
@@ -371,7 +423,29 @@ public class ExamServiceImpl implements ExamService {
                 }
                 for (Topic topic : matchedTopics) {
                     ExamRequirement requirement = buildRequirement(exam, detail, topic);
-                    applySelectedLessons(requirement, selections.get(topic.getId()), topic);
+                    // Apply skill-based lesson selection if available
+                    if (detail.getSkill() != null && skillLessonSelections != null) {
+                        String skillKey = topic.getId() + "_" + detail.getSkill().getId();
+                        Long skillLessonId = skillLessonSelections.get(skillKey);
+                        if (skillLessonId != null) {
+                            // Use single lessonId for this skill
+                            List<Lesson> skillLesson = lessonRepository.findById(skillLessonId)
+                                    .map(List::of)
+                                    .orElse(List.of());
+                            if (requirement.getLessons() == null) {
+                                requirement.setLessons(new ArrayList<>());
+                            } else {
+                                requirement.getLessons().clear();
+                            }
+                            requirement.getLessons().addAll(skillLesson);
+                        } else {
+                            // Fallback to topic-based lesson selection
+                            applySelectedLessons(requirement, selections.get(topic.getId()), topic);
+                        }
+                    } else {
+                        // Fallback to topic-based lesson selection
+                        applySelectedLessons(requirement, selections.get(topic.getId()), topic);
+                    }
                     requirements.add(requirement);
                 }
             } else {
@@ -454,6 +528,231 @@ public class ExamServiceImpl implements ExamService {
         return lessons;
     }
 
+    /**
+     * Auto-create ExamQuestions from selectedQuestionIds in topicSelections
+     */
+    private void createExamQuestionsFromSelections(Exam exam, List<ExamTopicSelectionRequest> topicSelections, Matrix matrix) {
+        if (exam == null || topicSelections == null || topicSelections.isEmpty() || matrix == null) {
+            return;
+        }
+
+        // Process each topic selection
+        for (ExamTopicSelectionRequest selection : topicSelections) {
+            if (selection == null || selection.getSelectedQuestionIds() == null || selection.getSelectedQuestionIds().isEmpty()) {
+                continue;
+            }
+
+            // Find matching requirements for this topic and skill
+            List<ExamRequirement> matchingRequirements = exam.getRequirements().stream()
+                    .filter(req -> req.getTopic() != null && req.getTopic().getId() != null 
+                            && req.getTopic().getId().equals(selection.getTopicId()))
+                    .filter(req -> selection.getSkillId() == null 
+                            || (req.getSkill() != null && req.getSkill().getId() != null 
+                            && req.getSkill().getId().equals(selection.getSkillId())))
+                    .toList();
+
+            if (matchingRequirements.isEmpty()) {
+                log.warn("No matching requirement found for topicId: {}, skillId: {}", 
+                        selection.getTopicId(), selection.getSkillId());
+                continue;
+            }
+
+            // Create ExamQuestion for each selected question
+            for (Long questionId : selection.getSelectedQuestionIds()) {
+                if (questionId == null) {
+                    continue;
+                }
+
+                // Find the best matching requirement based on question's level and questionType
+                ExamRequirement targetRequirement = findBestMatchingRequirement(
+                        matchingRequirements, questionId, selection.getTopicId(), selection.getSkillId());
+                
+                if (targetRequirement == null) {
+                    log.warn("No matching requirement found for questionId: {}, topicId: {}, skillId: {}", 
+                            questionId, selection.getTopicId(), selection.getSkillId());
+                    continue;
+                }
+
+                try {
+                    ExamQuestionRequest examQuestionRequest = ExamQuestionRequest.builder()
+                            .examId(exam.getId())
+                            .examRequirementId(targetRequirement.getId())
+                            .questionId(questionId)
+                            .lessonId(selection.getLessonId())
+                            .build();
+
+                    examQuestionService.create(examQuestionRequest);
+                    log.info("Created ExamQuestion for questionId: {} in examId: {}", questionId, exam.getId());
+                } catch (Exception e) {
+                    log.error("Failed to create ExamQuestion for questionId: {} in examId: {}", 
+                            questionId, exam.getId(), e);
+                    // Continue with other questions even if one fails
+                }
+            }
+        }
+    }
+
+    /**
+     * Find the best matching requirement for a question based on topic, skill, level, and questionType
+     */
+    private ExamRequirement findBestMatchingRequirement(
+            List<ExamRequirement> matchingRequirements, 
+            Long questionId, 
+            Long topicId, 
+            Long skillId) {
+        if (matchingRequirements == null || matchingRequirements.isEmpty() || questionId == null) {
+            return null;
+        }
+
+        // Load question to get its level and questionType
+        QuestionEntity question = questionRepository.findById(questionId).orElse(null);
+        if (question == null) {
+            log.warn("Question not found with id: {}", questionId);
+            return matchingRequirements.get(0); // Fallback to first requirement
+        }
+
+        // Try to find exact match by level and questionType
+        for (ExamRequirement req : matchingRequirements) {
+            boolean levelMatches = req.getLevel() != null && question.getLevel() != null
+                    && req.getLevel().getId().equals(question.getLevel().getId());
+            boolean questionTypeMatches = req.getQuestionType() != null && question.getQuestionType() != null
+                    && req.getQuestionType().equals(question.getQuestionType());
+            
+            if (levelMatches && questionTypeMatches) {
+                log.debug("Found exact match requirement {} for question {} (level: {}, type: {})", 
+                        req.getId(), questionId, req.getLevel().getId(), req.getQuestionType());
+                return req;
+            }
+        }
+
+        // Fallback: try to match by level only
+        for (ExamRequirement req : matchingRequirements) {
+            boolean levelMatches = req.getLevel() != null && question.getLevel() != null
+                    && req.getLevel().getId().equals(question.getLevel().getId());
+            if (levelMatches) {
+                log.debug("Found level match requirement {} for question {} (level: {})", 
+                        req.getId(), questionId, req.getLevel().getId());
+                return req;
+            }
+        }
+
+        // Fallback: try to match by questionType only
+        for (ExamRequirement req : matchingRequirements) {
+            boolean questionTypeMatches = req.getQuestionType() != null && question.getQuestionType() != null
+                    && req.getQuestionType().equals(question.getQuestionType());
+            if (questionTypeMatches) {
+                log.debug("Found questionType match requirement {} for question {} (type: {})", 
+                        req.getId(), questionId, req.getQuestionType());
+                return req;
+            }
+        }
+
+        // Final fallback: return first requirement
+        log.warn("No exact match found for question {}, using first requirement {}", 
+                questionId, matchingRequirements.get(0).getId());
+        return matchingRequirements.get(0);
+    }
+
+    /**
+     * Sync exam-classroom mapping for all exams that don't have specific classroom selected
+     * This method can be called when new classrooms are created or when classroom grade is updated
+     */
+    @Override
+    public void syncExamClassroomMappings() {
+        log.info("Starting sync of exam-classroom mappings");
+        List<Exam> exams = examRepository.findAll().stream()
+                .filter(exam -> !exam.isDeleted() && exam.getGrade() != null)
+                .toList();
+
+        int syncedCount = 0;
+        for (Exam exam : exams) {
+            // Only sync exams that don't have specific classroom (classroom field is null)
+            // These are exams that should be auto-mapped to all classrooms with same grade
+            if (exam.getClassroom() == null && exam.getGrade() != null) {
+                List<Classroom> classrooms = classroomRepository.findByGrade_GradeIdAndIsDeletedFalseAndIsActiveTrue(
+                        exam.getGrade().getGradeId());
+                
+                if (exam.getClassrooms() == null) {
+                    exam.setClassrooms(new ArrayList<>());
+                } else {
+                    exam.getClassrooms().clear();
+                }
+                exam.getClassrooms().addAll(classrooms);
+                examRepository.save(exam);
+                syncedCount++;
+                log.debug("Synced exam {} with {} classrooms", exam.getId(), classrooms.size());
+            }
+        }
+        log.info("Completed sync of exam-classroom mappings. Synced {} exams", syncedCount);
+    }
+
+    /**
+     * Sync exam-classroom mapping for a specific grade
+     * Called when a classroom is created or updated with a specific grade
+     */
+    @Override
+    public void syncExamClassroomMappingsForGrade(Long gradeId) {
+        if (gradeId == null) {
+            return;
+        }
+        log.info("Syncing exam-classroom mappings for grade {}", gradeId);
+        
+        List<Exam> exams = examRepository.findAll().stream()
+                .filter(exam -> !exam.isDeleted() 
+                        && exam.getGrade() != null 
+                        && exam.getGrade().getGradeId().equals(gradeId)
+                        && exam.getClassroom() == null) // Only auto-mapped exams
+                .toList();
+
+        List<Classroom> classrooms = classroomRepository.findByGrade_GradeIdAndIsDeletedFalseAndIsActiveTrue(gradeId);
+
+        for (Exam exam : exams) {
+            if (exam.getClassrooms() == null) {
+                exam.setClassrooms(new ArrayList<>());
+            } else {
+                exam.getClassrooms().clear();
+            }
+            exam.getClassrooms().addAll(classrooms);
+            examRepository.save(exam);
+            log.debug("Synced exam {} with {} classrooms for grade {}", exam.getId(), classrooms.size(), gradeId);
+        }
+        log.info("Synced {} exams for grade {}", exams.size(), gradeId);
+    }
+
+    /**
+     * Auto-map exam with classrooms based on grade
+     * If classroomId is provided, map only that classroom
+     * If classroomId is null, map with all active classrooms that have the same grade as exam
+     */
+    private void mapExamToClassrooms(Exam exam, Long classroomId) {
+        if (exam == null) {
+            return;
+        }
+
+        if (exam.getClassrooms() == null) {
+            exam.setClassrooms(new ArrayList<>());
+        } else {
+            exam.getClassrooms().clear();
+        }
+
+        if (classroomId != null) {
+            // Map with specific classroom
+            Classroom classroom = classroomRepository.findByIdAndIsDeletedFalse(classroomId)
+                    .orElseThrow(() -> new RuntimeException("Classroom not found with id: " + classroomId));
+            exam.getClassrooms().add(classroom);
+            log.info("Mapped exam to specific classroom {}", classroomId);
+        } else if (exam.getGrade() != null && exam.getGrade().getGradeId() != null) {
+            // Auto-map with all active classrooms that have the same grade
+            List<Classroom> classrooms = classroomRepository.findByGrade_GradeIdAndIsDeletedFalseAndIsActiveTrue(
+                    exam.getGrade().getGradeId());
+            exam.getClassrooms().addAll(classrooms);
+            log.info("Auto-mapped exam to {} classrooms with grade {} (gradeId: {})", 
+                    classrooms.size(), exam.getGrade().getGradeName(), exam.getGrade().getGradeId());
+        } else {
+            log.warn("Cannot auto-map exam to classrooms: exam has no grade or gradeId is null");
+        }
+    }
+
     private ExamRequirementResponse toRequirementResponse(ExamRequirement requirement) {
         if (requirement == null) {
             return null;
@@ -476,7 +775,7 @@ public class ExamServiceImpl implements ExamService {
                 .examId(requirement.getExam() != null ? requirement.getExam().getId() : null)
                 .matrixDetailId(requirement.getMatrixDetail() != null ? requirement.getMatrixDetail().getId() : null)
                 .topicId(primaryTopic != null ? primaryTopic.getId() : null)
-                .topicName(buildTopicNames(requirement.getMatrixDetail()))
+                .topicName(primaryTopic != null ? primaryTopic.getTopicName() : null)
                 .levelId(requirement.getLevel() != null ? requirement.getLevel().getId() : null)
                 .levelName(requirement.getLevel() != null ? requirement.getLevel().getName() : null)
                 .questionType(requirement.getQuestionType() != null ? requirement.getQuestionType().name() : null)
@@ -511,6 +810,7 @@ public class ExamServiceImpl implements ExamService {
                 .shuffleAnswers(Boolean.TRUE.equals(exam.getShuffleAnswers()))
                 .allowReviewAnswers(Boolean.TRUE.equals(exam.getAllowReviewAnswers()))
                 .allowInstantResult(Boolean.TRUE.equals(exam.getAllowInstantResult()))
+                .showScoreDuringExam(Boolean.TRUE.equals(exam.getShowScoreDuringExam()))
                 .isDeleted(exam.isDeleted())
                 .isActive(exam.isActive())
                 .createdAt(exam.getCreatedAt())
@@ -636,10 +936,16 @@ public class ExamServiceImpl implements ExamService {
                     .orElseThrow(() -> new RuntimeException("CurriculumSemester not found with id: " + request.getCurriculumSemesterId()));
             exam.setCurriculumSemester(curriculumSemester);
         }
+        // Note: lessonId in ExamRequest is not used when creating from matrix
+        // because each skill can have its own lesson stored in ExamRequirement.lessons
+        // Only set exam.lesson if explicitly provided (for backward compatibility or special cases)
         if (request.getLessonId() != null) {
             Lesson lesson = lessonRepository.findById(request.getLessonId())
                     .orElseThrow(() -> new RuntimeException("Lesson not found with id: " + request.getLessonId()));
             exam.setLesson(lesson);
+        } else {
+            // Clear exam.lesson if not provided (lessons are stored per requirement)
+            exam.setLesson(null);
         }
         if (request.getLessonPlanId() != null) {
             LessonPlan lessonPlan = lessonPlanRepository.findById(request.getLessonPlanId())
@@ -686,6 +992,9 @@ public class ExamServiceImpl implements ExamService {
         }
         if (request.getAllowInstantResult() != null) {
             exam.setAllowInstantResult(Boolean.TRUE.equals(request.getAllowInstantResult()));
+        }
+        if (request.getShowScoreDuringExam() != null) {
+            exam.setShowScoreDuringExam(Boolean.TRUE.equals(request.getShowScoreDuringExam()));
         }
     }
 

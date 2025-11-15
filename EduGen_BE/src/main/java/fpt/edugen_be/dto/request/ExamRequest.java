@@ -49,4 +49,5 @@ public class ExamRequest {
     private Boolean shuffleAnswers;
     private Boolean allowReviewAnswers;
     private Boolean allowInstantResult;
+    private Boolean showScoreDuringExam;
 }

@@ -20,6 +20,12 @@ public class ExamTopicSelectionRequest {
     private Long topicId;
 
     private List<Long> lessonIds;
+    
+    private Long lessonId; // Single lesson for skill-based selection
+    private Long skillId; // READING or WRITING
+    private String mode; // 'question' or 'passage'
+    private Long passageId; // If mode is 'passage'
+    private List<Long> selectedQuestionIds; // Selected question IDs for each matrix detail
 }
 
 

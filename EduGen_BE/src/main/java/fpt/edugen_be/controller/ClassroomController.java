@@ -117,7 +117,7 @@ public class ClassroomController {
     }
 
     @PostMapping(ClassroomConstant.JOIN_PATH)
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT')")
     @Operation(summary = "Học sinh tham gia lớp học bằng mật khẩu")
     public ResponseEntity<ApiResponse<Void>> joinClassroom(
             @PathVariable Long id,
@@ -127,7 +127,7 @@ public class ClassroomController {
     }
 
     @GetMapping(ClassroomConstant.STUDENT_PATH)
-    @PreAuthorize("hasRole('STUDENT')")
+    @PreAuthorize("hasAnyRole('STUDENT')")
     @Operation(summary = "Danh sách lớp học học sinh đã tham gia")
     public ResponseEntity<ApiResponse<List<ClassroomResponse>>> getStudentClassrooms() {
         List<ClassroomResponse> data = classroomService.getStudentClassrooms();

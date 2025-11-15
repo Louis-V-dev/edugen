@@ -199,6 +199,8 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
     void loadExam();
   }, [open, loadExam]);
 
+  const examGradeId = exam?.gradeId ?? exam?.matrix?.gradeId ?? undefined;
+
   useEffect(() => {
     if (!open) {
       return;
@@ -207,7 +209,8 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
       setIsLessonsLoading(true);
       setLessonError(null);
       try {
-        const response = await metadataService.getLessons();
+        // Fetch lessons filtered by exam's gradeId from backend
+        const response = await metadataService.getLessons(examGradeId);
         setLessons(Array.isArray(response) ? response : []);
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Không thể tải danh sách bài học.';
@@ -218,17 +221,14 @@ export const ExamDetailsDrawer: React.FC<ExamDetailsDrawerProps> = ({ examId, op
       }
     };
     void fetchLessons();
-  }, [open]);
-
-  const examGradeId = exam?.gradeId ?? exam?.matrix?.gradeId ?? undefined;
+  }, [open, examGradeId]);
 
   const lessonsByTopic = useMemo(() => {
     if (!examGradeId) {
       return new Map<number | null, LessonResponse[]>();
     }
-    const filteredLessons = lessons.filter((lesson) =>
-      examGradeId ? lesson.gradeId === examGradeId : true,
-    );
+    // Lessons are already filtered by gradeId from backend, no need to filter again
+    const filteredLessons = lessons;
     const map = new Map<number | null, LessonResponse[]>();
     filteredLessons.forEach((lesson) => {
       const key = lesson.topicId ?? null;

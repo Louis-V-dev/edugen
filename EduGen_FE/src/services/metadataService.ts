@@ -57,9 +57,14 @@ export const metadataService = {
    * Get all lessons
    * Backend returns ApiResponse<List<LessonResponse>>
    * LessonResponse matches Lesson type structure
+   * @param gradeId Optional grade ID to filter lessons by grade
    */
-  getLessons: async (): Promise<Lesson[]> => {
-    const response = await apiClient.get<ApiResponse<Lesson[]>>(`/${LESSON_RESOURCE}`);
+  getLessons: async (gradeId?: number): Promise<Lesson[]> => {
+    const params = new URLSearchParams();
+    if (gradeId) params.append('gradeId', gradeId.toString());
+
+    const url = params.toString() ? `/${LESSON_RESOURCE}?${params.toString()}` : `/${LESSON_RESOURCE}`;
+    const response = await apiClient.get<ApiResponse<Lesson[]>>(url);
     
     if (response.status >= 400) {
       throw new Error(response.data?.message || `HTTP ${response.status}: ${response.statusText}`);
