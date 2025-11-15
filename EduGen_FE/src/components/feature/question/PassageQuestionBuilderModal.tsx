@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, Plus, Trash2, Save, ArrowLeft, RefreshCcw, Sparkles } from 'lucide-react';
+import { X, Plus, Trash2, Save, ArrowLeft, RefreshCcw } from 'lucide-react';
 import { Snackbar, Alert } from '@mui/material';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
@@ -13,7 +13,6 @@ import type {
 } from '../../../types';
 import type { SkillResponse } from '../../../hooks/useSkills';
 import { questionService } from '../../../services/questionService';
-import { geminiService } from '../../../services/geminiService';
 
 interface PassageQuestionBuilderModalProps {
   isOpen: boolean;
@@ -34,6 +33,9 @@ interface PassageQuestionBuilderModalProps {
     skillId?: number;
     gradeId?: number;
     lessonId?: number;
+    passageId?: number;
+    levelId?: number;
+    questionType?: string;
   };
   onBulkCreateSuccess?: (count: number) => void;
 }
@@ -83,21 +85,10 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
     skillId: initialValues?.skillId,
     gradeId: initialValues?.gradeId ?? (defaultGradeId ?? undefined),
     lessonId: initialValues?.lessonId ?? (defaultLessonId ?? undefined),
-    passageId: undefined,
+    passageId: initialValues?.passageId ?? undefined,
   });
   const [drafts, setDrafts] = useState<QuestionDraft[]>([createEmptyDraft()]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isGenerating, setIsGenerating] = useState(false);
-  const [aiPrompt, setAiPrompt] = useState('');
-  const [generateConfig, setGenerateConfig] = useState<{
-    levelId?: number;
-    questionType?: string;
-    count: number;
-  }>({
-    levelId: undefined,
-    questionType: undefined,
-    count: 1,
-  });
   const [feedback, setFeedback] = useState<{
     open: boolean;
     message: string;
@@ -111,17 +102,30 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
   useEffect(() => {
     if (isOpen) {
       console.log('🔄 Modal opened, resetting config and drafts');
+      console.log('📋 Initial values:', initialValues);
       setConfig({
         skillId: initialValues?.skillId,
         gradeId: initialValues?.gradeId ?? (defaultGradeId ?? undefined),
         lessonId: initialValues?.lessonId ?? (defaultLessonId ?? undefined),
-        passageId: undefined,
+        passageId: initialValues?.passageId ?? undefined,
       });
       const newDraft = createEmptyDraft();
-      console.log('📝 Created new empty draft:', newDraft.localId);
+      // Set default values from initialValues if provided
+      if (initialValues?.levelId) {
+        newDraft.levelId = initialValues.levelId;
+      }
+      if (initialValues?.questionType?.trim()) {
+        newDraft.questionType = initialValues.questionType.trim();
+        console.log('✅ Set questionType from initialValues:', initialValues.questionType);
+      }
+      console.log('📝 Created new draft with values:', {
+        localId: newDraft.localId,
+        levelId: newDraft.levelId,
+        questionType: newDraft.questionType,
+      });
       setDrafts([newDraft]);
     }
-  }, [initialValues?.skillId, initialValues?.gradeId, initialValues?.lessonId, defaultGradeId, defaultLessonId, isOpen]);
+  }, [initialValues?.skillId, initialValues?.gradeId, initialValues?.lessonId, initialValues?.passageId, initialValues?.levelId, initialValues?.questionType, defaultGradeId, defaultLessonId, isOpen]);
 
   // Fetch passages when modal opens or when grade/lesson changes
   useEffect(() => {
@@ -200,6 +204,25 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
       })),
     );
   }, [isWritingSkill]);
+
+  // Ensure questionType is set from initialValues for all drafts when provided
+  useEffect(() => {
+    if (isOpen && initialValues?.questionType?.trim() && !isWritingSkill) {
+      const questionTypeValue = initialValues.questionType.trim();
+      setDrafts((prev) =>
+        prev.map((draft) => {
+          // Only update if draft doesn't have questionType set or it's empty
+          if (!draft.questionType?.trim()) {
+            return {
+              ...draft,
+              questionType: questionTypeValue,
+            };
+          }
+          return draft;
+        }),
+      );
+    }
+  }, [isOpen, initialValues?.questionType, isWritingSkill]);
 
   const handleConfigChange = (field: keyof typeof config, value?: number) => {
     setConfig((prev) => {
@@ -283,7 +306,15 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
   };
 
   const addDraft = () => {
-    setDrafts((prev) => [...prev, createEmptyDraft()]);
+    const newDraft = createEmptyDraft();
+    // Set default values from initialValues if provided
+    if (initialValues?.levelId) {
+      newDraft.levelId = initialValues.levelId;
+    }
+    if (initialValues?.questionType?.trim()) {
+      newDraft.questionType = initialValues.questionType.trim();
+    }
+    setDrafts((prev) => [...prev, newDraft]);
   };
 
   const removeDraft = (draftId: string) => {
@@ -467,8 +498,17 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
         }
       }
 
+      console.log('✅ All questions created successfully, count:', successCount);
       showFeedback(`Đã tạo thành công ${successCount} câu hỏi cho bài đọc này`, 'success');
-      onBulkCreateSuccess?.(successCount);
+      
+      console.log('📞 Calling onBulkCreateSuccess callback...');
+      if (onBulkCreateSuccess) {
+        onBulkCreateSuccess(successCount);
+        console.log('✅ onBulkCreateSuccess callback called');
+      } else {
+        console.warn('⚠️ onBulkCreateSuccess callback is not provided');
+      }
+      
       onClose();
     } catch (error) {
       console.error('❌ Bulk create error caught:', error);
@@ -512,62 +552,6 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
     } finally {
       console.log('🏁 handleSaveAll finished, setting isSubmitting to false');
       setIsSubmitting(false);
-    }
-  };
-
-  const handleGenerateQuestions = async () => {
-    if (!config.skillId) {
-      showFeedback('Vui lòng chọn kỹ năng trước khi generate', 'warning');
-      return;
-    }
-    if (!config.passageId) {
-      showFeedback('Vui lòng chọn đoạn văn trước khi generate', 'warning');
-      return;
-    }
-    if (!generateConfig.levelId) {
-      showFeedback('Vui lòng chọn mức độ cho câu hỏi', 'warning');
-      return;
-    }
-    if (!generateConfig.questionType) {
-      showFeedback('Vui lòng chọn loại câu hỏi', 'warning');
-      return;
-    }
-    if (generateConfig.count < 1 || generateConfig.count > 10) {
-      showFeedback('Số lượng câu hỏi phải từ 1 đến 10', 'warning');
-      return;
-    }
-
-    setIsGenerating(true);
-    try {
-      const request = {
-        skillId: config.skillId,
-        levelId: generateConfig.levelId,
-        questionType: generateConfig.questionType as 'MULTIPLE_CHOICE' | 'ESSAY',
-        count: generateConfig.count,
-        gradeId: config.gradeId,
-        lessonId: config.lessonId,
-        passageId: config.passageId,
-        customPrompt: aiPrompt.trim() || undefined,
-      };
-
-      console.log('🤖 Generating questions with request:', request);
-      const response = await geminiService.generateQuestions(request);
-      console.log('✅ Generate response:', response);
-
-      showFeedback(
-        `Đã tạo thành công ${generateConfig.count} câu hỏi bằng AI. Vui lòng refresh để xem câu hỏi mới.`,
-        'success',
-      );
-      onBulkCreateSuccess?.(generateConfig.count);
-      // Refresh passages để cập nhật danh sách
-      await fetchPassages();
-    } catch (error) {
-      console.error('❌ Error generating questions:', error);
-      const message =
-        error instanceof Error ? error.message : 'Không thể tạo câu hỏi bằng AI';
-      showFeedback(message, 'error');
-    } finally {
-      setIsGenerating(false);
     }
   };
 
@@ -632,7 +616,8 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                   onChange={(event) =>
                     handleConfigChange('skillId', event.target.value ? Number(event.target.value) : undefined)
                   }
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  disabled={!!initialValues?.skillId || isSkillsLoading}
                 >
                   <option value="">{isSkillsLoading ? 'Đang tải...' : 'Chọn kỹ năng'}</option>
                   {skills.map((skill) => (
@@ -650,8 +635,8 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                   onChange={(event) =>
                     handleConfigChange('gradeId', event.target.value ? Number(event.target.value) : undefined)
                   }
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                  disabled={isMetadataLoading}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  disabled={!!initialValues?.gradeId || isMetadataLoading}
                 >
                   <option value="">Chọn khối lớp (tùy chọn)</option>
                   {grades.map((grade) => (
@@ -669,8 +654,8 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                   onChange={(event) =>
                     handleConfigChange('lessonId', event.target.value ? Number(event.target.value) : undefined)
                   }
-                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                  disabled={!config.gradeId || availableLessons.length === 0}
+                  className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                  disabled={!!initialValues?.lessonId || !config.gradeId || availableLessons.length === 0}
                 >
                   <option value="">
                     {!config.gradeId
@@ -697,8 +682,8 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                     onChange={(event) =>
                       handleConfigChange('passageId', event.target.value ? Number(event.target.value) : undefined)
                     }
-                    className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
-                    disabled={isPassagesLoading}
+                    className="flex-1 rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                    disabled={!!initialValues?.passageId || isPassagesLoading}
                   >
                     <option value="">
                       {isPassagesLoading 
@@ -720,7 +705,7 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                     variant="outline"
                     size="sm"
                     onClick={() => fetchPassages()}
-                    disabled={isPassagesLoading}
+                    disabled={!!initialValues?.passageId || isPassagesLoading}
                   >
                     <RefreshCcw className="h-4 w-4" />
                   </Button>
@@ -754,107 +739,6 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                   />
                 </div>
 
-                {/* AI Generate Section */}
-                <div className="rounded-lg border border-blue-200 bg-blue-50/50 p-4 space-y-3">
-                  <div className="flex items-center gap-2">
-                    <Sparkles className="h-5 w-5 text-blue-600" />
-                    <h4 className="text-sm font-semibold text-gray-900">
-                      Tạo câu hỏi bằng AI
-                    </h4>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="grid gap-3 sm:grid-cols-3">
-                      <div>
-                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                          Mức độ <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          value={generateConfig.levelId || ''}
-                          onChange={(e) =>
-                            setGenerateConfig((prev) => ({
-                              ...prev,
-                              levelId: e.target.value ? Number(e.target.value) : undefined,
-                            }))
-                          }
-                          className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                        >
-                          <option value="">Chọn mức độ</option>
-                          {questionLevels
-                            .filter((level) => !level.isDeleted && level.isActive)
-                            .map((level) => (
-                              <option key={level.id} value={level.id}>
-                                {level.name}
-                              </option>
-                            ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                          Loại câu hỏi <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          value={generateConfig.questionType || ''}
-                          onChange={(e) =>
-                            setGenerateConfig((prev) => ({
-                              ...prev,
-                              questionType: e.target.value || undefined,
-                            }))
-                          }
-                          className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
-                          disabled={isWritingSkill}
-                        >
-                          <option value="">Chọn loại</option>
-                          {questionTypeDetails.map((type) => (
-                            <option key={type.name} value={type.name}>
-                              {type.displayName}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block text-xs font-medium text-gray-700 mb-1">
-                          Số lượng <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          min="1"
-                          max="10"
-                          value={generateConfig.count}
-                          onChange={(e) =>
-                            setGenerateConfig((prev) => ({
-                              ...prev,
-                              count: Math.max(1, Math.min(10, Number(e.target.value) || 1)),
-                            }))
-                          }
-                          className="w-full rounded-md border border-gray-300 px-2 py-1.5 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-medium text-gray-700 mb-1">
-                        Lệnh AI (tùy chọn)
-                      </label>
-                      <textarea
-                        value={aiPrompt}
-                        onChange={(e) => setAiPrompt(e.target.value)}
-                        placeholder="Ví dụ: Tạo câu hỏi về ý nghĩa của đoạn văn, tập trung vào nhân vật chính..."
-                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-xs focus:border-blue-500 focus:ring-2 focus:ring-blue-500 min-h-[80px]"
-                      />
-                      <p className="mt-1 text-[10px] text-gray-500">
-                        Nhập hướng dẫn cụ thể cho AI để tạo câu hỏi phù hợp với bài đọc
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      onClick={handleGenerateQuestions}
-                      disabled={isGenerating || !generateConfig.levelId || !generateConfig.questionType}
-                      className="w-full flex items-center justify-center gap-2"
-                    >
-                      <Sparkles className="h-4 w-4" />
-                      {isGenerating ? 'Đang tạo câu hỏi...' : `Tạo ${generateConfig.count} câu hỏi bằng AI`}
-                    </Button>
-                  </div>
-                </div>
               </div>
             )}
           </div>
@@ -904,8 +788,8 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                         onChange={(event) =>
                           updateDraft(draft.localId, 'questionType', event.target.value)
                         }
-                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
-                        disabled={isWritingSkill}
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                        disabled={!!initialValues?.questionType || isWritingSkill}
                       >
                         <option value="">Chọn loại câu hỏi</option>
                         {questionTypeDetails.map((type) => (
@@ -930,7 +814,8 @@ export const PassageQuestionBuilderModal: React.FC<PassageQuestionBuilderModalPr
                         onChange={(event) =>
                           updateDraft(draft.localId, 'levelId', event.target.value ? Number(event.target.value) : 0)
                         }
-                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500"
+                        className="w-full rounded-md border border-gray-300 px-3 py-2 text-sm focus:border-blue-500 focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100 disabled:cursor-not-allowed"
+                        disabled={!!initialValues?.levelId}
                       >
                         <option value="">Chọn mức độ</option>
                         {questionLevels
