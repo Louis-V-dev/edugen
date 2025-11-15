@@ -1,4 +1,8 @@
-import { X, Clock, Users, CheckCircle, ListChecks } from 'lucide-react';
+import { useState } from 'react';
+import { X, Clock, Users, CheckCircle, ListChecks, Download } from 'lucide-react';
+import { Button } from '../../../components/common/Button';
+import { lessonPlanService } from '../../../services/lessonPlanService';
+import { notify } from '../../../components/common/Toast';
 import type { LessonPlan } from '../../../types';
 
 interface LessonPlanPreviewModalProps {
@@ -29,9 +33,37 @@ const translateStatus = (status: LessonPlan['status']) => {
 };
 
 export const LessonPlanPreviewModal = ({ open, lessonPlan, onClose }: LessonPlanPreviewModalProps) => {
+  const [isExporting, setIsExporting] = useState(false);
+
   if (!open || !lessonPlan) {
     return null;
   }
+
+  const handleExportPdf = async () => {
+    if (!lessonPlan.id) {
+      notify.error('Không tìm thấy ID giáo án');
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      const blob = await lessonPlanService.exportToPdf(lessonPlan.id);
+      const url = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `giao-an-${lessonPlan.id}.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.URL.revokeObjectURL(url);
+      notify.success('Xuất PDF thành công');
+    } catch (error: any) {
+      console.error('Error exporting PDF:', error);
+      notify.error(error?.response?.data?.message || 'Xuất PDF thất bại');
+    } finally {
+      setIsExporting(false);
+    }
+  };
 
   const status = translateStatus(lessonPlan.status);
   const subjectLabel = 'Ngữ văn';
@@ -54,9 +86,21 @@ export const LessonPlanPreviewModal = ({ open, lessonPlan, onClose }: LessonPlan
               )}
             </div>
           </div>
-          <button className="p-2 rounded-full hover:bg-gray-100 text-gray-500" onClick={onClose} type="button">
-            <X className="h-5 w-5" />
-          </button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportPdf}
+              disabled={isExporting}
+              className="flex items-center gap-2"
+            >
+              <Download className="h-4 w-4" />
+              {isExporting ? 'Đang xuất...' : 'Xuất PDF'}
+            </Button>
+            <button className="p-2 rounded-full hover:bg-gray-100 text-gray-500" onClick={onClose} type="button">
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <div className="overflow-y-auto max-h-[76vh] px-6 py-6 space-y-6">

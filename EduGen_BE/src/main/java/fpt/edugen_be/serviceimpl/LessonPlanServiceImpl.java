@@ -18,10 +18,12 @@ import fpt.edugen_be.repository.LessonRepository;
 import fpt.edugen_be.specification.LessonPlanSpecification;
 import fpt.edugen_be.service.DashboardService;
 import fpt.edugen_be.service.LessonPlanService;
+import fpt.edugen_be.util.PDFGenerator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Lazy;
+import org.springframework.core.io.Resource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -29,6 +31,7 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -41,6 +44,7 @@ public class LessonPlanServiceImpl implements LessonPlanService {
     private final GradeRepository gradeRepository;
     private final LessonRepository lessonRepository;
     private final LessonPlanMapper lessonPlanMapper;
+    private final PDFGenerator pdfGenerator;
     
     @Lazy
     @Autowired
@@ -275,6 +279,24 @@ public class LessonPlanServiceImpl implements LessonPlanService {
         } catch (IllegalArgumentException ex) {
             log.warn(LessonPlanConstant.LOG_FAILED_INVALID_STATUS, status);
             throw new IllegalArgumentException(LessonPlanConstant.MESSAGE_FAILED_INVALID_STATUS);
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public byte[] exportToPdf(Long id) {
+        log.info("Exporting lesson plan {} to PDF", id);
+        LessonPlanResponse lessonPlan = getById(id);
+        Resource pdfResource = pdfGenerator.generateLessonPlanPDF(lessonPlan);
+        try {
+            byte[] bytes = pdfResource.getInputStream().readAllBytes();
+            if (bytes == null || bytes.length == 0) {
+                throw new RuntimeException("Generated PDF is empty");
+            }
+            return bytes;
+        } catch (IOException e) {
+            log.error("Error reading PDF resource", e);
+            throw new RuntimeException("Failed to export lesson plan to PDF", e);
         }
     }
 

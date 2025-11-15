@@ -20,7 +20,15 @@ public class CorsConfig implements WebMvcConfigurer {
             "POST",
             "PUT",
             "DELETE",
-            "PATCH"
+            "PATCH",
+            "OPTIONS"
+    };
+    
+    // Define constant array for exposed headers (for file downloads)
+    private static final String[] EXPOSED_HEADERS = {
+            "Content-Disposition",
+            "Content-Type",
+            "Content-Length"
     };
 
 
@@ -34,7 +42,9 @@ public class CorsConfig implements WebMvcConfigurer {
                         .allowedOriginPatterns(ALLOWED_ORIGINS)
                         .allowedHeaders("*")
                         .allowedMethods(ALLOWED_METHODS)
-                        .allowCredentials(true);
+                        .exposedHeaders(EXPOSED_HEADERS)
+                        .allowCredentials(true)
+                        .maxAge(3600);
             }
         };
     }
