@@ -131,6 +131,23 @@ public class AttemptsServiceImpl implements AttemptsService {
         Exam exam = examRepository.findById(examId)
                 .orElseThrow(() -> new RuntimeException("Exam not found with id: " + examId));
 
+        // Kiểm tra thời gian làm bài (nếu không phải alwaysOpen)
+        LocalDateTime now = LocalDateTime.now();
+        if (exam.getAlwaysOpen() == null || !exam.getAlwaysOpen()) {
+            if (exam.getStartTime() != null && now.isBefore(exam.getStartTime())) {
+                throw new RuntimeException(
+                    String.format("Đề thi chưa mở. Thời gian bắt đầu: %s", 
+                        exam.getStartTime().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")))
+                );
+            }
+            if (exam.getEndTime() != null && now.isAfter(exam.getEndTime())) {
+                throw new RuntimeException(
+                    String.format("Đề thi đã đóng. Thời gian kết thúc: %s", 
+                        exam.getEndTime().format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")))
+                );
+            }
+        }
+
         // Kiểm tra số lần làm bài tối đa
         if (exam.getMaxAttempts() != null && exam.getMaxAttempts() > 0) {
             long currentAttemptCount = attemptsRepository.countByUserIdAndExamIdAndIsDeletedFalse(userId, examId);
