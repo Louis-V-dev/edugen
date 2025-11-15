@@ -24,6 +24,8 @@ interface QuestionFormModalProps {
   defaultLessonId?: number | null;
   defaultLevelId?: number | null;
   defaultQuestionType?: string | null;
+  defaultPassageId?: number | null;
+  defaultSkillId?: number | null;
   onBulkCreateSuccess?: (count: number) => void;
   onApprove?: (questionId: number) => Promise<void>; // Callback để duyệt câu hỏi
   onReject?: (questionId: number) => Promise<void>; // Callback để từ chối câu hỏi
@@ -42,6 +44,8 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   defaultLessonId,
   defaultLevelId,
   defaultQuestionType,
+  defaultPassageId,
+  defaultSkillId,
   onBulkCreateSuccess,
   onApprove,
   onReject,
@@ -66,6 +70,7 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
   const [uploadError, setUploadError] = useState<string>('');
   const [questionMode, setQuestionMode] = useState<'standalone' | 'passage'>('standalone');
   const [isPassageBuilderOpen, setIsPassageBuilderOpen] = useState(false);
+  const [hasUserClosedPassageBuilder, setHasUserClosedPassageBuilder] = useState(false);
   const [feedback, setFeedback] = useState<{
     open: boolean;
     message: string;
@@ -129,6 +134,30 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     () => questionTypeDetails.find((type) => type.name === formData.questionType),
     [questionTypeDetails, formData.questionType],
   );
+
+  // Convert defaultQuestionType (could be display name) to internal name
+  const resolvedQuestionType = useMemo(() => {
+    if (!defaultQuestionType) {
+      console.log('🔍 resolvedQuestionType: no defaultQuestionType provided');
+      return undefined;
+    }
+    console.log('🔍 resolvedQuestionType: defaultQuestionType =', defaultQuestionType);
+    // First, try to find by internal name
+    const byName = questionTypeDetails.find((type) => type.name === defaultQuestionType);
+    if (byName) {
+      console.log('✅ Found by internal name:', byName.name);
+      return byName.name;
+    }
+    // Then, try to find by display name
+    const byDisplayName = questionTypeDetails.find((type) => type.displayName === defaultQuestionType);
+    if (byDisplayName) {
+      console.log('✅ Found by display name:', byDisplayName.name, '(from display name:', byDisplayName.displayName, ')');
+      return byDisplayName.name;
+    }
+    // If not found, return the original value (might be correct already)
+    console.log('⚠️ Not found in questionTypeDetails, using original value:', defaultQuestionType);
+    return defaultQuestionType;
+  }, [defaultQuestionType, questionTypeDetails]);
 
   const fallbackPassage = useMemo(() => {
     if (!question || question.passageId == null) return undefined;
@@ -230,24 +259,39 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
         });
       } else {
         // Reset form for create mode with defaults if provided
+        // Convert defaultQuestionType to internal name if needed
+        const initialQuestionType = resolvedQuestionType ?? '';
         setFormData({
-          questionType: defaultQuestionType ?? '',
+          questionType: initialQuestionType,
           questionText: '',
           explanationText: '',
           imgUrl: '',
           levelId: defaultLevelId ?? 0, // Will be converted to empty string in select if 0
           gradeId: defaultGradeId ?? undefined,
           lessonId: defaultLessonId ?? undefined,
-          skillId: undefined,
-          passageId: undefined,
+          skillId: defaultSkillId ?? undefined,
+          passageId: defaultPassageId ?? undefined,
           options: [],
         });
       }
       setQuestionMode(question?.passageId ? 'passage' : 'standalone');
     } else {
-      setQuestionMode('standalone');
+      // In create mode, set to 'passage' if defaultPassageId is provided
+      setQuestionMode(defaultPassageId ? 'passage' : 'standalone');
+      // Reset flag when modal opens
+      setHasUserClosedPassageBuilder(false);
     }
-  }, [isOpen, mode, question, defaultGradeId, defaultLessonId]);
+  }, [isOpen, mode, question, defaultGradeId, defaultLessonId, defaultPassageId, resolvedQuestionType]);
+
+  // Update formData.questionType when resolvedQuestionType changes (after questionTypeDetails loads)
+  useEffect(() => {
+    if (mode === 'create' && isOpen && resolvedQuestionType && (!formData.questionType || formData.questionType.trim() === '')) {
+      setFormData((prev) => ({
+        ...prev,
+        questionType: resolvedQuestionType,
+      }));
+    }
+  }, [mode, isOpen, resolvedQuestionType, formData.questionType]);
 
   // Ensure skillId is set when skills are loaded in edit mode
   useEffect(() => {
@@ -285,12 +329,27 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
     setIsPassageBuilderOpen(false);
     setQuestionMode('standalone');
     setFormData((prev) => ({ ...prev, passageId: undefined }));
+    // Mark that user has manually closed the passage builder
+    setHasUserClosedPassageBuilder(true);
+    // If defaultPassageId was provided, close the entire QuestionFormModal as well
+    // because the modal was opened specifically for passage question creation
+    if (defaultPassageId) {
+      onClose();
+    }
   };
 
   const handleBulkBuilderSuccess = (count: number) => {
+    console.log('🎉 handleBulkBuilderSuccess called with count:', count);
+    console.log('📋 onBulkCreateSuccess available:', !!onBulkCreateSuccess);
+    
     if (onBulkCreateSuccess) {
+      console.log('📞 Calling onBulkCreateSuccess...');
       onBulkCreateSuccess(count);
+      console.log('✅ onBulkCreateSuccess called');
+    } else {
+      console.warn('⚠️ onBulkCreateSuccess is not provided');
     }
+    
     handleBulkBuilderClose();
     onClose();
   };
@@ -311,6 +370,38 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
       void fetchSkills();
     }
   }, [isOpen, fetchSkills]);
+
+  // Auto-fetch passages when defaultPassageId is provided
+  useEffect(() => {
+    const skillId = formData.skillId ?? defaultSkillId;
+    if (isOpen && mode === 'create' && defaultPassageId && skillId) {
+      void fetchPassages();
+    }
+  }, [isOpen, mode, defaultPassageId, formData.skillId, defaultSkillId, fetchPassages]);
+
+  // Auto-open PassageQuestionBuilderModal when defaultPassageId is provided in create mode
+  useEffect(() => {
+    const skillId = formData.skillId ?? defaultSkillId;
+    if (
+      isOpen &&
+      mode === 'create' &&
+      defaultPassageId &&
+      skillId &&
+      !isPassageBuilderOpen &&
+      !hasUserClosedPassageBuilder
+    ) {
+      // Wait for passages to load if they're still loading
+      if (isPassagesLoading) {
+        return;
+      }
+      
+      // Wait a bit for the modal to fully render
+      const timer = setTimeout(() => {
+        setIsPassageBuilderOpen(true);
+      }, 200);
+      return () => clearTimeout(timer);
+    }
+  }, [isOpen, mode, defaultPassageId, formData.skillId, defaultSkillId, isPassageBuilderOpen, isPassagesLoading, hasUserClosedPassageBuilder]);
 
   const handleChange = (field: keyof QuestionForm, value: any) => {
     setFormData((prev) => {
@@ -981,8 +1072,23 @@ export const QuestionFormModal: React.FC<QuestionFormModalProps> = ({
           skillId: formData.skillId ?? undefined,
           gradeId: formData.gradeId ?? (defaultGradeId ?? undefined),
           lessonId: formData.lessonId ?? (defaultLessonId ?? undefined),
+          passageId: formData.passageId ?? (defaultPassageId ?? undefined),
+          levelId: formData.levelId && formData.levelId > 0 ? formData.levelId : (defaultLevelId ?? undefined),
+          questionType: formData.questionType || resolvedQuestionType,
         }}
-        onBulkCreateSuccess={handleBulkBuilderSuccess}
+        onBulkCreateSuccess={(count) => {
+          console.log('📊 PassageQuestionBuilderModal initialValues passed:', {
+            skillId: formData.skillId ?? undefined,
+            gradeId: formData.gradeId ?? (defaultGradeId ?? undefined),
+            lessonId: formData.lessonId ?? (defaultLessonId ?? undefined),
+            passageId: formData.passageId ?? (defaultPassageId ?? undefined),
+            levelId: formData.levelId && formData.levelId > 0 ? formData.levelId : (defaultLevelId ?? undefined),
+            questionType: formData.questionType || resolvedQuestionType,
+            formDataQuestionType: formData.questionType,
+            resolvedQuestionType: resolvedQuestionType,
+          });
+          handleBulkBuilderSuccess(count);
+        }}
       />
       {/* Confirmation Dialog */}
       <Dialog
