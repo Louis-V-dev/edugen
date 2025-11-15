@@ -45,9 +45,10 @@ public class ExamRequest {
     private LocalDateTime startTime;
     private LocalDateTime endTime;
     private Boolean alwaysOpen;
-    private Boolean shuffleQuestions;
-    private Boolean shuffleAnswers;
     private Boolean allowReviewAnswers;
     private Boolean allowInstantResult;
     private Boolean showScoreDuringExam;
+    
+    @Min(value = 1, message = "Số lần làm bài tối đa phải lớn hơn 0 (để trống = không giới hạn)")
+    private Integer maxAttempts; // Số lần làm bài tối đa (null = không giới hạn)
 }

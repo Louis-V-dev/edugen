@@ -213,11 +213,10 @@ public class ExamServiceImpl implements ExamService {
                 .alwaysOpen(alwaysOpen)
                 .startTime(startTime)
                 .endTime(endTime)
-                .shuffleQuestions(Boolean.TRUE.equals(request.getShuffleQuestions()))
-                .shuffleAnswers(Boolean.TRUE.equals(request.getShuffleAnswers()))
                 .allowReviewAnswers(Boolean.TRUE.equals(request.getAllowReviewAnswers()))
                 .allowInstantResult(Boolean.TRUE.equals(request.getAllowInstantResult()))
                 .showScoreDuringExam(Boolean.TRUE.equals(request.getShowScoreDuringExam()))
+                .maxAttempts(request.getMaxAttempts())
                 .build();
 
         exam.setDeleted(false);
@@ -806,11 +805,10 @@ public class ExamServiceImpl implements ExamService {
                 .alwaysOpen(exam.getAlwaysOpen())
                 .startTime(exam.getStartTime())
                 .endTime(exam.getEndTime())
-                .shuffleQuestions(Boolean.TRUE.equals(exam.getShuffleQuestions()))
-                .shuffleAnswers(Boolean.TRUE.equals(exam.getShuffleAnswers()))
                 .allowReviewAnswers(Boolean.TRUE.equals(exam.getAllowReviewAnswers()))
                 .allowInstantResult(Boolean.TRUE.equals(exam.getAllowInstantResult()))
                 .showScoreDuringExam(Boolean.TRUE.equals(exam.getShowScoreDuringExam()))
+                .maxAttempts(exam.getMaxAttempts())
                 .isDeleted(exam.isDeleted())
                 .isActive(exam.isActive())
                 .createdAt(exam.getCreatedAt())
@@ -981,12 +979,6 @@ public class ExamServiceImpl implements ExamService {
             exam.setStartTime(resolveStartTime(request.getStartTime(), alwaysOpen));
             exam.setEndTime(resolveEndTime(request.getEndTime(), alwaysOpen));
         }
-        if (request.getShuffleQuestions() != null) {
-            exam.setShuffleQuestions(Boolean.TRUE.equals(request.getShuffleQuestions()));
-        }
-        if (request.getShuffleAnswers() != null) {
-            exam.setShuffleAnswers(Boolean.TRUE.equals(request.getShuffleAnswers()));
-        }
         if (request.getAllowReviewAnswers() != null) {
             exam.setAllowReviewAnswers(Boolean.TRUE.equals(request.getAllowReviewAnswers()));
         }
@@ -995,6 +987,9 @@ public class ExamServiceImpl implements ExamService {
         }
         if (request.getShowScoreDuringExam() != null) {
             exam.setShowScoreDuringExam(Boolean.TRUE.equals(request.getShowScoreDuringExam()));
+        }
+        if (request.getMaxAttempts() != null) {
+            exam.setMaxAttempts(request.getMaxAttempts());
         }
     }
 

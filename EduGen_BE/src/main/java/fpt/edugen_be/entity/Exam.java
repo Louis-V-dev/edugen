@@ -80,12 +80,6 @@ public class Exam extends BaseEntity {
     @Column(name = "is_always_open")
     private Boolean alwaysOpen; // Đề thi mở xuyên suốt hay theo khung giờ
 
-    @Column(name = "shuffle_questions")
-    private Boolean shuffleQuestions; // Có xáo trộn thứ tự câu hỏi hay không
-
-    @Column(name = "shuffle_answers")
-    private Boolean shuffleAnswers; // Có xáo trộn đáp án hay không
-
     @Column(name = "allow_review_answers")
     private Boolean allowReviewAnswers; // Cho phép xem lại đáp án sau khi nộp
 
@@ -94,6 +88,9 @@ public class Exam extends BaseEntity {
 
     @Column(name = "show_score_during_exam")
     private Boolean showScoreDuringExam; // Hiển thị điểm trong quá trình làm bài
+
+    @Column(name = "max_attempts")
+    private Integer maxAttempts; // Số lần làm bài tối đa (null = không giới hạn)
 
     @OneToMany(mappedBy = "exam", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
