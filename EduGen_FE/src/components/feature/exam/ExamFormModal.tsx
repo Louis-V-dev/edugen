@@ -106,6 +106,8 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
     lesson: TopicLesson;
     levelId?: number | null;
     questionType?: string | null;
+    passageId?: number | null;
+    skillId?: number | null;
   } | null>(null);
   const [isQuestionBankOpen, setIsQuestionBankOpen] = useState(false);
   const [questionBankContext, setQuestionBankContext] = useState<{
@@ -141,10 +143,13 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   }
 
   const [skillSelections, setSkillSelections] = useState<Record<number, SkillBasedSelection>>({});
-  const [availablePassages, setAvailablePassages] = useState<Passage[]>([]);
-  const [isLoadingPassages, setIsLoadingPassages] = useState(false);
+  const [availablePassages, setAvailablePassages] = useState<Record<number, Passage[]>>({});
+  const [isLoadingPassages, setIsLoadingPassages] = useState<Record<number, boolean>>({});
   const [availableQuestions, setAvailableQuestions] = useState<Record<number, Question[]>>({});
   const [isLoadingQuestions, setLoadingQuestions] = useState<Record<number, boolean>>({});
+  // Store questions for each passage (key: `${skillId}-${passageId}`)
+  const [passageQuestions, setPassageQuestions] = useState<Record<string, Question[]>>({});
+  const [isLoadingPassageQuestions, setIsLoadingPassageQuestions] = useState<Record<string, boolean>>({});
   const [selectedQuestionForDetail, setSelectedQuestionForDetail] = useState<number | null>(null);
   const [isQuestionDetailModalOpen, setIsQuestionDetailModalOpen] = useState(false);
   const populatedExamIdRef = useRef<number | null>(null);
@@ -327,6 +332,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         },
         levelId: levelId ?? undefined,
         questionType: questionType ?? undefined,
+        skillId: skillId,
       });
       setIsQuestionModalOpen(true);
     } else {
@@ -341,6 +347,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         },
         levelId: levelId ?? undefined,
         questionType: questionType ?? undefined,
+        skillId: skillId,
       });
       setIsQuestionModalOpen(true);
     }
@@ -832,37 +839,83 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
 
   // Load passages when lesson is selected and mode is 'passage'
   useEffect(() => {
-    const loadPassagesForSkill = async (skillId: number) => {
-      setIsLoadingPassages(true);
+    const loadPassagesForSkill = async (skillId: number, lessonId: number) => {
+      setIsLoadingPassages((prev) => ({ ...prev, [skillId]: true }));
       try {
         const response = await passageService.getPassages({ skillId });
         if (response.success && response.data) {
-          setAvailablePassages(response.data);
+          // Filter passages by lessonId
+          const filteredPassages = response.data.filter(
+            (passage) => passage.lessonId === lessonId
+          );
+          setAvailablePassages((prev) => ({ ...prev, [skillId]: filteredPassages }));
         } else {
-          setAvailablePassages([]);
+          setAvailablePassages((prev) => ({ ...prev, [skillId]: [] }));
         }
       } catch (err) {
         console.error(`Error loading passages for skill ${skillId}:`, err);
-        setAvailablePassages([]);
+        setAvailablePassages((prev) => ({ ...prev, [skillId]: [] }));
       } finally {
-        setIsLoadingPassages(false);
+        setIsLoadingPassages((prev) => ({ ...prev, [skillId]: false }));
       }
     };
 
-    // Load passages for the first skill selection that has lessonId and mode is 'passage'
-    const passageSelection = Object.values(skillSelections).find(
-      (selection) => selection.lessonId && selection.mode === 'passage'
-    );
-    if (passageSelection) {
-      loadPassagesForSkill(passageSelection.skillId);
-    } else {
-      setAvailablePassages([]);
-    }
+    // Load passages for all skill selections that have lessonId and mode is 'passage'
+    Object.values(skillSelections).forEach((selection) => {
+      if (selection.lessonId && selection.mode === 'passage') {
+        loadPassagesForSkill(selection.skillId, selection.lessonId);
+      }
+    });
   }, [skillSelections]);
+
+  // Load questions for a passage
+  const loadPassageQuestions = useCallback(async (skillId: number, passageId: number, lessonId: number) => {
+    const key = `${skillId}-${passageId}`;
+    
+    // Set loading state
+    setIsLoadingPassageQuestions((prev) => ({ ...prev, [key]: true }));
+    
+    try {
+      const response = await questionService.searchQuestions({
+        lessonId,
+        passageId,
+        size: 100,
+        skillId: skillId,
+      });
+      
+      if (response.data?.success && response.data.data?.data) {
+        const questions = response.data.data.data.filter((q) => {
+          if (q.skillId && q.skillId !== skillId) return false;
+          return true;
+        });
+        
+        setPassageQuestions((prev) => ({
+          ...prev,
+          [key]: questions,
+        }));
+        
+        console.log(`✅ Loaded ${questions.length} questions for passage ${passageId} in skill ${skillId}`);
+      } else {
+        setPassageQuestions((prev) => ({
+          ...prev,
+          [key]: [],
+        }));
+      }
+    } catch (err) {
+      console.error(`Error loading passage questions for skill ${skillId}, passage ${passageId}:`, err);
+      setPassageQuestions((prev) => ({
+        ...prev,
+        [key]: [],
+      }));
+    } finally {
+      setIsLoadingPassageQuestions((prev) => ({ ...prev, [key]: false }));
+    }
+  }, []);
 
   // Handlers for skill-based selection
   const handleSkillLessonChange = useCallback((skillId: number, lessonId: number | null) => {
     setSkillSelections((prev) => {
+      const currentSelection = prev[skillId];
       const skillGroup = skillGroups.find(sg => sg.skillId === skillId);
       let selectedTopics: number[] = [];
       
@@ -878,17 +931,24 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         }
       }
       
+      const newSelection = {
+        ...currentSelection,
+        lessonId,
+        selectedTopics,
+        selectedQuestions: {}, // Reset selected questions when lesson changes
+      };
+      
+      // Reload passage questions if passage is already selected
+      if (newSelection.passageId && lessonId) {
+        void loadPassageQuestions(skillId, newSelection.passageId, lessonId);
+      }
+      
       return {
         ...prev,
-        [skillId]: {
-          ...prev[skillId],
-          lessonId,
-          selectedTopics,
-          selectedQuestions: {}, // Reset selected questions when lesson changes
-        },
+        [skillId]: newSelection,
       };
     });
-  }, [skillGroups]);
+  }, [skillGroups, loadPassageQuestions]);
 
   const handleSkillModeChange = useCallback((skillId: number, mode: 'question' | 'passage') => {
     setSkillSelections((prev) => ({
@@ -903,14 +963,26 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   }, []);
 
   const handleSkillPassageChange = useCallback((skillId: number, passageId: number | null) => {
-    setSkillSelections((prev) => ({
-      ...prev,
-      [skillId]: {
-        ...prev[skillId],
+    setSkillSelections((prev) => {
+      const currentSelection = prev[skillId];
+      if (!currentSelection) return prev;
+      
+      const newSelection = {
+        ...currentSelection,
         passageId,
-      },
-    }));
-  }, []);
+      };
+      
+      // Load questions for the passage if selected
+      if (passageId && currentSelection.lessonId) {
+        void loadPassageQuestions(skillId, passageId, currentSelection.lessonId);
+      }
+      
+      return {
+        ...prev,
+        [skillId]: newSelection,
+      };
+    });
+  }, [loadPassageQuestions]);
 
   const handleQuestionSelection = useCallback((skillId: number, matrixDetailId: number, questionIdsOrUpdater: number[] | ((prev: number[]) => number[])) => {
     setSkillSelections((prev) => {
@@ -1034,6 +1106,361 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
       console.error(`Error filling questions from passage ${passageId}:`, err);
     }
   }, [skillSelections, skillGroups, questionTypeDetails]);
+
+  // Handler to fill questions from passage for a specific matrix detail
+  const handleFillQuestionsFromPassageForDetail = useCallback(async (
+    skillId: number,
+    passageId: number,
+    detailId: number,
+    levelId: number | null,
+    questionTypeId: number | null,
+    requiredQuantity: number
+  ) => {
+    const selection = skillSelections[skillId];
+    if (!selection || !selection.lessonId) return;
+
+    try {
+      // Fetch questions for the passage
+      const response = await questionService.searchQuestions({
+        lessonId: selection.lessonId,
+        passageId,
+        status: 'APPROVED',
+        size: 100,
+        skillId: skillId,
+      });
+
+      if (response.data?.success && response.data.data?.data) {
+        const passageQuestions = response.data.data.data.filter((q) => {
+          if (q.skillId && q.skillId !== skillId) return false;
+          return true;
+        });
+
+        // Filter questions by level and question type
+        const questionType = questionTypeDetails.find((qt) => qt.id === questionTypeId)?.name;
+        const matchingQuestions = passageQuestions.filter((q) => {
+          // Check level
+          if (levelId && q.levelId !== levelId) return false;
+          
+          // Check question type
+          if (questionType && q.questionType !== questionType) return false;
+
+          return true;
+        });
+
+        // Limit to required quantity
+        const questionIds = matchingQuestions
+          .slice(0, requiredQuantity)
+          .map((q) => q.questionId);
+
+        if (questionIds.length > 0) {
+          // Update skill selection with matched questions for this detail
+          setSkillSelections((prev) => {
+            const currentSelection = prev[skillId];
+            if (!currentSelection) return prev;
+            
+            const currentIds = currentSelection.selectedQuestions[detailId] || [];
+            const newIds = [...new Set([...currentIds, ...questionIds])].slice(0, requiredQuantity);
+            
+            return {
+              ...prev,
+              [skillId]: {
+                ...currentSelection,
+                selectedQuestions: {
+                  ...currentSelection.selectedQuestions,
+                  [detailId]: newIds,
+                },
+              },
+            };
+          });
+        }
+      }
+    } catch (err) {
+      console.error(`Error filling questions from passage ${passageId} for detail ${detailId}:`, err);
+    }
+  }, [skillSelections, questionTypeDetails]);
+
+  // Handler to reload and auto-fill passage questions for all details after creating new questions
+  const handleReloadPassageQuestionsAfterCreate = useCallback(async (
+    skillId: number,
+    passageId: number,
+    lessonId: number
+  ) => {
+    console.log('🔄 handleReloadPassageQuestionsAfterCreate called:', { skillId, passageId, lessonId });
+    
+    const selection = skillSelections[skillId];
+    if (!selection || !selection.lessonId) {
+      console.warn('⚠️ No selection or lessonId found');
+      return;
+    }
+
+    const skillGroup = skillGroups.find(sg => sg.skillId === skillId);
+    if (!skillGroup) {
+      console.warn('⚠️ No skillGroup found');
+      return;
+    }
+
+    try {
+      // Wait a bit for backend to process the new questions
+      console.log('⏳ Waiting for backend to process new questions...');
+      await new Promise(resolve => setTimeout(resolve, 1000));
+      
+      // Fetch all questions for the passage - include both APPROVED and PENDING_APPROVAL
+      // First try without status filter to get all questions
+      // Retry up to 3 times if no questions found
+      let response;
+      let retryCount = 0;
+      const maxRetries = 3;
+      
+      while (retryCount < maxRetries) {
+        console.log(`🔍 Searching for questions (attempt ${retryCount + 1}/${maxRetries})...`);
+        response = await questionService.searchQuestions({
+          lessonId,
+          passageId,
+          size: 100,
+          skillId: skillId,
+        });
+        
+        if (response.data?.success && response.data.data?.data && response.data.data.data.length > 0) {
+          console.log(`✅ Found ${response.data.data.data.length} questions on attempt ${retryCount + 1}`);
+          break;
+        }
+        
+        if (retryCount < maxRetries - 1) {
+          console.log(`⏳ No questions found, retrying in 500ms...`);
+          await new Promise(resolve => setTimeout(resolve, 500));
+        }
+        retryCount++;
+      }
+
+      console.log('📊 Search response:', {
+        success: response?.data?.success,
+        totalQuestions: response?.data?.data?.data?.length || 0,
+        hasResponse: !!response,
+        responseData: response?.data,
+      });
+
+      if (response?.data?.success && response.data.data?.data) {
+        const passageQuestions = response.data.data.data.filter((q) => {
+          if (q.skillId && q.skillId !== skillId) return false;
+          return true;
+        });
+
+        console.log('📝 Filtered passage questions:', {
+          total: passageQuestions.length,
+          questions: passageQuestions.map(q => ({
+            id: q.questionId,
+            levelId: q.levelId,
+            questionType: q.questionType,
+            status: q.status,
+          })),
+        });
+
+        // For each detail, try to auto-fill matching questions
+        // Use a single state update to batch all changes
+        setSkillSelections((prev) => {
+          const currentSelection = prev[skillId];
+          if (!currentSelection) {
+            console.warn(`⚠️ No current selection found for skill ${skillId}`);
+            return prev;
+          }
+
+          let hasChanges = false;
+          const updatedSelectedQuestions = { ...currentSelection.selectedQuestions };
+
+          for (const detail of skillGroup.details) {
+            if (!detail.levelId || !detail.questionTypeId) {
+              console.log(`⏭️ Skipping detail ${detail.id}: missing levelId or questionTypeId`);
+              continue;
+            }
+
+            const questionType = questionTypeDetails.find((qt) => qt.id === detail.questionTypeId)?.name;
+            if (!questionType) {
+              console.warn(`⚠️ Question type not found for detail ${detail.id}, questionTypeId: ${detail.questionTypeId}`);
+              continue;
+            }
+
+            console.log(`🔍 Checking detail ${detail.id}:`, {
+              levelId: detail.levelId,
+              levelIdType: typeof detail.levelId,
+              questionType,
+              questionTypeId: detail.questionTypeId,
+              requiredQuantity: detail.quantity,
+            });
+
+            // Match questions with flexible comparison
+            const matchingQuestions = passageQuestions.filter((q) => {
+              // Check level - convert both to numbers for comparison
+              const qLevelId = Number(q.levelId);
+              const detailLevelId = Number(detail.levelId);
+              if (qLevelId !== detailLevelId) {
+                return false;
+              }
+              
+              // Check question type - case-insensitive comparison and trim
+              const qType = String(q.questionType || '').trim().toUpperCase();
+              const detailType = String(questionType || '').trim().toUpperCase();
+              if (qType !== detailType) {
+                return false;
+              }
+
+              return true;
+            });
+
+            console.log(`✅ Found ${matchingQuestions.length} matching questions for detail ${detail.id}:`, 
+              matchingQuestions.map(q => ({ 
+                id: q.questionId, 
+                levelId: q.levelId, 
+                levelIdType: typeof q.levelId,
+                questionType: q.questionType,
+                questionTypeOriginal: q.questionType,
+              }))
+            );
+
+            // Log all questions for debugging
+            console.log(`📋 All passage questions for comparison:`, 
+              passageQuestions.map(q => ({
+                id: q.questionId,
+                levelId: q.levelId,
+                levelIdType: typeof q.levelId,
+                questionType: q.questionType,
+                matchesLevel: Number(q.levelId) === Number(detail.levelId),
+                matchesType: String(q.questionType || '').trim().toUpperCase() === String(questionType || '').trim().toUpperCase(),
+              }))
+            );
+
+            const currentIds = updatedSelectedQuestions[detail.id] || [];
+            const requiredQuantity = detail.quantity ?? 0;
+            const remaining = Math.max(0, requiredQuantity - currentIds.length);
+
+            console.log(`📊 Detail ${detail.id} status:`, {
+              currentIds,
+              requiredQuantity,
+              remaining,
+              matchingCount: matchingQuestions.length,
+            });
+
+            if (remaining > 0 && matchingQuestions.length > 0) {
+              // Get new question IDs that are not already selected
+              const newQuestionIds = matchingQuestions
+                .filter(q => !currentIds.includes(q.questionId))
+                .slice(0, remaining)
+                .map((q) => q.questionId);
+
+              console.log(`➕ Adding ${newQuestionIds.length} new questions to detail ${detail.id}:`, newQuestionIds);
+
+              if (newQuestionIds.length > 0) {
+                const updatedIds = [...new Set([...currentIds, ...newQuestionIds])].slice(0, requiredQuantity);
+                
+                console.log(`✅ Updating skill selection for detail ${detail.id}:`, {
+                  oldIds: currentIds,
+                  newIds: updatedIds,
+                });
+                
+                updatedSelectedQuestions[detail.id] = updatedIds;
+                hasChanges = true;
+              }
+            } else {
+              console.log(`ℹ️ Detail ${detail.id}: No new questions to add (remaining: ${remaining}, matching: ${matchingQuestions.length})`);
+            }
+          }
+
+          if (hasChanges) {
+            console.log('🔄 Returning updated skill selection with changes');
+            const newState = {
+              ...prev,
+              [skillId]: {
+                ...currentSelection,
+                selectedQuestions: updatedSelectedQuestions,
+              },
+            };
+            console.log('📦 New state for skill:', {
+              skillId,
+              selectedQuestions: newState[skillId]?.selectedQuestions,
+              allDetails: Object.keys(updatedSelectedQuestions).map(detailId => ({
+                detailId,
+                questionIds: updatedSelectedQuestions[detailId],
+                count: updatedSelectedQuestions[detailId]?.length || 0,
+              })),
+            });
+            return newState;
+          }
+
+          console.log('ℹ️ No changes to skill selection');
+          return prev;
+        });
+        
+        // Log final state after update
+        console.log('✅ State update completed for skill:', skillId);
+        
+        // Reload passage questions to refresh the table
+        const key = `${skillId}-${passageId}`;
+        setPassageQuestions((prev) => {
+          // Clear existing questions to force reload
+          const { [key]: _, ...rest } = prev;
+          return rest;
+        });
+        void loadPassageQuestions(skillId, passageId, lessonId);
+      } else {
+        console.warn('⚠️ Search response was not successful or had no data');
+      }
+    } catch (err) {
+      console.error(`❌ Error reloading passage questions after create for skill ${skillId}, passage ${passageId}:`, err);
+    }
+  }, [skillSelections, skillGroups, questionTypeDetails, loadPassageQuestions]);
+
+  // Handler to open create question modal for passage
+  const handleOpenCreateQuestionForPassage = useCallback((
+    skillId: number,
+    skillName: string,
+    lessonId: number,
+    lessonName: string,
+    passageId: number,
+    levelId: number | null,
+    levelName: string,
+    questionType: string | null,
+    questionTypeId: number | null,
+    matrixDetailId: number,
+  ) => {
+    // Find the lesson object from skillGroup
+    const skillGroup = skillGroups.find(sg => sg.skillId === skillId);
+    const lesson = skillGroup?.topics
+      .flatMap(t => t.lessons)
+      .find(l => l.lessonId === lessonId);
+
+    if (lesson) {
+      // Use existing question modal context structure with additional info including passageId
+      setQuestionModalContext({
+        topicId: skillGroup?.topics[0]?.topicId ?? 0,
+        topicName: skillGroup?.topics[0]?.topicName ?? skillName,
+        lesson: {
+          lessonId,
+          lessonName,
+          lessonOrder: lesson.lessonOrder,
+        },
+        levelId: levelId ?? undefined,
+        questionType: questionType ?? undefined,
+        passageId: passageId,
+        skillId: skillId,
+      });
+      setIsQuestionModalOpen(true);
+    } else {
+      // Fallback: create a minimal context
+      setQuestionModalContext({
+        topicId: 0,
+        topicName: skillName,
+        lesson: {
+          lessonId,
+          lessonName,
+          lessonOrder: null,
+        },
+        levelId: levelId ?? undefined,
+        questionType: questionType ?? undefined,
+        passageId: passageId,
+        skillId: skillId,
+      });
+      setIsQuestionModalOpen(true);
+    }
+  }, [skillGroups]);
 
   const handleChange = <K extends keyof ExamRequest>(field: K, value: ExamRequest[K]) => {
     if (field === 'assessmentType') {
@@ -1724,7 +2151,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
       if (isEditMode && examId) {
         await examService.update(examId, payload);
       } else {
-        await examService.createFromMatrix(payload);
+      await examService.createFromMatrix(payload);
       }
       onCreated();
       onClose();
@@ -2052,14 +2479,14 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                 </div>
               )}
               {!renderAsPage && (
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                  <div>
-                    <h4 className="text-sm font-semibold text-gray-900">Thiết lập truy cập &amp; tuỳ chọn</h4>
-                    <p className="text-xs text-gray-500">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold text-gray-900">Thiết lập truy cập &amp; tuỳ chọn</h4>
+                  <p className="text-xs text-gray-500">
                       Tuỳ chỉnh mật khẩu, thời gian mở đề và các lựa chọn hiển thị kết quả.
-                    </p>
-                  </div>
+                  </p>
                 </div>
+              </div>
               )}
 
               <div className="grid gap-4 lg:grid-cols-2">
@@ -2290,14 +2717,14 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
             </div>
           )}
           {!renderAsPage && (
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-gray-800">Chủ đề và bài học áp dụng</h3>
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-gray-800">Chủ đề và bài học áp dụng</h3>
             {selectedMatrix && (
               <span className="text-xs text-gray-500">
                 {getAssessmentTypeLabel(selectedMatrix.assessmentType ?? form.assessmentType ?? '')} • Tổng câu hỏi: {selectedMatrix.totalQuestions ?? 0}
               </span>
             )}
-            </div>
+          </div>
           )}
 
           {isLoadingMatrixDetails ? (
@@ -2409,11 +2836,11 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                         <label className="block text-sm font-medium text-gray-700">
                           Chọn bài đọc
                         </label>
-                        {isLoadingPassages ? (
+                        {isLoadingPassages[skillGroup.skillId] ? (
                           <div className="text-sm text-gray-500">Đang tải bài đọc...</div>
-                        ) : availablePassages.length === 0 ? (
+                        ) : (availablePassages[skillGroup.skillId] || []).length === 0 ? (
                           <div className="rounded-lg border border-dashed border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-600">
-                            Không có bài đọc nào cho kỹ năng này.
+                            Không có bài đọc nào cho bài học này.
                           </div>
                         ) : (
                           <>
@@ -2426,24 +2853,254 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                               className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
                             >
                               <option value="">-- Chọn bài đọc --</option>
-                              {availablePassages.map((passage) => (
+                              {(availablePassages[skillGroup.skillId] || []).map((passage) => (
                                 <option key={passage.id} value={passage.id}>
                                   {passage.title}
                                 </option>
                               ))}
                             </select>
-                            {selection.passageId && (
+                          </>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Passage Questions Table */}
+                    {selection.lessonId && selection.mode === 'passage' && selection.passageId && (() => {
+                      const passageKey = `${skillGroup.skillId}-${selection.passageId}`;
+                      const questions = passageQuestions[passageKey] || [];
+                      const isLoading = isLoadingPassageQuestions[passageKey] || false;
+                      const selectedPassage = (availablePassages[skillGroup.skillId] || []).find(p => p.id === selection.passageId);
+                      
+                      // Get all selected question IDs across all details
+                      const allSelectedQuestionIds = new Set<number>();
+                      Object.values(selection.selectedQuestions).forEach((ids) => {
+                        ids.forEach((id) => allSelectedQuestionIds.add(id));
+                      });
+                      
+                      return (
+                        <div className="mb-6 mt-4">
+                          <div className="rounded-xl border border-gray-200 bg-white shadow-sm">
+                            <div className="border-b border-gray-200 bg-gray-50 px-4 py-3">
+                              <div className="flex items-center justify-between">
+                                <h5 className="text-sm font-semibold text-gray-900">
+                                  Danh sách câu hỏi của bài đọc
+                                </h5>
+                                <span className="text-xs text-gray-500">
+                                  {selectedPassage?.title ?? '—'}
+                                </span>
+                              </div>
+                            </div>
+                            
+                            {isLoading ? (
+                              <div className="px-4 py-8 text-center text-sm text-gray-500">
+                                Đang tải danh sách câu hỏi...
+                              </div>
+                            ) : questions.length === 0 ? (
+                              <div className="px-4 py-8 text-center text-sm text-gray-500">
+                                Chưa có câu hỏi nào cho bài đọc này.
+                              </div>
+                            ) : (
+                              <div className="overflow-x-auto">
+                                <table className="w-full">
+                                  <thead className="bg-gray-50">
+                                    <tr>
+                                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-700">
+                                        ID
+                                      </th>
+                                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-700">
+                                        Nội dung
+                                      </th>
+                                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-700">
+                                        Mức độ
+                                      </th>
+                                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-700">
+                                        Loại câu hỏi
+                                      </th>
+                                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-700">
+                                        Trạng thái
+                                      </th>
+                                      <th className="px-4 py-3 text-left text-xs font-medium uppercase tracking-wider text-gray-700">
+                                        Đã chọn
+                                      </th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-gray-200 bg-white">
+                                    {questions.map((question) => {
+                                      const isSelected = allSelectedQuestionIds.has(question.questionId);
+                                      const levelName = questionLevels.find(l => l.id === question.levelId)?.name ?? '—';
+                                      const questionTypeDetail = questionTypeDetails.find(t => t.name === question.questionType);
+                                      const questionTypeDisplayName = questionTypeDetail?.displayName ?? question.questionType ?? '—';
+                                      
+                                      return (
+                                        <tr key={question.questionId} className={isSelected ? 'bg-blue-50' : 'hover:bg-gray-50'}>
+                                          <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-900">
+                                            #{question.questionId}
+                                          </td>
+                                          <td className="px-4 py-3 text-sm text-gray-900">
+                                            <div className="max-w-md truncate" title={question.questionText}>
+                                              {question.questionText || '—'}
+                                            </div>
+                                          </td>
+                                          <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
+                                            <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                                              {levelName}
+                                            </span>
+                                          </td>
+                                          <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
+                                            <span className="inline-flex items-center rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+                                              {questionTypeDisplayName}
+                                            </span>
+                                          </td>
+                                          <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
+                                            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                                              question.status === 'APPROVED' 
+                                                ? 'bg-green-100 text-green-700' 
+                                                : question.status === 'PENDING_APPROVAL'
+                                                ? 'bg-yellow-100 text-yellow-700'
+                                                : 'bg-gray-100 text-gray-700'
+                                            }`}>
+                                              {question.status === 'APPROVED' ? 'Đã duyệt' : 
+                                               question.status === 'PENDING_APPROVAL' ? 'Chờ duyệt' : 
+                                               question.status ?? '—'}
+                                            </span>
+                                          </td>
+                                          <td className="whitespace-nowrap px-4 py-3 text-sm text-gray-700">
+                                            {isSelected ? (
+                                              <span className="inline-flex items-center rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                                                ✓ Đã chọn
+                                              </span>
+                                            ) : (
+                                              <span className="text-xs text-gray-400">Chưa chọn</span>
+                                            )}
+                                          </td>
+                                        </tr>
+                                      );
+                                    })}
+                                  </tbody>
+                                </table>
+                              </div>
+                            )}
+                            
+                            {questions.length > 0 && (
+                              <div className="border-t border-gray-200 bg-gray-50 px-4 py-2 text-xs text-gray-600">
+                                Tổng cộng: <span className="font-semibold">{questions.length}</span> câu hỏi
+                                {allSelectedQuestionIds.size > 0 && (
+                                  <span className="ml-4">
+                                    Đã chọn: <span className="font-semibold text-emerald-600">{allSelectedQuestionIds.size}</span> câu hỏi
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })()}
+
+                    {/* Passage Requirements by Matrix Details */}
+                    {selection.lessonId && selection.mode === 'passage' && selection.passageId && (
+                      <div className="space-y-4 mt-4">
+                        <div className="flex items-center justify-between">
+                          <h5 className="text-sm font-semibold text-gray-800">Yêu cầu câu hỏi theo ma trận</h5>
+                          <span className="text-xs text-gray-500">
+                            Bài đọc: {(availablePassages[skillGroup.skillId] || []).find(p => p.id === selection.passageId)?.title ?? '—'}
+                          </span>
+                        </div>
+                        {skillGroup.details.map((detail) => {
+                          const selectedQuestionIds = selection.selectedQuestions[detail.id] || [];
+                          const requiredQuantity = detail.quantity ?? 0;
+                          const selectedCount = selectedQuestionIds.length;
+                          const remainingRequired = Math.max(0, requiredQuantity - selectedCount);
+                          const isFulfilled = selectedCount >= requiredQuantity;
+
+                          // Find lesson name
+                          const selectedLesson = uniqueLessons.find(l => l.lessonId === selection.lessonId);
+                          const lessonName = selectedLesson?.lessonName ?? 'Bài học';
+                          const questionTypeName = detail.questionTypeName ?? null;
+                          const questionTypeId = detail.questionTypeId;
+
+                          return (
+                            <div key={detail.id} className="rounded-xl border-2 border-gray-200 bg-white p-4 shadow-sm">
+                              <div className="mb-3 flex items-start justify-between">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <span className="text-sm font-semibold text-gray-900">
+                                      Cần thêm: {requiredQuantity} câu hỏi
+                                    </span>
+                                    {isFulfilled ? (
+                                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                                        Đã đủ
+                                      </span>
+                                    ) : (
+                                      <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
+                                        Còn thiếu {remainingRequired}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap gap-2 mt-2">
+                                    <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                                      Mức độ: {detail.levelName}
+                                    </span>
+                                    <span className="inline-flex items-center rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+                                      Loại: {detail.questionTypeName}
+                                    </span>
+                                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                                      Đã chọn: {selectedCount}/{requiredQuantity}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="space-y-3">
+                                <div className="flex items-center gap-2">
                               <Button
                                 type="button"
                                 variant="outline"
                                 size="sm"
-                                onClick={() => handleFillQuestionsFromPassage(skillGroup.skillId, selection.passageId!)}
-                              >
-                                Fill câu hỏi có sẵn từ bài đọc
+                                    onClick={() => handleFillQuestionsFromPassageForDetail(
+                                      skillGroup.skillId,
+                                      selection.passageId!,
+                                      detail.id,
+                                      detail.levelId,
+                                      detail.questionTypeId,
+                                      requiredQuantity
+                                    )}
+                                    disabled={isFulfilled}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                    Fill câu hỏi có sẵn
                               </Button>
-                            )}
-                          </>
-                        )}
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    onClick={() => {
+                                      handleOpenCreateQuestionForPassage(
+                                        skillGroup.skillId,
+                                        skillGroup.skillName,
+                                        selection.lessonId!,
+                                        lessonName,
+                                        selection.passageId!,
+                                        detail.levelId,
+                                        detail.levelName,
+                                        questionTypeName,
+                                        questionTypeId,
+                                        detail.id,
+                                      );
+                                    }}
+                                    className="flex items-center gap-2"
+                                  >
+                                    <Plus className="h-4 w-4" />
+                                    Tạo câu hỏi mới
+                                  </Button>
+                                </div>
+                                {selectedCount > 0 && (
+                                  <div className="rounded-lg border border-green-200 bg-green-50 px-3 py-2 text-sm text-green-800">
+                                    Đã chọn {selectedCount} câu hỏi cho yêu cầu này
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
 
@@ -2478,7 +3135,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                                   <div className="flex items-center gap-2 mb-1">
                                     <span className="text-sm font-semibold text-gray-900">
                                       Cần thêm: {requiredQuantity} câu hỏi
-                                    </span>
+                                </span>
                                     {isFulfilled ? (
                                       <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
                                         Đã đủ
@@ -2545,7 +3202,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                                   <div className="flex items-center justify-between">
                                     <label className="block text-sm font-medium text-gray-700">
                                       Chọn từ ngân hàng câu hỏi ({selectedCount}/{requiredQuantity})
-                                    </label>
+                                  </label>
                                     {!isFulfilled && (
                                       <Button
                                         type="button"
@@ -2694,6 +3351,32 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
     </form>
   );
 
+  const handleBulkCreateSuccess = useCallback(async (count: number) => {
+    console.log('🎉 handleBulkCreateSuccess called with count:', count);
+    console.log('📋 questionModalContext:', questionModalContext);
+    
+    if (!questionModalContext) {
+      console.warn('⚠️ No questionModalContext found');
+      return;
+    }
+    
+    const { skillId, passageId, lesson } = questionModalContext;
+    console.log('🔍 Context values:', { skillId, passageId, lessonId: lesson?.lessonId });
+    
+    // If creating questions for a passage, reload and auto-fill questions
+    if (skillId && passageId && lesson?.lessonId) {
+      console.log('✅ Calling handleReloadPassageQuestionsAfterCreate...');
+      await handleReloadPassageQuestionsAfterCreate(skillId, passageId, lesson.lessonId);
+      console.log('✅ handleReloadPassageQuestionsAfterCreate completed');
+    } else {
+      console.warn('⚠️ Missing required values for reload:', { skillId, passageId, lessonId: lesson?.lessonId });
+    }
+    
+    // Close the modal
+    console.log('🚪 Closing question modal...');
+    handleCloseQuestionModal();
+  }, [questionModalContext, handleReloadPassageQuestionsAfterCreate, handleCloseQuestionModal]);
+
   const questionModalElement =
     questionModalContext && (
       <QuestionFormModal
@@ -2709,6 +3392,9 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         defaultLessonId={questionModalContext.lesson.lessonId}
         defaultLevelId={questionModalContext.levelId ?? undefined}
         defaultQuestionType={questionModalContext.questionType ?? undefined}
+        defaultPassageId={questionModalContext.passageId ?? undefined}
+        defaultSkillId={questionModalContext.skillId ?? undefined}
+        onBulkCreateSuccess={handleBulkCreateSuccess}
       />
     );
 
