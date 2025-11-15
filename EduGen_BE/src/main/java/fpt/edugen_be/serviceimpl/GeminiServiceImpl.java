@@ -11,13 +11,26 @@ import fpt.edugen_be.constant.GeminiConstant;
 import fpt.edugen_be.dto.request.GenerateRequest;
 import fpt.edugen_be.dto.request.option.CreationOptionRequest;
 import fpt.edugen_be.dto.request.question.CreationQuestionRequest;
+import fpt.edugen_be.dto.request.GenerateLessonPlanRequest;
+import fpt.edugen_be.dto.request.LessonPlanActivityRequest;
+import fpt.edugen_be.dto.request.LessonPlanAssessmentRequest;
+import fpt.edugen_be.dto.request.LessonPlanRequest;
+import fpt.edugen_be.dto.response.LessonPlanResponse;
+import fpt.edugen_be.dto.response.gemini.GeminiActivityResponse;
+import fpt.edugen_be.dto.response.gemini.GeminiAssessmentResponse;
+import fpt.edugen_be.dto.response.gemini.GeminiLessonPlanResponse;
 import fpt.edugen_be.dto.response.gemini.GeminiOptionResponse;
 import fpt.edugen_be.dto.response.gemini.GeminiQuestionResponse;
 import fpt.edugen_be.entity.Level;
+import fpt.edugen_be.enums.AssessmentType;
+import fpt.edugen_be.enums.LessonActivityType;
+import fpt.edugen_be.enums.LessonPlanStatus;
 import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.repository.LevelRepository;
+import fpt.edugen_be.repository.PassageRepository;
 import fpt.edugen_be.service.GeminiService;
 import fpt.edugen_be.service.GradeService;
+import fpt.edugen_be.service.LessonPlanService;
 import fpt.edugen_be.service.LessonService;
 import fpt.edugen_be.service.QuestionService;
 import jakarta.transaction.Transactional;
@@ -43,7 +56,8 @@ public class GeminiServiceImpl implements GeminiService {
     private final LevelRepository levelRepository;
     private final GradeService gradeService;
     private final LessonService lessonService;
-    private final fpt.edugen_be.repository.PassageRepository passageRepository;
+    private final LessonPlanService lessonPlanService;
+    private final PassageRepository passageRepository;
 
     @Override
     public void generateAndSaveQuestion(GenerateRequest generateRequest) {
@@ -512,6 +526,233 @@ public class GeminiServiceImpl implements GeminiService {
     private long calculateRateLimitDelay(int attempt) {
         return (long) (GeminiConstant.INITIAL_RATE_LIMIT_DELAY_MS 
             * Math.pow(GeminiConstant.RATE_LIMIT_BACKOFF_MULTIPLIER, attempt - 1));
+    }
+
+    @Override
+    public LessonPlanResponse generateAndSaveLessonPlan(GenerateLessonPlanRequest generateRequest) {
+        // Validate required fields
+        if (generateRequest.getGradeId() == null) {
+            throw new IllegalArgumentException("gradeId is required");
+        }
+        if (generateRequest.getLessonId() == null) {
+            throw new IllegalArgumentException("lessonId is required");
+        }
+
+        // Get grade and lesson information
+        var gradeResponse = gradeService.getById(generateRequest.getGradeId());
+        var lessonResponse = lessonService.getById(generateRequest.getLessonId());
+        
+        // Handle nullable Integer from gradeLevel - explicitly convert to int
+        int gradeLevel = gradeResponse.getGradeLevel() != null 
+                ? gradeResponse.getGradeLevel().intValue() 
+                : 10; // Default to grade 10 if null
+        String lessonName = lessonResponse.getLessonName() != null 
+                ? lessonResponse.getLessonName() 
+                : "Bài học";
+        String subject = generateRequest.getSubject() != null && !generateRequest.getSubject().isBlank() 
+                ? generateRequest.getSubject() 
+                : "Ngữ văn";
+        // Explicitly convert Integer to int for duration
+        int duration = (generateRequest.getDuration() != null && generateRequest.getDuration() > 0) 
+                ? generateRequest.getDuration().intValue() 
+                : 45; // Default 45 minutes
+        // Explicitly convert Integer to int for students
+        int students = (generateRequest.getStudents() != null && generateRequest.getStudents() > 0) 
+                ? generateRequest.getStudents().intValue() 
+                : 30; // Default 30 students
+
+        // Format prompt with parameters
+        // Prompt has 13 format specifiers in order:
+        // 1. %d (gradeLevel) - line 144
+        // 2. %s (lessonName) - line 144
+        // 3. %d (gradeLevel) - line 147
+        // 4. %s (lessonName) - line 148
+        // 5. %d (duration) - line 149
+        // 6. %d (students) - line 150
+        // 7. %s (subject) - line 151
+        // 8. %s (subject) - line 162
+        // 9. %d (duration) - line 163
+        // 10. %d (students) - line 164
+        // 11. %d (gradeLevel) - line 171
+        // 12. %d (duration) - line 232
+        // 13. %s (lessonName) - line 240
+        String prompt = GeminiConstant.PROMPT_LESSON_PLAN.formatted(
+                gradeLevel,    // 1. %d - role description
+                lessonName,    // 2. %s - role description
+                gradeLevel,    // 3. %d - input info (grade)
+                lessonName,    // 4. %s - input info (lesson)
+                duration,      // 5. %d - input info (duration)
+                students,      // 6. %d - input info (students)
+                subject,       // 7. %s - input info (subject)
+                subject,       // 8. %s - JSON format (subject)
+                duration,      // 9. %d - JSON format (duration)
+                students,      // 10. %d - JSON format (students)
+                gradeLevel,    // 11. %d - JSON format (grade in materials)
+                duration,      // 12. %d - time requirement note
+                lessonName     // 13. %s - title requirement note
+        );
+
+        // Retry logic with exponential backoff
+        for (int attempt = 1; attempt <= GeminiConstant.MAX_RETRIES; attempt++) {
+            try {
+                log.debug(GeminiConstant.LOG_DEBUG_START_GENERATE_LESSON_PLAN, attempt, GeminiConstant.MAX_RETRIES);
+                
+                ChatClient chatClient = chatClientBuilder.build();
+                String rawResponse = chatClient.prompt()
+                        .user(prompt)
+                        .call()
+                        .content();
+                
+                log.debug(GeminiConstant.LOG_DEBUG_RAW_RESPONSE, "lesson-plan", attempt, "lesson-plan", rawResponse);
+
+                // Parse and build LessonPlanRequest
+                LessonPlanRequest request = parseAndBuildLessonPlanRequest(rawResponse, generateRequest, gradeLevel);
+                
+                log.debug(GeminiConstant.LOG_DEBUG_PARSE_LESSON_PLAN_SUCCESS, 
+                        request.getTitle() != null ? request.getTitle().length() : 0);
+                
+                // Create lesson plan (status is already set to DRAFT in parseAndBuildLessonPlanRequest)
+                LessonPlanResponse response = lessonPlanService.create(request);
+                
+                log.info(GeminiConstant.LOG_INFO_GENERATE_LESSON_PLAN_SUCCESS, gradeLevel, lessonName);
+                return response;
+                
+            } catch (Exception e) {
+                log.warn(GeminiConstant.LOG_WARN_RETRY_FAILED, attempt, "lesson-plan", e.getMessage());
+                log.warn(GeminiConstant.LOG_WARN_EXCEPTION_DETAILS, e.getClass().getSimpleName(), e);
+                
+                // Check if it's a rate limit error
+                boolean isRateLimitError = isRateLimitError(e);
+                
+                if (isRateLimitError) {
+                    if (attempt < GeminiConstant.MAX_RETRIES) {
+                        long delayMs = calculateRateLimitDelay(attempt);
+                        long delaySeconds = delayMs / 1000;
+                        log.warn(GeminiConstant.LOG_WARN_RATE_LIMIT, "lesson-plan", delaySeconds);
+                        try {
+                            Thread.sleep(delayMs);
+                        } catch (InterruptedException ie) {
+                            Thread.currentThread().interrupt();
+                            log.warn("Thread bị interrupt khi đợi rate limit delay");
+                            throw new RuntimeException("Generation interrupted", ie);
+                        }
+                    } else {
+                        log.warn(GeminiConstant.LOG_WARN_RATE_LIMIT_SKIP, "lesson-plan", GeminiConstant.MAX_RETRIES);
+                        throw new RuntimeException("Failed to generate lesson plan after " + GeminiConstant.MAX_RETRIES + " attempts due to rate limiting", e);
+                    }
+                } else {
+                    if (attempt == GeminiConstant.MAX_RETRIES) {
+                        log.error(GeminiConstant.LOG_ERROR_TOTAL_FAILURE, "lesson-plan", GeminiConstant.MAX_RETRIES, e);
+                        throw new RuntimeException("Failed to generate lesson plan after " + GeminiConstant.MAX_RETRIES + " attempts", e);
+                    }
+                    // Small delay for other errors
+                    try {
+                        Thread.sleep(1000);
+                    } catch (InterruptedException ie) {
+                        Thread.currentThread().interrupt();
+                        log.warn("Thread bị interrupt khi đợi delay");
+                        throw new RuntimeException("Generation interrupted", ie);
+                    }
+                }
+            }
+        }
+        
+        throw new RuntimeException("Failed to generate lesson plan");
+    }
+
+    private LessonPlanRequest parseAndBuildLessonPlanRequest(String json, GenerateLessonPlanRequest generateRequest, int gradeLevel) {
+        try {
+            // Parse JSON response
+            GeminiLessonPlanResponse response = parseLessonPlanJsonResponse(json);
+            
+            // Validate response
+            validateLessonPlanResponse(response);
+            
+            // Convert activities
+            List<LessonPlanActivityRequest> activities = new ArrayList<>();
+            if (response.getActivities() != null) {
+                for (GeminiActivityResponse activityResponse : response.getActivities()) {
+                    LessonPlanActivityRequest activity = new LessonPlanActivityRequest(
+                            activityResponse.getUid(),
+                            activityResponse.getTitle() != null ? activityResponse.getTitle().trim() : "",
+                            activityResponse.getDescription() != null ? activityResponse.getDescription().trim() : null,
+                            activityResponse.getDuration() != null ? activityResponse.getDuration() : 0,
+                            activityResponse.getType() != null ? activityResponse.getType().trim() : LessonActivityType.MAIN_ACTIVITY.name(),
+                            activityResponse.getOrder() != null ? activityResponse.getOrder() : activities.size()
+                    );
+                    activities.add(activity);
+                }
+            }
+            
+            // Convert assessment
+            LessonPlanAssessmentRequest assessment = null;
+            if (response.getAssessment() != null) {
+                GeminiAssessmentResponse assessmentResponse = response.getAssessment();
+                assessment = new LessonPlanAssessmentRequest(
+                        assessmentResponse.getType() != null ? assessmentResponse.getType().trim() : AssessmentType.FORMATIVE.name(),
+                        assessmentResponse.getQuestions() != null ? assessmentResponse.getQuestions() : new ArrayList<>(),
+                        assessmentResponse.getCriteria() != null ? assessmentResponse.getCriteria() : new ArrayList<>(),
+                        assessmentResponse.getPoints() != null ? assessmentResponse.getPoints() : 10
+                );
+            }
+            
+            // Convert to LessonPlanRequest using constructor
+            LessonPlanRequest request = new LessonPlanRequest(
+                    generateRequest.getGradeId(),
+                    generateRequest.getLessonId(),
+                    response.getTitle() != null ? response.getTitle().trim() : "",
+                    LessonPlanStatus.DRAFT.name(), // Set status to DRAFT for AI-generated lesson plans
+                    response.getDuration() != null ? response.getDuration() : (generateRequest.getDuration() != null ? generateRequest.getDuration() : 45),
+                    response.getStudents() != null ? response.getStudents() : (generateRequest.getStudents() != null ? generateRequest.getStudents() : 30),
+                    response.getObjectives() != null ? response.getObjectives() : new ArrayList<>(),
+                    response.getMaterials() != null ? response.getMaterials() : new ArrayList<>(),
+                    activities,
+                    assessment,
+                    null // createdById - will be set by authentication context
+            );
+            
+            return request;
+            
+        } catch (JsonProcessingException e) {
+            log.error(GeminiConstant.LOG_ERROR_PARSE_JSON, json);
+            throw new IllegalArgumentException(GeminiConstant.MESSAGE_JSON_INVALID.formatted(e.getMessage()), e);
+        }
+    }
+
+    private GeminiLessonPlanResponse parseLessonPlanJsonResponse(String json) throws JsonProcessingException {
+        String cleaned = cleanJsonResponse(json);
+        log.debug(GeminiConstant.LOG_DEBUG_JSON_CLEANED, cleaned);
+
+        if (cleaned.isBlank()) {
+            throw new IllegalArgumentException(GeminiConstant.MESSAGE_JSON_EMPTY);
+        }
+
+        // Parse JSON
+        JsonNode rootNode = objectMapper.readTree(cleaned);
+        
+        // If response is array, take first element
+        if (rootNode.isArray()) {
+            log.warn(GeminiConstant.LOG_WARN_ARRAY_RESPONSE, rootNode.size());
+            if (rootNode.isEmpty()) {
+                throw new IllegalArgumentException(GeminiConstant.MESSAGE_EMPTY_ARRAY);
+            }
+            rootNode = rootNode.get(0);
+        }
+        
+        // Deserialize to DTO
+        return objectMapper.treeToValue(rootNode, GeminiLessonPlanResponse.class);
+    }
+
+    private void validateLessonPlanResponse(GeminiLessonPlanResponse response) {
+        if (response.getTitle() == null || response.getTitle().isBlank()) {
+            throw new IllegalArgumentException("Title không được để trống");
+        }
+        if (response.getObjectives() == null || response.getObjectives().isEmpty()) {
+            throw new IllegalArgumentException("Objectives không được để trống");
+        }
+        if (response.getActivities() == null || response.getActivities().isEmpty()) {
+            throw new IllegalArgumentException("Activities không được để trống");
+        }
     }
 
 }

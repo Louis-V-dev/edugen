@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from 'react';
 import { geminiService } from '../services/geminiService';
-import type { GenerateQuestionRequest, GenerateQuestionResponse } from '../types/gemini';
+import type { GenerateQuestionRequest, GenerateQuestionResponse, GenerateLessonPlanRequest, GenerateLessonPlanResponse } from '../types/gemini';
 
 export const useGemini = () => {
   const [isGenerating, setIsGenerating] = useState(false);
@@ -35,6 +35,36 @@ export const useGemini = () => {
     setLastResponse(null);
   }, []);
 
+  const [isGeneratingLessonPlan, setIsGeneratingLessonPlan] = useState(false);
+  const [lessonPlanError, setLessonPlanError] = useState<string | null>(null);
+  const [lastLessonPlanResponse, setLastLessonPlanResponse] = useState<GenerateLessonPlanResponse | null>(null);
+
+  const generateLessonPlan = useCallback(async (request: GenerateLessonPlanRequest): Promise<GenerateLessonPlanResponse> => {
+    setIsGeneratingLessonPlan(true);
+    setLessonPlanError(null);
+    setLastLessonPlanResponse(null);
+
+    try {
+      const response = await geminiService.generateLessonPlan(request);
+      setLastLessonPlanResponse(response);
+      return response;
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Đã xảy ra lỗi khi generate giáo án';
+      setLessonPlanError(message);
+      throw err;
+    } finally {
+      setIsGeneratingLessonPlan(false);
+    }
+  }, []);
+
+  const clearLessonPlanError = useCallback(() => {
+    setLessonPlanError(null);
+  }, []);
+
+  const clearLessonPlanResponse = useCallback(() => {
+    setLastLessonPlanResponse(null);
+  }, []);
+
   return {
     isGenerating,
     error,
@@ -42,6 +72,13 @@ export const useGemini = () => {
     generateQuestions,
     clearError,
     clearResponse,
+    // Lesson plan generation
+    isGeneratingLessonPlan,
+    lessonPlanError,
+    lastLessonPlanResponse,
+    generateLessonPlan,
+    clearLessonPlanError,
+    clearLessonPlanResponse,
   };
 };
 

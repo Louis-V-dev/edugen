@@ -10,6 +10,7 @@ import fpt.edugen_be.enums.SkillEnums;
 import fpt.edugen_be.enums.ClassEnrollmentStatus;
 import fpt.edugen_be.repository.*;
 import fpt.edugen_be.repository.SettingsRepository;
+import fpt.edugen_be.repository.WalletTransactionRepository;
 import fpt.edugen_be.service.WalletService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -22,6 +23,7 @@ import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.NoResultException;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -58,6 +60,7 @@ public class DataSample implements CommandLineRunner {
     private final PassageRepository passageRepository;
     private final ClassroomRepository classroomRepository;
     private final ClassEnrollmentRepository classEnrollmentRepository;
+    private final WalletTransactionRepository walletTransactionRepository;
     
     @PersistenceContext
     private EntityManager entityManager;
@@ -93,6 +96,7 @@ public class DataSample implements CommandLineRunner {
         addSampleQuestions();
         addSettings();
         addClassrooms();
+        addSampleWalletTransactions();
     }
 
     private void addAccount() {
@@ -2451,6 +2455,89 @@ public class DataSample implements CommandLineRunner {
         }
 
         log.info("Created {} classrooms across grades 6-12", totalClassrooms);
+    }
+
+    private void addSampleWalletTransactions() {
+        if (walletTransactionRepository.count() > 0) {
+            log.info("Wallet transactions already exist, skipping sample data creation");
+            return;
+        }
+
+        // Get sample accounts (students and teachers)
+        List<Account> students = accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.STUDENT.name());
+        List<Account> teachers = accountRepository.findByRoleRoleNameAndIsDeletedFalse(RoleEnum.TEACHER.name());
+        
+        if (students.isEmpty() && teachers.isEmpty()) {
+            log.warn("No accounts found to create wallet transactions");
+            return;
+        }
+
+        List<Account> allAccounts = new ArrayList<>();
+        allAccounts.addAll(students);
+        allAccounts.addAll(teachers);
+
+        if (allAccounts.isEmpty()) {
+            log.warn("No accounts available for wallet transactions");
+            return;
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+        List<WalletTransaction> transactions = new ArrayList<>();
+
+        // Create transactions for the last 2 months (60 days)
+        for (int day = 0; day < 60; day++) {
+            LocalDateTime transactionDate = now.minusDays(day);
+            
+            // Create 3-8 transactions per day
+            int transactionsPerDay = 3 + random.nextInt(6);
+            
+            for (int i = 0; i < transactionsPerDay; i++) {
+                Account account = allAccounts.get(random.nextInt(allAccounts.size()));
+                String transactionType;
+                BigDecimal pointsChange = BigDecimal.ZERO;
+                Integer tokensChange = 0;
+                String description;
+
+                // Random transaction type with weighted probability
+                int typeRandom = random.nextInt(100);
+                if (typeRandom < 60) {
+                    // 60% EARN_POINTS
+                    transactionType = "EARN_POINTS";
+                    pointsChange = BigDecimal.valueOf(10 + random.nextInt(100)); // 10-110 points
+                    description = "Hoàn thành bài tập và nhận điểm thưởng";
+                } else if (typeRandom < 85) {
+                    // 25% EXCHANGE_POINTS
+                    transactionType = "EXCHANGE_POINTS";
+                    pointsChange = BigDecimal.valueOf(-(20 + random.nextInt(80))); // -20 to -100 points
+                    description = "Đổi điểm lấy phần thưởng";
+                } else {
+                    // 15% USE_TOKEN
+                    transactionType = "USE_TOKEN";
+                    tokensChange = -(1 + random.nextInt(5)); // -1 to -5 tokens
+                    description = "Sử dụng token để truy cập nội dung premium";
+                }
+
+                WalletTransaction transaction = WalletTransaction.builder()
+                        .user(account)
+                        .transactionType(transactionType)
+                        .pointsChange(pointsChange)
+                        .tokensChange(tokensChange)
+                        .description(description)
+                        .build();
+                
+                // Set created date manually since BaseEntity uses auditing
+                transaction.setCreatedAt(transactionDate);
+                transaction.setUpdatedAt(transactionDate);
+                transaction.setDeleted(false);
+                transaction.setActive(true);
+
+                transactions.add(transaction);
+            }
+        }
+
+        // Save all transactions
+        walletTransactionRepository.saveAll(transactions);
+        log.info("Created {} wallet transactions for testing revenue report", transactions.size());
     }
 }
 

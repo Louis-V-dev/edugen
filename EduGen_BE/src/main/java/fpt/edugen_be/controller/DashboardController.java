@@ -4,9 +4,14 @@ import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.DashboardConstant;
 import fpt.edugen_be.dto.response.StudentSubmissionResponse;
 import fpt.edugen_be.dto.response.dashboard.DashboardSummaryResponse;
+import fpt.edugen_be.dto.response.dashboard.RevenueReportResponse;
 import fpt.edugen_be.dto.response.dashboard.TimeSeriesChartResponse;
 import fpt.edugen_be.enums.ChartFilterType;
 import fpt.edugen_be.service.DashboardService;
+import fpt.edugen_be.util.ExcelGenerator;
+import org.springframework.core.io.Resource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -29,6 +34,7 @@ import java.util.List;
 public class DashboardController {
 
     private final DashboardService dashboardService;
+    private final ExcelGenerator excelGenerator;
 
     @GetMapping("/summary")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
@@ -199,6 +205,40 @@ public class DashboardController {
     ) {
         List<StudentSubmissionResponse> submissions = dashboardService.getStudentSubmissions(filter, classroomId);
         return ResponseEntity.ok(ApiResponse.success("Lấy danh sách submissions thành công", submissions));
+    }
+
+    @GetMapping("/revenue/report")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @Operation(summary = "Lấy báo cáo doanh thu")
+    public ResponseEntity<ApiResponse<RevenueReportResponse>> getRevenueReport(
+            @Parameter(description = "Ngày bắt đầu (yyyy-MM-dd)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "Ngày kết thúc (yyyy-MM-dd)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        RevenueReportResponse report = dashboardService.getRevenueReport(startDate, endDate);
+        return ResponseEntity.ok(ApiResponse.success("Lấy báo cáo doanh thu thành công", report));
+    }
+
+    @GetMapping("/revenue/report/export")
+    @PreAuthorize("hasAnyRole('ADMIN')")
+    @Operation(summary = "Xuất báo cáo doanh thu ra file Excel")
+    public ResponseEntity<Resource> exportRevenueReport(
+            @Parameter(description = "Ngày bắt đầu (yyyy-MM-dd)", example = "2024-01-01")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
+            @Parameter(description = "Ngày kết thúc (yyyy-MM-dd)", example = "2024-12-31")
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate
+    ) {
+        RevenueReportResponse report = dashboardService.getRevenueReport(startDate, endDate);
+        Resource resource = excelGenerator.generateRevenueReportExcel(report);
+        
+        String filename = String.format("revenue_report_%s_to_%s.xlsx", 
+                report.getStartDate(), report.getEndDate());
+        
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
+                .contentType(MediaType.APPLICATION_OCTET_STREAM)
+                .body(resource);
     }
 }
 

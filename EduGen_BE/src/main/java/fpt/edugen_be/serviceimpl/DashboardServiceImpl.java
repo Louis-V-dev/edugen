@@ -4,6 +4,7 @@ import fpt.edugen_be.constant.DashboardConstant;
 import fpt.edugen_be.dto.response.StudentSubmissionResponse;
 import fpt.edugen_be.dto.response.dashboard.ChartDataPoint;
 import fpt.edugen_be.dto.response.dashboard.DashboardSummaryResponse;
+import fpt.edugen_be.dto.response.dashboard.RevenueReportResponse;
 import fpt.edugen_be.dto.response.dashboard.TimeSeriesChartResponse;
 import fpt.edugen_be.entity.Account;
 import fpt.edugen_be.entity.Classroom;
@@ -41,6 +42,8 @@ import fpt.edugen_be.repository.StudentAnswerRepository;
 import fpt.edugen_be.repository.TopicRepository;
 import fpt.edugen_be.repository.WalletTransactionRepository;
 import fpt.edugen_be.repository.LevelRepository;
+import fpt.edugen_be.entity.WalletTransaction;
+import java.math.BigDecimal;
 import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.service.AccountService;
 import fpt.edugen_be.service.DashboardService;
@@ -58,6 +61,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -714,6 +718,143 @@ public class DashboardServiceImpl implements DashboardService {
             }
             default -> true;
         };
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public RevenueReportResponse getRevenueReport(LocalDate startDate, LocalDate endDate) {
+        // Default to current month if dates not provided
+        if (startDate == null || endDate == null) {
+            LocalDate now = LocalDate.now();
+            startDate = now.withDayOfMonth(1);
+            endDate = now.withDayOfMonth(now.lengthOfMonth());
+        }
+
+        LocalDateTime startDateTime = startDate.atStartOfDay();
+        LocalDateTime endDateTime = endDate.atTime(23, 59, 59);
+
+        // Get all wallet transactions in date range
+        List<WalletTransaction> transactions = walletTransactionRepository.findAll().stream()
+                .filter(t -> !t.isDeleted())
+                .filter(t -> t.getCreatedAt() != null)
+                .filter(t -> !t.getCreatedAt().isBefore(startDateTime) && !t.getCreatedAt().isAfter(endDateTime))
+                .toList();
+
+        // Calculate totals
+        BigDecimal totalRevenue = transactions.stream()
+                .filter(t -> "EARN_POINTS".equals(t.getTransactionType()))
+                .map(WalletTransaction::getPointsChange)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalPointsEarned = transactions.stream()
+                .filter(t -> "EARN_POINTS".equals(t.getTransactionType()))
+                .map(WalletTransaction::getPointsChange)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal totalPointsExchanged = transactions.stream()
+                .filter(t -> "EXCHANGE_POINTS".equals(t.getTransactionType()))
+                .map(WalletTransaction::getPointsChange)
+                .map(BigDecimal::abs) // Make positive for display
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        Integer totalTokensUsed = transactions.stream()
+                .filter(t -> "USE_TOKEN".equals(t.getTransactionType()))
+                .mapToInt(t -> t.getTokensChange() != null ? Math.abs(t.getTokensChange()) : 0)
+                .sum();
+
+        // Build revenue items
+        List<RevenueReportResponse.RevenueItem> items = transactions.stream()
+                .map(t -> {
+                    String userName = t.getUser() != null && t.getUser().getUsername() != null 
+                            ? t.getUser().getUsername() 
+                            : "N/A";
+                    String userEmail = t.getUser() != null && t.getUser().getEmail() != null 
+                            ? t.getUser().getEmail() 
+                            : "N/A";
+                    
+                    return RevenueReportResponse.RevenueItem.builder()
+                            .transactionId(t.getId())
+                            .userName(userName)
+                            .userEmail(userEmail)
+                            .transactionType(t.getTransactionType())
+                            .pointsChange(t.getPointsChange())
+                            .tokensChange(t.getTokensChange())
+                            .description(t.getDescription())
+                            .transactionDate(t.getCreatedAt() != null ? t.getCreatedAt().toLocalDate() : null)
+                            .build();
+                })
+                .sorted((a, b) -> {
+                    if (a.getTransactionDate() == null && b.getTransactionDate() == null) return 0;
+                    if (a.getTransactionDate() == null) return 1;
+                    if (b.getTransactionDate() == null) return -1;
+                    return b.getTransactionDate().compareTo(a.getTransactionDate()); // Descending
+                })
+                .toList();
+
+        // Group by transaction type
+        Map<String, List<WalletTransaction>> byType = transactions.stream()
+                .collect(Collectors.groupingBy(WalletTransaction::getTransactionType));
+
+        List<RevenueReportResponse.RevenueByType> revenueByType = byType.entrySet().stream()
+                .map(entry -> {
+                    List<WalletTransaction> typeTransactions = entry.getValue();
+                    BigDecimal totalPoints = typeTransactions.stream()
+                            .map(WalletTransaction::getPointsChange)
+                            .map(p -> "EXCHANGE_POINTS".equals(entry.getKey()) ? p.abs() : p)
+                            .reduce(BigDecimal.ZERO, BigDecimal::add);
+                    Integer totalTokens = typeTransactions.stream()
+                            .mapToInt(t -> t.getTokensChange() != null ? Math.abs(t.getTokensChange()) : 0)
+                            .sum();
+                    
+                    return RevenueReportResponse.RevenueByType.builder()
+                            .transactionType(entry.getKey())
+                            .count((long) typeTransactions.size())
+                            .totalPoints(totalPoints)
+                            .totalTokens(totalTokens)
+                            .build();
+                })
+                .toList();
+
+        // Group by date
+        Map<LocalDate, List<WalletTransaction>> byDate = transactions.stream()
+                .filter(t -> t.getCreatedAt() != null)
+                .collect(Collectors.groupingBy(t -> t.getCreatedAt().toLocalDate()));
+
+        // Fill in all days in the range, even if there are no transactions
+        List<RevenueReportResponse.RevenueByDate> revenueByDate = new ArrayList<>();
+        LocalDate currentDate = startDate;
+        
+        while (!currentDate.isAfter(endDate)) {
+            List<WalletTransaction> dateTransactions = byDate.getOrDefault(currentDate, Collections.emptyList());
+            BigDecimal totalPoints = dateTransactions.stream()
+                    .map(WalletTransaction::getPointsChange)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            Integer totalTokens = dateTransactions.stream()
+                    .mapToInt(t -> t.getTokensChange() != null ? Math.abs(t.getTokensChange()) : 0)
+                    .sum();
+            
+            revenueByDate.add(RevenueReportResponse.RevenueByDate.builder()
+                    .date(currentDate)
+                    .count((long) dateTransactions.size())
+                    .totalPoints(totalPoints)
+                    .totalTokens(totalTokens)
+                    .build());
+            
+            currentDate = currentDate.plusDays(1);
+        }
+
+        return RevenueReportResponse.builder()
+                .startDate(startDate)
+                .endDate(endDate)
+                .totalRevenue(totalRevenue)
+                .totalPointsEarned(totalPointsEarned)
+                .totalPointsExchanged(totalPointsExchanged)
+                .totalTokensUsed(totalTokensUsed)
+                .totalTransactions((long) transactions.size())
+                .items(items)
+                .revenueByType(revenueByType)
+                .revenueByDate(revenueByDate)
+                .build();
     }
 
 }

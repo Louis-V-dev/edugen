@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Plus, RefreshCcw } from 'lucide-react';
+import { Plus, RefreshCcw, Sparkles } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { LessonPlanFilters } from '../../../components/feature/lesson-plan/LessonPlanFilters';
 import { LessonPlanList } from '../../../components/feature/lesson-plan/LessonPlanList';
 import { LessonPlanFormModal } from '../../../components/feature/lesson-plan/LessonPlanFormModal';
 import { LessonPlanPreviewModal } from '../../../components/feature/lesson-plan/LessonPlanPreviewModal';
+import { GenerateLessonPlanModal } from '../../../components/feature/lesson-plan/GenerateLessonPlanModal';
 import { useLessonPlans } from '../../../hooks/useLessonPlans';
 import { useLessons } from '../../../hooks/useLessons';
 import { useGrades } from '../../../hooks/useGrades';
@@ -49,6 +50,7 @@ export const LessonPlanManagement = () => {
   }, [gradeResponses]);
 
   const [isFormOpen, setIsFormOpen] = useState(false);
+  const [isGenerateModalOpen, setIsGenerateModalOpen] = useState(false);
   const [formMode, setFormMode] = useState<'create' | 'edit'>('create');
   const [editingPlan, setEditingPlan] = useState<LessonPlan | null>(null);
   const [previewPlan, setPreviewPlan] = useState<LessonPlan | null>(null);
@@ -181,6 +183,10 @@ export const LessonPlanManagement = () => {
             <RefreshCcw className="h-4 w-4 mr-1" />
             Làm mới
           </Button>
+          <Button variant="outline" onClick={() => setIsGenerateModalOpen(true)}>
+            <Sparkles className="h-4 w-4 mr-1" />
+            Tạo bằng AI
+          </Button>
           <Button onClick={openCreateModal}>
             <Plus className="h-4 w-4 mr-1" />
             Tạo giáo án
@@ -269,6 +275,21 @@ export const LessonPlanManagement = () => {
         open={Boolean(previewPlan)}
         lessonPlan={previewPlan}
         onClose={() => setPreviewPlan(null)}
+      />
+
+      <GenerateLessonPlanModal
+        isOpen={isGenerateModalOpen}
+        onClose={() => setIsGenerateModalOpen(false)}
+        onSuccess={async (lessonPlanId: string) => {
+          // Refresh the lesson plans list
+          await fetchLessonPlans(currentParams);
+          // Fetch and open the newly created lesson plan details
+          const response = await fetchLessonPlan(lessonPlanId);
+          if (response.success && response.data) {
+            setPreviewPlan(response.data);
+          }
+        }}
+        defaultGradeId={gradeFilter ? Number(gradeFilter) : undefined}
       />
     </div>
   );
