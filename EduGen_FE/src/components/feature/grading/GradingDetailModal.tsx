@@ -5,9 +5,12 @@ import { attemptsService } from '../../../services/attemptsService';
 import { studentAnswerService } from '../../../services/studentAnswerService';
 import { examService } from '../../../services/examService';
 import { examQuestionService } from '../../../services/examQuestionService';
+import { matrixService } from '../../../services/matrixService';
+import { questionService } from '../../../services/questionService';
 import type { AttemptsResponseDto } from '../../../services/attemptsService';
 import type { StudentAnswerResponse } from '../../../services/studentAnswerService';
 import type { ExamResponseDto, ExamQuestionResponseDto } from '../../../types';
+import type { MatrixResponse, MatrixDetailResponse } from '../../../types/matrix';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
 
@@ -40,6 +43,8 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
 }) => {
   const [attempt, setAttempt] = useState<AttemptsResponseDto | null>(null);
   const [exam, setExam] = useState<ExamResponseDto | null>(null);
+  const [matrix, setMatrix] = useState<MatrixResponse | null>(null);
+  const [matrixDetails, setMatrixDetails] = useState<MatrixDetailResponse[]>([]);
   const [gradingItems, setGradingItems] = useState<GradingItem[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -61,6 +66,20 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
       if (attemptData.examId) {
         const examData = await examService.getExamById(attemptData.examId);
         setExam(examData);
+
+        // Load matrix and matrix details if available
+        if (examData.matrix?.id) {
+          try {
+            const matrixData = await matrixService.getMatrix(examData.matrix.id);
+            setMatrix(matrixData);
+            if (matrixData.details && matrixData.details.length > 0) {
+              setMatrixDetails(matrixData.details);
+              console.log('📊 Matrix details loaded:', matrixData.details.length);
+            }
+          } catch (err) {
+            console.warn('⚠️ Could not load matrix details:', err);
+          }
+        }
 
         // Load student answers
         const answers = await studentAnswerService.getAnswersByAttempt(attemptId);
@@ -101,22 +120,149 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
 
         // Build grading items from exam questions
         if (examQuestions.length > 0) {
+          // First, fetch options for questions that don't have them
+          const questionsNeedingOptions = examQuestions.filter(
+            eq => (!eq.options || eq.options.length === 0) && 
+                  eq.questionId && 
+                  (eq.questionType === 'MULTIPLE_CHOICE' || eq.questionType === 'SINGLE_CHOICE')
+          );
+          
+          // Fetch options for questions that need them
+          const optionsMap = new Map<number, any[]>();
+          if (questionsNeedingOptions.length > 0) {
+            console.log(`📥 Fetching options for ${questionsNeedingOptions.length} questions...`);
+            const optionPromises = questionsNeedingOptions.map(async (eq) => {
+              try {
+                const questionResponse = await questionService.getQuestion(eq.questionId!);
+                if (questionResponse.data?.data?.options) {
+                  optionsMap.set(eq.questionId!, questionResponse.data.data.options);
+                  console.log(`✅ Loaded ${questionResponse.data.data.options.length} options for question ${eq.questionId}`);
+                }
+              } catch (err) {
+                console.warn(`⚠️ Could not load options for question ${eq.questionId}:`, err);
+              }
+            });
+            await Promise.allSettled(optionPromises);
+          }
+
+          // Calculate points per question from matrix ONLY
+          // MUST use matrix details, NOT actual exam questions count
+          // If matrix details are not available, we cannot calculate points correctly
+          if (matrixDetails.length === 0) {
+            console.warn('⚠️ WARNING: No matrix details found! Cannot calculate points correctly without matrix.');
+          }
+
           const items: GradingItem[] = examQuestions.map((eq: ExamQuestionResponseDto) => {
-            const answer = answers.find(
-              (a) => a.examQuestionId === eq.id || a.questionId === eq.questionId
-            );
+            // Try to find answer by examQuestionId first (more reliable)
+            let answer = answers.find((a) => a.examQuestionId === eq.id);
             
-            // Debug: Log matching
-            if (eq.questionType === 'MULTIPLE_CHOICE' || eq.questionType === 'SINGLE_CHOICE') {
-              console.log(`🔍 Matching answer for question ${eq.id}:`, {
-                examQuestionId: eq.id,
-                questionId: eq.questionId,
-                foundAnswer: !!answer,
-                answerExamQuestionId: answer?.examQuestionId,
-                answerQuestionId: answer?.questionId,
-                selectedOptionIds: answer?.selectedOptionIds
-              });
+            // If not found by examQuestionId, try by questionId
+            if (!answer && eq.questionId) {
+              answer = answers.find((a) => a.questionId === eq.questionId);
             }
+            
+            // Calculate points from matrix ONLY - MUST NOT use actual exam questions count
+            let questionPoints = 0;
+            
+            // Priority 1: Calculate from matrix with percentage by level (if available)
+            if (matrixDetails.length > 0 && matrix?.percentage) {
+              // Get total score from matrix percentage (REQUIRED - not from exam)
+              const totalScore = matrix.percentage.totalScore || 0;
+              
+              if (totalScore > 0 && eq.levelId) {
+                // Get level percentage from matrix based on level name
+                let levelPercentage = 0;
+                const levelName = eq.levelName?.toLowerCase() || '';
+                
+                if (levelName.includes('nhận biết') || levelName.includes('nhan biet') || levelName.includes('recognition')) {
+                  levelPercentage = matrix.percentage.percentageRecognition || 0;
+                } else if (levelName.includes('thông hiểu') || levelName.includes('thong hieu') || levelName.includes('understanding')) {
+                  levelPercentage = matrix.percentage.percentageUnderstanding || 0;
+                } else if (levelName.includes('vận dụng cao') || levelName.includes('van dung cao') || levelName.includes('high application')) {
+                  levelPercentage = matrix.percentage.percentageHighApplication || 0;
+                } else if (levelName.includes('vận dụng') || levelName.includes('van dung') || levelName.includes('application')) {
+                  levelPercentage = matrix.percentage.percentageApplication || 0;
+                }
+                
+                if (levelPercentage > 0) {
+                  // Count total questions for this level across ALL matrix details with same level (NOT actual questions count!)
+                  const questionsInThisLevel = matrixDetails
+                    .filter(d => d.levelId === eq.levelId)
+                    .reduce((sum, d) => sum + (d.quantity || 0), 0);
+                  
+                  if (questionsInThisLevel > 0) {
+                    // Calculate points for this level: (totalScore * levelPercentage%) / total questions in this level FROM MATRIX
+                    const levelTotalPoints = (totalScore * levelPercentage) / 100;
+                    questionPoints = levelTotalPoints / questionsInThisLevel;
+                    
+                    console.log(`📊 Question ${eq.id} points from matrix level percentage:`, {
+                      levelName: eq.levelName,
+                      levelPercentage: `${levelPercentage}%`,
+                      levelTotalPoints: `${levelTotalPoints} điểm`,
+                      questionsInThisLevel: `${questionsInThisLevel} câu (FROM MATRIX)`,
+                      calculatedPoints: `${questionPoints.toFixed(2)} điểm/câu`,
+                      totalScore: `${totalScore} điểm (FROM MATRIX)`,
+                      formula: `(${totalScore} * ${levelPercentage}%) / ${questionsInThisLevel} = ${questionPoints.toFixed(2)}`
+                    });
+                  }
+                }
+              }
+            }
+            
+            // Priority 2: Calculate from matrix (simple division if no percentage)
+            // MUST use matrix total questions count, NOT actual exam questions count
+            if (questionPoints === 0 && matrixDetails.length > 0) {
+              // Calculate total questions from all matrix details (NOT from examQuestions.length!)
+              const totalQuestionsFromMatrix = matrixDetails.reduce((sum, detail) => sum + (detail.quantity || 0), 0);
+              
+              if (totalQuestionsFromMatrix > 0) {
+                // Use matrix.totalScore from percentage (REQUIRED - not from exam.totalPoints)
+                const totalScore = matrix?.percentage?.totalScore || 0;
+                
+                if (totalScore > 0) {
+                  // Points per question = totalScore FROM MATRIX / total questions FROM MATRIX
+                  questionPoints = totalScore / totalQuestionsFromMatrix;
+                  console.log(`📊 Question ${eq.id} points from matrix (${totalScore} điểm / ${totalQuestionsFromMatrix} câu FROM MATRIX):`, {
+                    totalScore: `${totalScore} (FROM MATRIX)`,
+                    totalQuestions: `${totalQuestionsFromMatrix} (FROM MATRIX, NOT ${examQuestions.length} actual questions)`,
+                    calculatedPoints: questionPoints,
+                    warning: 'Using matrix quantity, NOT actual exam questions count'
+                  });
+                } else {
+                  console.warn(`⚠️ Question ${eq.id}: Cannot calculate points - matrix.percentage.totalScore is missing!`);
+                }
+              } else {
+                console.warn(`⚠️ Question ${eq.id}: Cannot calculate points - totalQuestionsFromMatrix is 0!`);
+              }
+            } else if (matrixDetails.length === 0) {
+              console.warn(`⚠️ Question ${eq.id}: Cannot calculate points - no matrix details available!`);
+            }
+            
+            // NO FALLBACK to actual exam questions count - MUST use matrix only
+            // If still 0, use eq.points as last resort (but warn)
+            if (questionPoints === 0) {
+              questionPoints = eq.points || 0;
+              if (questionPoints === 0) {
+                console.error(`❌ Question ${eq.id}: No points calculated! Matrix-based calculation failed.`);
+              } else {
+                console.warn(`⚠️ Question ${eq.id}: Using eq.points (${questionPoints}) as fallback - matrix calculation failed!`);
+              }
+            }
+            
+            // Debug: Log matching for all questions
+            console.log(`🔍 Matching answer for question ${eq.id} (questionId: ${eq.questionId}):`, {
+              examQuestionId: eq.id,
+              questionId: eq.questionId,
+              foundAnswer: !!answer,
+              answerExamQuestionId: answer?.examQuestionId,
+              answerQuestionId: answer?.questionId,
+              selectedOptionIds: answer?.selectedOptionIds,
+              answerText: answer?.answerText,
+              hasSelectedOptionIds: answer?.selectedOptionIds && answer.selectedOptionIds.length > 0,
+              hasAnswerText: !!answer?.answerText && answer.answerText.trim().length > 0,
+              questionPoints,
+              examRequirementId: eq.examRequirementId
+            });
 
             // For multiple choice, auto-grade if answer exists
             let gradedPoints = 0;
@@ -128,7 +274,7 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
                   gradedPoints = answer.pointsEarned;
                 } else {
                   // Tự động chấm dựa trên isCorrect
-                  gradedPoints = answer.isCorrect ? (eq.points || 0) : 0;
+                  gradedPoints = answer.isCorrect ? questionPoints : 0;
                 }
               } else if (eq.questionType === 'ESSAY') {
                 // For essay, use pointsEarned if available, otherwise 0
@@ -136,23 +282,27 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
               }
             }
 
-            // Ensure options are properly mapped
+            // Ensure options are properly mapped - use fetched options if available
             let options = eq.options || [];
+            if ((!options || options.length === 0) && eq.questionId && optionsMap.has(eq.questionId)) {
+              options = optionsMap.get(eq.questionId) || [];
+            }
             
             // Debug: Log options để kiểm tra
             if (eq.questionType === 'MULTIPLE_CHOICE' || eq.questionType === 'SINGLE_CHOICE') {
               console.log(`Question ${eq.id} (questionId: ${eq.questionId}):`, {
-                hasOptions: !!eq.options,
-                optionsCount: eq.options?.length || 0,
-                options: eq.options,
-                answerSelectedOptionIds: answer?.selectedOptionIds
+                hasOptions: !!options && options.length > 0,
+                optionsCount: options?.length || 0,
+                options: options,
+                answerSelectedOptionIds: answer?.selectedOptionIds,
+                fetchedFromMap: optionsMap.has(eq.questionId || 0)
               });
             }
 
             return {
               examQuestionId: eq.id,
               questionText: eq.questionText,
-              points: eq.points || 0,
+              points: questionPoints, // Use calculated points from matrix
               questionType: eq.questionType,
               studentAnswer: answer,
               gradedPoints,
@@ -228,7 +378,7 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
       await attemptsService.completeAttempt(attemptId, totalScore);
 
       notify.success('Lưu điểm thành công!');
-      
+
       if (onUpdated) {
         onUpdated();
       }
@@ -323,7 +473,8 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
                     Không có câu hỏi nào trong đề thi này.
                   </div>
                 ) : (
-                  gradingItems.map((item, index) => {
+                  <div className="space-y-4">
+                    {gradingItems.map((item, index) => {
                     const isEssay = item.questionType === 'ESSAY';
                     const isMultipleChoice = item.questionType === 'MULTIPLE_CHOICE';
                     const hasAnswer = !!item.studentAnswer;
@@ -374,61 +525,77 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
                                       <div className="text-sm font-medium text-gray-700 mb-2">
                                         Câu trả lời của học sinh:
                                       </div>
-                                      {item.studentAnswer?.selectedOptionIds && item.studentAnswer.selectedOptionIds.length > 0 ? (
-                                        <>
-                                          {item.options && item.options.length > 0 ? (
-                                            <div className="space-y-2">
-                                              {item.options.map((option) => {
-                                                const isSelected = item.studentAnswer?.selectedOptionIds?.includes(option.optionId) || false;
-                                                const isCorrect = option.isCorrect || false;
-                                                
-                                                return (
-                                                  <div
-                                                    key={option.optionId}
-                                                    className={`flex items-start gap-2 p-2 rounded text-sm border ${
-                                                      isSelected && isCorrect
-                                                        ? 'bg-green-50 border-green-300'
-                                                        : isSelected && !isCorrect
-                                                        ? 'bg-red-50 border-red-300'
-                                                        : isCorrect
-                                                        ? 'bg-blue-50 border-blue-200'
-                                                        : 'bg-white border-gray-200'
-                                                    }`}
-                                                  >
-                                                    {isSelected ? (
-                                                      <CheckCircle2 className={`h-4 w-4 mt-0.5 flex-shrink-0 ${
-                                                        isCorrect ? 'text-green-600' : 'text-red-600'
-                                                      }`} />
-                                                    ) : (
-                                                      <div className="h-4 w-4 mt-0.5 flex-shrink-0 rounded-full border-2 border-gray-300" />
-                                                    )}
-                                                    <div className="flex-1">
-                                                      <span className={isSelected ? 'font-medium' : ''}>
-                                                        {option.optionText}
-                                                      </span>
-                                                      {isCorrect && (
-                                                        <span className="ml-2 text-xs text-blue-600">(Đáp án đúng)</span>
-                                                      )}
-                                                      {isSelected && !isCorrect && (
-                                                        <span className="ml-2 text-xs text-red-600">(Sai)</span>
-                                                      )}
-                                                    </div>
-                                                  </div>
-                                                );
-                                              })}
-                                            </div>
-                                          ) : (
-                                            <div className="space-y-2">
-                                              <div className="text-sm text-orange-600 bg-orange-50 border border-orange-200 rounded p-2">
-                                                ⚠️ Không thể tải danh sách phương án. Đã chọn các phương án ID: {item.studentAnswer.selectedOptionIds.join(', ')}
-                                              </div>
-                                              {item.studentAnswer.selectedOptionIds.map((optionId) => (
-                                                <div key={optionId} className="text-sm text-gray-600 bg-white border border-gray-200 rounded p-2">
-                                                  Phương án ID: {optionId}
+                                      {/* Always show options if available, even if no answer selected */}
+                                      {item.options && item.options.length > 0 ? (
+                                        <div className="space-y-2">
+                                          {item.options.map((option) => {
+                                            // Ensure both are numbers for proper comparison
+                                            const optionId = typeof option.optionId === 'number' ? option.optionId : Number(option.optionId);
+                                            const selectedIds = item.studentAnswer?.selectedOptionIds?.map(id => 
+                                              typeof id === 'number' ? id : Number(id)
+                                            ) || [];
+                                            const isSelected = selectedIds.includes(optionId);
+                                            const isCorrect = option.isCorrect || false;
+                                            
+                                            // Debug log for matching
+                                            if (import.meta.env.DEV) {
+                                              console.log(`Option ${optionId}:`, {
+                                                optionId,
+                                                selectedIds,
+                                                isSelected,
+                                                isCorrect,
+                                                optionText: option.optionText
+                                              });
+                                            }
+                                            
+                                            return (
+                                              <div
+                                                key={option.optionId}
+                                                className={`flex items-start gap-2 p-2 rounded text-sm border ${
+                                                  isSelected && isCorrect
+                                                    ? 'bg-green-50 border-green-300'
+                                                    : isSelected && !isCorrect
+                                                    ? 'bg-red-50 border-red-300'
+                                                    : isCorrect
+                                                    ? 'bg-blue-50 border-blue-200'
+                                                    : 'bg-white border-gray-200'
+                                                }`}
+                                              >
+                                                {isSelected ? (
+                                                  <CheckCircle2 className={`h-4 w-4 mt-0.5 flex-shrink-0 ${
+                                                    isCorrect ? 'text-green-600' : 'text-red-600'
+                                                  }`} />
+                                                ) : (
+                                                  <div className="h-4 w-4 mt-0.5 flex-shrink-0 rounded-full border-2 border-gray-300" />
+                                                )}
+                                                <div className="flex-1">
+                                                  <span className={isSelected ? 'font-medium' : ''}>
+                                                    {option.optionText}
+                                                  </span>
+                                                  {isCorrect && (
+                                                    <span className="ml-2 text-xs text-blue-600">(Đáp án đúng)</span>
+                                                  )}
+                                                  {isSelected && !isCorrect && (
+                                                    <span className="ml-2 text-xs text-red-600">(Sai)</span>
+                                                  )}
                                                 </div>
-                                              ))}
+                                              </div>
+                                            );
+                                          })}
+                                        </div>
+                                      ) : item.studentAnswer?.selectedOptionIds && item.studentAnswer.selectedOptionIds.length > 0 ? (
+                                        <>
+                                          {/* Fallback: Show option IDs if options not loaded */}
+                                          <div className="space-y-2">
+                                            <div className="text-sm text-orange-600 bg-orange-50 border border-orange-200 rounded p-2">
+                                              ⚠️ Không thể tải danh sách phương án. Đã chọn các phương án ID: {item.studentAnswer.selectedOptionIds.join(', ')}
                                             </div>
-                                          )}
+                                            {item.studentAnswer.selectedOptionIds.map((optionId) => (
+                                              <div key={optionId} className="text-sm text-gray-600 bg-white border border-gray-200 rounded p-2">
+                                                Phương án ID: {optionId}
+                                              </div>
+                                            ))}
+                                          </div>
                                         </>
                                       ) : (
                                         <div className="text-sm text-gray-400 bg-white border border-gray-200 rounded p-2">
@@ -478,33 +645,34 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
                                       Điểm chấm <span className="text-gray-500 font-normal">(tối đa: {item.points} điểm)</span>
                                     </label>
                                     <div className="flex items-center gap-3">
-                                      <Input
-                                        type="number"
-                                        min={0}
-                                        max={item.points}
-                                        step={0.1}
+                                    <Input
+                                      type="number"
+                                      min={0}
+                                      max={item.points}
+                                      step={0.1}
                                         value={item.gradedPoints ?? 0}
                                         onChange={(e) => {
                                           const value = parseFloat(e.target.value);
                                           if (!isNaN(value)) {
-                                            handleUpdateGrading(
-                                              item.examQuestionId,
+                                        handleUpdateGrading(
+                                          item.examQuestionId,
                                               Math.max(0, Math.min(value, item.points))
                                             );
-                                          }
+                                      }
                                         }}
-                                        className="w-32"
+                                      className="w-32"
                                         placeholder="0"
+                                        disabled={isMultipleChoice} // Disable for multiple choice (auto-graded)
                                       />
                                       <span className="text-sm text-gray-500">
                                         / {item.points} điểm
-                                      </span>
+                                        </span>
                                       {item.gradedPoints !== undefined && item.gradedPoints > item.points && (
                                         <span className="text-xs text-red-600">
                                           Vượt quá điểm tối đa!
                                         </span>
                                       )}
-                                    </div>
+                                      </div>
                                     {item.gradedPoints !== undefined && item.gradedPoints < 0 && (
                                       <p className="mt-1 text-xs text-red-600">Điểm không thể âm</p>
                                     )}
@@ -521,10 +689,8 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
                         </div>
                       </div>
                     );
-                  })
-                )}
+                    })}
               </div>
-            </>
           )}
         </div>
 
@@ -545,6 +711,9 @@ export const GradingDetailModal: React.FC<GradingDetailModalProps> = ({
               </Button>
             </div>
           </div>
+          </div>
+          </>
+          )}
         </div>
       </div>
     </div>

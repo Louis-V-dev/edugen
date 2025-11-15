@@ -24,6 +24,7 @@ import fpt.edugen_be.repository.ClassroomRepository;
 import fpt.edugen_be.repository.QuestionRepository;
 import fpt.edugen_be.repository.CurriculumSemesterRepository;
 import fpt.edugen_be.repository.ExamRepository;
+import fpt.edugen_be.repository.ExamQuestionRepository;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LessonPlanRepository;
 import fpt.edugen_be.repository.LessonRepository;
@@ -63,6 +64,7 @@ public class ExamServiceImpl implements ExamService {
     private final ClassroomRepository classroomRepository;
     private final PasswordEncoder passwordEncoder;
     private final ExamQuestionService examQuestionService;
+    private final ExamQuestionRepository examQuestionRepository;
     private final QuestionRepository questionRepository;
 
     private static final int DEFAULT_DURATION_MINUTES = 45;
@@ -541,11 +543,34 @@ public class ExamServiceImpl implements ExamService {
             return;
         }
 
+        log.info("🔨 createExamQuestionsFromSelections: Processing {} topic selections for examId: {}", 
+                topicSelections.size(), exam.getId());
+
+        // Track already processed questionIds to avoid duplicates
+        java.util.Set<Long> processedQuestionIds = new java.util.HashSet<>();
+        
+        // Load existing ExamQuestions from DB to check duplicates in memory (important for same transaction)
+        // This prevents creating duplicates when DB check doesn't see uncommitted data
+        List<ExamQuestion> existingExamQuestions = examQuestionRepository.findByExamIdAndIsDeletedFalse(exam.getId());
+        java.util.Set<Long> existingQuestionIds = existingExamQuestions.stream()
+                .map(eq -> eq.getQuestion() != null ? eq.getQuestion().getQuestionId() : null)
+                .filter(Objects::nonNull)
+                .collect(Collectors.toSet());
+        
+        log.info("  📊 Found {} existing ExamQuestions in DB for examId: {}", existingQuestionIds.size(), exam.getId());
+
         // Process each topic selection
+        int selectionIndex = 0;
         for (ExamTopicSelectionRequest selection : topicSelections) {
+            selectionIndex++;
             if (selection == null || selection.getSelectedQuestionIds() == null || selection.getSelectedQuestionIds().isEmpty()) {
+                log.info("  ⚠️ Selection {}: Skipping (no questions selected)", selectionIndex);
                 continue;
             }
+
+            log.info("  📋 Selection {}: TopicId={}, SkillId={}, LessonId={}, Questions={}", 
+                    selectionIndex, selection.getTopicId(), selection.getSkillId(), 
+                    selection.getLessonId(), selection.getSelectedQuestionIds().size());
 
             // Find matching requirements for this topic and skill
             List<ExamRequirement> matchingRequirements = exam.getRequirements().stream()
@@ -557,14 +582,43 @@ public class ExamServiceImpl implements ExamService {
                     .toList();
 
             if (matchingRequirements.isEmpty()) {
-                log.warn("No matching requirement found for topicId: {}, skillId: {}", 
+                log.warn("    ❌ No matching requirement found for topicId: {}, skillId: {}", 
                         selection.getTopicId(), selection.getSkillId());
                 continue;
             }
 
-            // Create ExamQuestion for each selected question
-            for (Long questionId : selection.getSelectedQuestionIds()) {
+            log.info("    ✅ Found {} matching requirements", matchingRequirements.size());
+
+            // Create ExamQuestion for each selected question (deduplicate within selection)
+            java.util.Set<Long> uniqueQuestionIds = new java.util.LinkedHashSet<>(selection.getSelectedQuestionIds());
+            int duplicatesInSelection = selection.getSelectedQuestionIds().size() - uniqueQuestionIds.size();
+            if (duplicatesInSelection > 0) {
+                log.warn("    ⚠️ Found {} duplicates within this selection!", duplicatesInSelection);
+            }
+            
+            log.info("    📌 Processing {} unique questions (original: {})", 
+                    uniqueQuestionIds.size(), selection.getSelectedQuestionIds().size());
+
+            int questionIndex = 0;
+            for (Long questionId : uniqueQuestionIds) {
+                questionIndex++;
                 if (questionId == null) {
+                    log.warn("      ⚠️ Question {}: NULL questionId, skipping", questionIndex);
+                    continue;
+                }
+
+                // Skip if this questionId has already been processed in this method call
+                if (processedQuestionIds.contains(questionId)) {
+                    log.warn("      ⚠️ Question {} (ID={}): DUPLICATE ACROSS SELECTIONS (in-memory), skipping", 
+                            questionIndex, questionId);
+                    continue;
+                }
+                
+                // Skip if this questionId already exists in DB (check in memory to handle same transaction)
+                if (existingQuestionIds.contains(questionId)) {
+                    processedQuestionIds.add(questionId);
+                    log.warn("      ⚠️ Question {} (ID={}): Already exists in DB, skipping", 
+                            questionIndex, questionId);
                     continue;
                 }
 
@@ -587,13 +641,37 @@ public class ExamServiceImpl implements ExamService {
                             .build();
 
                     examQuestionService.create(examQuestionRequest);
-                    log.info("Created ExamQuestion for questionId: {} in examId: {}", questionId, exam.getId());
+                    processedQuestionIds.add(questionId); // Mark as processed
+                    existingQuestionIds.add(questionId); // Also add to existing set to prevent duplicates in same transaction
+                    log.info("      ✅ Question {} (ID={}): Successfully created ExamQuestion", 
+                            questionIndex, questionId);
                 } catch (Exception e) {
-                    log.error("Failed to create ExamQuestion for questionId: {} in examId: {}", 
-                            questionId, exam.getId(), e);
+                    // If it's a duplicate error, mark as processed anyway to avoid retrying
+                    if (e.getMessage() != null && e.getMessage().contains("đã tồn tại")) {
+                        processedQuestionIds.add(questionId);
+                        existingQuestionIds.add(questionId);
+                        log.warn("      ⚠️ Question {} (ID={}): Already exists in DB, skipping", 
+                                questionIndex, questionId);
+                    } else {
+                        log.error("      ❌ Question {} (ID={}): Failed to create - {}", 
+                                questionIndex, questionId, e.getMessage());
+                    }
                     // Continue with other questions even if one fails
                 }
             }
+        }
+        
+        log.info("📦 Finished processing: {} unique questions created/processed across {} selections", 
+                processedQuestionIds.size(), topicSelections.size());
+        
+        // Verify final count - reload exam to get actual count from DB
+        examRepository.flush(); // Ensure all ExamQuestions are flushed to DB
+        long finalCount = examQuestionRepository.countByExamIdAndIsDeletedFalse(exam.getId());
+        log.info("  ✅ Final verification: {} ExamQuestions in DB for examId: {}", finalCount, exam.getId());
+        
+        if (finalCount != processedQuestionIds.size()) {
+            log.warn("  ⚠️ WARNING: Expected {} ExamQuestions but found {} in DB! Possible duplicates detected.", 
+                    processedQuestionIds.size(), finalCount);
         }
     }
 

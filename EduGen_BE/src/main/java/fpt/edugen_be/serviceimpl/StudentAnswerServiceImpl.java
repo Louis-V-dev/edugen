@@ -230,6 +230,16 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
     }
 
     @Override
+    public List<StudentAnswerResponse> getAnswersByAttemptId(Long attemptId) {
+        List<StudentAnswer> answers = studentAnswerRepository
+                .findByAttemptIdAndIsDeletedFalse(attemptId);
+
+        return answers.stream()
+                .map(this::toResponse)
+                .collect(Collectors.toList());
+    }
+
+    @Override
     public List<StudentAnswerResponse> getAnswers(Long studentId, Long examId, String sessionId) {
         List<StudentAnswer> answers = studentAnswerRepository
                 .findByStudent_IdWithFilters(studentId, examId, sessionId);

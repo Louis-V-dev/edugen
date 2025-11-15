@@ -135,6 +135,8 @@ public class StudentAnswerController {
     /**
      * Lấy tất cả câu trả lời của học sinh cho một attempt
      * GET /api/student-answers/attempt/{attemptId}
+     * - STUDENT: chỉ lấy answers của chính mình
+     * - ADMIN/TEACHER: lấy tất cả answers của attempt (để chấm điểm)
      */
     @GetMapping("/attempt/{attemptId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
@@ -143,8 +145,19 @@ public class StudentAnswerController {
             @PathVariable Long attemptId,
             Authentication authentication) {
         
-        Long studentId = getCurrentUserId(authentication);
-        List<StudentAnswerResponse> responses = studentAnswerService.getAnswersByAttempt(studentId, attemptId);
+        // Check if user is ADMIN or TEACHER - they can see all answers for grading
+        boolean isAdminOrTeacher = authentication.getAuthorities().stream()
+                .anyMatch(a -> a.getAuthority().equals("ROLE_ADMIN") || a.getAuthority().equals("ROLE_TEACHER"));
+        
+        List<StudentAnswerResponse> responses;
+        if (isAdminOrTeacher) {
+            // For ADMIN/TEACHER: get all answers for this attempt (for grading)
+            responses = studentAnswerService.getAnswersByAttemptId(attemptId);
+        } else {
+            // For STUDENT: only get their own answers
+            Long studentId = getCurrentUserId(authentication);
+            responses = studentAnswerService.getAnswersByAttempt(studentId, attemptId);
+        }
         
         return ResponseEntity.ok(ApiResponse.<List<StudentAnswerResponse>>builder()
                 .success(true)

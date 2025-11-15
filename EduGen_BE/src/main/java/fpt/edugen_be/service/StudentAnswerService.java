@@ -40,6 +40,13 @@ public interface StudentAnswerService {
     List<StudentAnswerResponse> getAnswersByAttempt(Long studentId, Long attemptId);
     
     /**
+     * Lấy tất cả câu trả lời của một attempt (dành cho ADMIN/TEACHER để chấm điểm)
+     * @param attemptId ID của attempt
+     * @return Danh sách câu trả lời
+     */
+    List<StudentAnswerResponse> getAnswersByAttemptId(Long attemptId);
+    
+    /**
      * Lấy tất cả câu trả lời của học sinh (có thể filter)
      */
     List<StudentAnswerResponse> getAnswers(Long studentId, Long examId, String sessionId);

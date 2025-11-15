@@ -105,6 +105,10 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
 
         validateQuestionMatchesRequirement(question, requirement, request.getLessonId());
 
+        // Flush before checking duplicate to ensure all pending saves are committed to DB
+        // This prevents duplicate saves in the same transaction
+        examQuestionRepository.flush();
+        
         if (examQuestionRepository.existsByExamIdAndQuestion_QuestionIdAndIsDeletedFalse(exam.getId(), question.getQuestionId())) {
             throw new IllegalStateException("Câu hỏi đã tồn tại trong đề thi này");
         }
@@ -138,16 +142,15 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         examQuestion.setDeleted(false);
         examQuestion.setActive(true);
 
-        // Update bidirectional relationships
-        if (exam.getExamQuestions() == null) {
-            exam.setExamQuestions(new java.util.ArrayList<>());
-        }
-        exam.getExamQuestions().add(examQuestion);
-
-        if (requirement.getExamQuestions() == null) {
-            requirement.setExamQuestions(new java.util.ArrayList<>());
-        }
-        requirement.getExamQuestions().add(examQuestion);
+        // NOTE: DO NOT add examQuestion to exam.getExamQuestions() here!
+        // This causes duplicate saves due to cascade = CascadeType.ALL on Exam.examQuestions
+        // The bidirectional relationship is already set via examQuestion.setExam(exam)
+        // Saving examQuestion separately is sufficient and prevents cascade duplicate saves
+        
+        // NOTE: DO NOT add examQuestion to requirement.getExamQuestions() here!
+        // This causes duplicate saves due to cascade = CascadeType.ALL on ExamRequirement.examQuestions
+        // The bidirectional relationship is already set via examQuestion.setRequirement(requirement)
+        // Saving examQuestion separately is sufficient and prevents cascade duplicate saves
         
         // Add lesson to requirement.lessons if lessonId is provided
         if (request.getLessonId() != null) {
@@ -170,8 +173,12 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
         }
 
         // Save requirement to persist currentQuantity, fulfilled, and lessons changes
+        // NOTE: This is done BEFORE saving ExamQuestion to avoid cascade save duplicate
         examRequirementRepository.save(requirement);
         
+        // Save ExamQuestion separately (NOT via cascade from Exam or Requirement)
+        // This prevents duplicate saves when Exam or Requirement is saved later in the same transaction
+        // The bidirectional relationship (examQuestion.exam and examQuestion.requirement) is already set
         ExamQuestion savedExamQuestion = examQuestionRepository.save(examQuestion);
         updateExamActivation(exam);
         return toResponse(savedExamQuestion);

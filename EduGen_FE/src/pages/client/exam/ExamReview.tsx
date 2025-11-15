@@ -146,41 +146,42 @@ export const ExamReview: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      // Step 1: Save all answers with isDraft = false (final submission)
+      // Step 1: Save ALL questions with isDraft = false (final submission)
+      // Lưu toàn bộ câu hỏi, kể cả những câu chưa trả lời
       console.log('💾 Saving all answers as final submission...');
-      const savePromises = Object.entries(answers).map(async ([examQuestionIdStr, answerValue]) => {
-        const examQuestionId = Number(examQuestionIdStr);
-        const question = questions.find(q => q.id === examQuestionId);
-        
-        if (!question) {
-          console.warn(`Question not found for examQuestionId: ${examQuestionId}`);
-          return;
-        }
+      const savePromises = questions.map(async (question) => {
+        const examQuestionId = question.id;
+        const answerValue = answers[examQuestionId]; // Có thể undefined nếu chưa trả lời
 
         // Prepare answer data
         let selectedOptionIds: number[] = [];
         let answerText: string | undefined = undefined;
 
         if (question.questionType === 'ESSAY') {
+          // For essay questions, use answerText if available
           answerText = typeof answerValue === 'string' ? answerValue : '';
         } else {
           // For multiple choice, map option values (A, B, C, D) to actual optionIds
-          if (Array.isArray(answerValue)) {
-            selectedOptionIds = answerValue
-              .map(val => {
-                const option = question.options?.find(opt => opt.value === val);
-                return option?.optionId;
-              })
-              .filter((id): id is number => id !== undefined && id !== null);
-          } else if (typeof answerValue === 'string') {
-            const option = question.options?.find(opt => opt.value === answerValue);
-            if (option?.optionId) {
-              selectedOptionIds = [option.optionId];
+          if (answerValue) {
+            if (Array.isArray(answerValue)) {
+              selectedOptionIds = answerValue
+                .map(val => {
+                  const option = question.options?.find(opt => opt.value === val);
+                  return option?.optionId;
+                })
+                .filter((id): id is number => id !== undefined && id !== null);
+            } else if (typeof answerValue === 'string') {
+              const option = question.options?.find(opt => opt.value === answerValue);
+              if (option?.optionId) {
+                selectedOptionIds = [option.optionId];
+              }
             }
           }
+          // If no answer, selectedOptionIds remains empty array
         }
 
         // Save answer with isDraft = false (final submission)
+        // Lưu cả những câu chưa trả lời (selectedOptionIds = [], answerText = '')
         const saveData = {
           examQuestionId: examQuestionId,
           questionId: question.questionId || null, // Use questionId from QuestionData
@@ -188,15 +189,21 @@ export const ExamReview: React.FC = () => {
           attemptId: attemptId,
           sessionId: `exam-${examId}-attempt-${attemptId}`,
           selectedOptionIds: selectedOptionIds.length > 0 ? selectedOptionIds : undefined,
-          answerText: answerText,
+          answerText: answerText && answerText.trim().length > 0 ? answerText : undefined,
           isDraft: false, // Mark as final submission
         };
 
-        await studentAnswerService.saveAnswer(saveData);
+        try {
+          await studentAnswerService.saveAnswer(saveData);
+          console.log(`✅ Saved answer for question ${examQuestionId}`);
+        } catch (error) {
+          console.error(`❌ Failed to save answer for question ${examQuestionId}:`, error);
+          // Continue with other questions even if one fails
+        }
       });
 
       await Promise.allSettled(savePromises);
-      console.log('✅ All answers saved as final submission');
+      console.log(`✅ All ${questions.length} answers saved as final submission`);
 
       // Step 2: Complete the attempt (mark as COMPLETED)
       console.log('📤 Completing attempt...');

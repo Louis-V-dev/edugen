@@ -2102,22 +2102,38 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   const topicSelectionPayload: ExamTopicSelectionRequest[] = useMemo(() => {
     const payload: ExamTopicSelectionRequest[] = [];
     
+    console.log('🔨 Building topicSelectionPayload from skillSelections:', Object.keys(skillSelections).length, 'skills');
+    
     Object.values(skillSelections).forEach((selection) => {
-      if (!selection.lessonId) return; // Skip if no lesson selected
+      if (!selection.lessonId) {
+        console.log('⚠️ Skipping selection without lessonId:', selection.skillId);
+        return; // Skip if no lesson selected
+      }
       
       // Collect all topics for this skill
       const skillGroup = skillGroups.find(sg => sg.skillId === selection.skillId);
-      if (!skillGroup) return;
+      if (!skillGroup) {
+        console.log('⚠️ No skillGroup found for skillId:', selection.skillId);
+        return;
+      }
       
       // If selectedTopics is empty, use all topics from skillGroup
       const topicsToUse = selection.selectedTopics.length > 0
         ? selection.selectedTopics
         : skillGroup.topics.map(t => t.topicId);
       
+      console.log(`📋 Skill ${selection.skillId}: Processing ${topicsToUse.length} topics`);
+      
       topicsToUse.forEach((topicId) => {
-        // Check if this topic already exists in payload
-        let topicEntry = payload.find(p => p.topicId === topicId);
-        if (!topicEntry) {
+        // Check if this topic already exists in payload (match by topicId AND skillId AND lessonId)
+        let topicEntry = payload.find(p => 
+          p.topicId === topicId && 
+          p.skillId === selection.skillId && 
+          p.lessonId === selection.lessonId
+        );
+        
+        const isNewEntry = !topicEntry;
+        if (isNewEntry) {
           topicEntry = {
             topicId,
             lessonId: selection.lessonId,
@@ -2129,16 +2145,36 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
           payload.push(topicEntry);
         }
         
-        // Merge selectedQuestionIds from all matrix details
+        // Collect all questionIds from all matrix details and deduplicate using Set
+        const questionIdSet = new Set<number>(topicEntry.selectedQuestionIds || []);
+        const beforeCount = questionIdSet.size;
+        
         Object.entries(selection.selectedQuestions).forEach(([matrixDetailId, questionIds]) => {
-          if (questionIds && questionIds.length > 0) {
-            topicEntry.selectedQuestionIds = [
-              ...(topicEntry.selectedQuestionIds || []),
-              ...questionIds,
-            ];
+          if (questionIds && Array.isArray(questionIds) && questionIds.length > 0) {
+            console.log(`  📌 MatrixDetail ${matrixDetailId}: ${questionIds.length} questions`);
+            questionIds.forEach((questionId) => {
+              if (questionId != null && typeof questionId === 'number') {
+                const sizeBefore = questionIdSet.size;
+                questionIdSet.add(questionId);
+                if (questionIdSet.size === sizeBefore) {
+                  console.log(`    ⚠️ DUPLICATE detected: questionId ${questionId}`);
+                }
+              }
+            });
           }
         });
+        
+        const afterCount = questionIdSet.size;
+        // Convert Set back to array (automatically deduplicated)
+        topicEntry.selectedQuestionIds = Array.from(questionIdSet);
+        
+        console.log(`  ✅ Topic ${topicId} (${isNewEntry ? 'NEW' : 'EXISTING'}): ${beforeCount} -> ${afterCount} unique questions`);
       });
+    });
+    
+    console.log('📦 Final payload:', payload.length, 'entries');
+    payload.forEach((entry, idx) => {
+      console.log(`  Entry ${idx + 1}: Topic ${entry.topicId}, Skill ${entry.skillId}, Lesson ${entry.lessonId}, Questions: ${entry.selectedQuestionIds?.length || 0}`);
     });
     
     return payload;
