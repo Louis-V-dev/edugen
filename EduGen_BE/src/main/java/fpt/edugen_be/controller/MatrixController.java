@@ -103,6 +103,18 @@ public class MatrixController {
                 .build());
     }
 
+    @GetMapping("/creator/{creatorId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Lấy danh sách ma trận đề theo ID người tạo")
+    public ResponseEntity<ApiResponse<List<MatrixResponse>>> getMatricesByCreatorId(@PathVariable Long creatorId) {
+        List<MatrixResponse> matrices = matrixService.getByCreatorId(creatorId);
+        return ResponseEntity.ok(ApiResponse.<List<MatrixResponse>>builder()
+                .success(true)
+                .message("Lấy danh sách ma trận đề theo người tạo thành công")
+                .data(matrices)
+                .build());
+    }
+
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tạo mới ma trận đề")

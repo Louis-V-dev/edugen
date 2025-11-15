@@ -43,6 +43,32 @@ export const useMatrices = () => {
     }
   }, []);
 
+  const fetchMatricesByCreatorId = useCallback(async (creatorId: number) => {
+    setIsLoading(true);
+    setError(null);
+    try {
+      const data = await matrixService.getMatricesByCreatorId(creatorId);
+      setMatrices(data || []);
+      // Create a simple pageData for compatibility
+      setPageData({
+        data: data || [],
+        page: 0,
+        size: data?.length || 0,
+        totalElements: data?.length || 0,
+        totalPages: 1,
+        last: true,
+      });
+    } catch (err) {
+      console.error('Error fetching matrices by creator ID:', err);
+      const message = err instanceof Error ? err.message : 'Không thể tải danh sách ma trận';
+      setError(message);
+      setMatrices([]);
+      setPageData(null);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
   const fetchMatrix = useCallback(async (id: number): Promise<MatrixResponse | null> => {
     try {
       const data = await matrixService.getMatrix(id);
@@ -133,6 +159,7 @@ export const useMatrices = () => {
     error,
     fetchMatrices,
     searchMatrices,
+    fetchMatricesByCreatorId,
     fetchMatrix,
     createMatrix,
     updateMatrix,

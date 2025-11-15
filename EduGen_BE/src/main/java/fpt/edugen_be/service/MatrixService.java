@@ -31,4 +31,9 @@ public interface MatrixService {
      * Dùng để hiển thị ma trận giống hình mẫu
      */
     MatrixTableResponse getMatrixTable(Long matrixId);
+
+    /**
+     * Lấy danh sách ma trận theo ID người tạo
+     */
+    List<MatrixResponse> getByCreatorId(Long creatorId);
 }
