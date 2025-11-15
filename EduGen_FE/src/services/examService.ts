@@ -40,6 +40,22 @@ export const examService = {
     return response.data;
   },
 
+  update: async (examId: number, payload: ExamRequest): Promise<ExamResponseDto> => {
+    const response = await apiClient.put<ExamResponseDto>(`/${EXAMS}/${examId}`, payload);
+    if (response.status >= 400) {
+      const errorMessage =
+        typeof response.data === 'object' && response.data !== null && 'message' in response.data
+          ? // @ts-expect-error runtime guard
+            response.data.message
+          : response.statusText || `HTTP ${response.status}`;
+      throw new Error(errorMessage);
+    }
+    if (!response.data) {
+      throw new Error('Không thể cập nhật đề thi');
+    }
+    return response.data;
+  },
+
   // Export functions
   exportToDoc: async (examId: number): Promise<void> => {
     const response = await apiClient.get(`/${EXAMS}/${examId}/export/doc`, {
