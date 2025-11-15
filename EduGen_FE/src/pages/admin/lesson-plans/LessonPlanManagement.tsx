@@ -280,8 +280,14 @@ export const LessonPlanManagement = () => {
       <GenerateLessonPlanModal
         isOpen={isGenerateModalOpen}
         onClose={() => setIsGenerateModalOpen(false)}
-        onSuccess={async () => {
+        onSuccess={async (lessonPlanId: string) => {
+          // Refresh the lesson plans list
           await fetchLessonPlans(currentParams);
+          // Fetch and open the newly created lesson plan details
+          const response = await fetchLessonPlan(lessonPlanId);
+          if (response.success && response.data) {
+            setPreviewPlan(response.data);
+          }
         }}
         defaultGradeId={gradeFilter ? Number(gradeFilter) : undefined}
       />

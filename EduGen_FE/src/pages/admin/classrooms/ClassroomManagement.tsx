@@ -7,6 +7,8 @@ import {
   useTeacherClassrooms,
 } from '../../../hooks/useClassrooms';
 import { useGrades } from '../../../hooks/useGrades';
+import { useTeachers } from '../../../hooks/useAccounts';
+import { useAuthStore } from '../../../store/useAuthStore';
 import type {
   ClassroomCreateRequest,
   ClassroomResponse,
@@ -19,6 +21,7 @@ interface ClassroomFormState {
   password: string;
   maxStudents: string;
   gradeId: string;
+  teacherId: string;
 }
 
 const defaultFormState: ClassroomFormState = {
@@ -26,6 +29,7 @@ const defaultFormState: ClassroomFormState = {
   password: '',
   maxStudents: '',
   gradeId: '',
+  teacherId: '',
 };
 
 export const ClassroomManagement = () => {
@@ -45,6 +49,9 @@ export const ClassroomManagement = () => {
     clearError,
   } = useTeacherClassrooms();
   const { grades, fetchGrades, isLoading: gradesLoading } = useGrades();
+  const { teachers, fetchTeachers, isLoading: teachersLoading } = useTeachers();
+  const userRole = useAuthStore((state) => state.user?.role);
+  const isAdmin = userRole === 'ADMIN';
 
   const [formState, setFormState] = useState<ClassroomFormState>(defaultFormState);
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -57,7 +64,10 @@ export const ClassroomManagement = () => {
   useEffect(() => {
     fetchClassrooms().catch((err) => console.error('Failed to load classrooms on mount', err));
     fetchGrades().catch((err) => console.error('Failed to load grades on mount', err));
-  }, [fetchClassrooms, fetchGrades]);
+    if (isAdmin) {
+      fetchTeachers().catch((err) => console.error('Failed to load teachers on mount', err));
+    }
+  }, [fetchClassrooms, fetchGrades, fetchTeachers, isAdmin]);
 
   useEffect(() => {
     if (isCreateOpen && !formState.gradeId && grades.length > 0) {
@@ -72,7 +82,7 @@ export const ClassroomManagement = () => {
 
   const openCreateModal = () => {
     const initialGradeId = grades.length > 0 ? String(grades[0].gradeId) : '';
-    setFormState({ ...defaultFormState, gradeId: initialGradeId });
+    setFormState({ ...defaultFormState, gradeId: initialGradeId, teacherId: '' });
     setIsCreateOpen(true);
   };
 
@@ -94,7 +104,7 @@ export const ClassroomManagement = () => {
     setEditingClassroom(null);
     setSelectedClassroomId(null);
     const initialGradeId = grades.length > 0 ? String(grades[0].gradeId) : '';
-    setFormState({ ...defaultFormState, gradeId: initialGradeId });
+    setFormState({ ...defaultFormState, gradeId: initialGradeId, teacherId: '' });
     setNewStudentEmail('');
   };
 
@@ -125,6 +135,7 @@ export const ClassroomManagement = () => {
       password: formState.password.trim(),
       gradeId,
       maxStudents: formState.maxStudents ? Number(formState.maxStudents) : undefined,
+      teacherId: formState.teacherId ? Number(formState.teacherId) : undefined,
     };
 
     if (payload.maxStudents !== undefined && Number.isNaN(payload.maxStudents)) {
@@ -138,6 +149,8 @@ export const ClassroomManagement = () => {
       closeModals();
     } catch (err) {
       console.error('Create classroom failed', err);
+      const errorMessage = err instanceof Error ? err.message : 'Không thể tạo lớp học';
+      notify.error(errorMessage);
     }
   };
 
@@ -173,6 +186,8 @@ export const ClassroomManagement = () => {
       closeModals();
     } catch (err) {
       console.error('Update classroom failed', err);
+      const errorMessage = err instanceof Error ? err.message : 'Không thể cập nhật lớp học';
+      notify.error(errorMessage);
     }
   };
 
@@ -332,15 +347,6 @@ export const ClassroomManagement = () => {
         </div>
       )}
 
-      {error && (
-        <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex justify-between items-center">
-          <span>{error}</span>
-          <Button variant="ghost" onClick={clearError} className="text-sm">
-            Đóng
-          </Button>
-        </div>
-      )}
-
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Card className="flex items-center justify-between">
           <div>
@@ -381,6 +387,7 @@ export const ClassroomManagement = () => {
                 <tr>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Tên lớp</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Khối lớp</th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Giáo viên</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Sĩ số</th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Giới hạn</th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">Thao tác</th>
@@ -391,6 +398,7 @@ export const ClassroomManagement = () => {
                   <tr key={classroom.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900">{classroom.name}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{classroom.gradeName ?? 'Chưa phân loại'}</td>
+                    <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{classroom.teacherName ?? 'Chưa có'}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">{classroom.studentsCount ?? 0}</td>
                     <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
                       {classroom.maxStudents ?? 'Không giới hạn'}
@@ -471,6 +479,31 @@ export const ClassroomManagement = () => {
                     ))}
                   </select>
                 </div>
+                {isAdmin && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Giáo viên phụ trách
+                    </label>
+                    <select
+                      value={formState.teacherId}
+                      onChange={(event) => setFormState((prev) => ({ ...prev, teacherId: event.target.value }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-primary-500 focus:border-primary-500"
+                      disabled={teachersLoading || teachers.length === 0}
+                    >
+                      <option value="">Chọn giáo viên (để trống nếu tự gán)</option>
+                      {teachers
+                        .filter((teacher) => !teacher.isDeleted)
+                        .map((teacher) => (
+                          <option key={teacher.id} value={teacher.id}>
+                            {teacher.username} {teacher.email ? `(${teacher.email})` : ''}
+                          </option>
+                        ))}
+                    </select>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Nếu không chọn, lớp học sẽ được gán cho bạn.
+                    </p>
+                  </div>
+                )}
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-1">
                     Mật khẩu lớp học <span className="text-red-500">*</span>

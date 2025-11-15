@@ -15,4 +15,5 @@ public class GenerateRequest {
     private int count;
     private QuestionTypeEnums questionType;
     private Long passageId; // ID của Passage - chỉ dùng khi tạo câu hỏi cho bài đọc
+    private String customPrompt; // Custom prompt cho AI - chỉ dùng khi tạo câu hỏi cho bài đọc
 }

@@ -33,8 +33,8 @@ const DEFAULT_HERO: HeroContent = {
   description: 'Tạo giáo án thông minh, quản lý câu hỏi luyện tập và nâng cao chất lượng giảng dạy với công nghệ AI tiên tiến.',
   primaryButtonText: 'Bắt đầu miễn phí',
   primaryButtonUrl: '/register',
-  secondaryButtonText: 'Xem demo',
-  secondaryButtonUrl: '/demo',
+  secondaryButtonText: '',
+  secondaryButtonUrl: '',
 };
 
 const DEFAULT_FEATURES: FeatureContent[] = [
@@ -149,8 +149,8 @@ export const HomePage: React.FC = () => {
           description: 'Tham gia cùng hàng trăm giáo viên đang sử dụng EduGen để nâng cao chất lượng giảng dạy',
           primaryButtonText: 'Đăng ký ngay',
           primaryButtonUrl: '/register',
-          secondaryButtonText: 'Liên hệ tư vấn',
-          secondaryButtonUrl: '/contact',
+          secondaryButtonText: '',
+          secondaryButtonUrl: '',
         });
       }
     } catch (err) {
@@ -182,19 +182,16 @@ export const HomePage: React.FC = () => {
             <p className="text-xl text-gray-600 mb-8 max-w-3xl mx-auto">
               {hero?.description || 'Tạo giáo án thông minh, quản lý câu hỏi luyện tập và nâng cao chất lượng giảng dạy với công nghệ AI tiên tiến.'}
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
-              <Link to={hero?.primaryButtonUrl ?? '/register'}>
-                <Button size="lg" className="text-lg px-8 py-4">
-                  {hero?.primaryButtonText || 'Bắt đầu miễn phí'}
-                  <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
-              </Link>
-              <Link to={hero?.secondaryButtonUrl ?? '/demo'}>
-                <Button variant="outline" size="lg" className="text-lg px-8 py-4">
-                  {hero?.secondaryButtonText || 'Xem demo'}
-                </Button>
-              </Link>
-            </div>
+            {!isAuthenticated && (
+              <div className="flex justify-center">
+                <Link to={hero?.primaryButtonUrl ?? '/register'}>
+                  <Button size="lg" className="text-lg px-8 py-4">
+                    {hero?.primaryButtonText || 'Bắt đầu miễn phí'}
+                    <ArrowRight className="ml-2 h-5 w-5" />
+                  </Button>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </section>
@@ -329,16 +326,11 @@ export const HomePage: React.FC = () => {
             <p className="text-xl text-primary-100 mb-8">
               {cta?.description || 'Tham gia cùng hàng trăm giáo viên đang sử dụng EduGen để nâng cao chất lượng giảng dạy'}
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <div className="flex justify-center">
               <Link to={cta?.primaryButtonUrl ?? '/register'}>
                 <Button size="lg" variant="secondary" className="text-lg px-8 py-4">
                   {cta?.primaryButtonText || 'Đăng ký ngay'}
                   <ArrowRight className="ml-2 h-5 w-5" />
-                </Button>
-              </Link>
-              <Link to={cta?.secondaryButtonUrl ?? '/contact'}>
-                <Button size="lg" variant="outline" className="text-lg px-8 py-4 border-white text-white hover:bg-white hover:text-primary-600">
-                  {cta?.secondaryButtonText || 'Liên hệ tư vấn'}
                 </Button>
               </Link>
             </div>

@@ -27,6 +27,7 @@ import fpt.edugen_be.enums.LessonActivityType;
 import fpt.edugen_be.enums.LessonPlanStatus;
 import fpt.edugen_be.enums.QuestionTypeEnums;
 import fpt.edugen_be.repository.LevelRepository;
+import fpt.edugen_be.repository.PassageRepository;
 import fpt.edugen_be.service.GeminiService;
 import fpt.edugen_be.service.GradeService;
 import fpt.edugen_be.service.LessonPlanService;
@@ -56,6 +57,7 @@ public class GeminiServiceImpl implements GeminiService {
     private final GradeService gradeService;
     private final LessonService lessonService;
     private final LessonPlanService lessonPlanService;
+    private final PassageRepository passageRepository;
 
     @Override
     public void generateAndSaveQuestion(GenerateRequest generateRequest) {
@@ -114,11 +116,51 @@ public class GeminiServiceImpl implements GeminiService {
     private boolean retryGenerate(int index, int grade, String topic, Long levelId, AtomicInteger successCount, GenerateRequest generateRequest) {
         QuestionTypeEnums questionType = generateRequest.getQuestionType();
 
-        // Format prompt với grade được lặp lại 3 lần: 1 lần cho lớp, 2 lần cho format "(Khối X)"
-        String prompt = (questionType == QuestionTypeEnums.ESSAY
-                ? GeminiConstant.PROMPT_ESSAY
-                : GeminiConstant.PROMPT_MULTIPLE_CHOICE)
-                .formatted(grade, topic, grade, grade, index, grade);
+        // Xác định prompt dựa trên passageId và customPrompt
+        String prompt;
+        if (generateRequest.getPassageId() != null) {
+            // Nếu có passageId, sử dụng customPrompt hoặc prompt mặc định cho passage
+            if (generateRequest.getCustomPrompt() != null && !generateRequest.getCustomPrompt().trim().isEmpty()) {
+                // Sử dụng customPrompt từ user
+                String passageContent = "";
+                try {
+                    var passage = passageRepository.findById(generateRequest.getPassageId()).orElse(null);
+                    if (passage != null) {
+                        passageContent = passage.getContent() != null ? passage.getContent() : "";
+                    }
+                } catch (Exception e) {
+                    log.warn("Cannot fetch passage content: {}", e.getMessage());
+                }
+                
+                // Tạo prompt với customPrompt và passage content
+                String basePrompt = questionType == QuestionTypeEnums.ESSAY
+                        ? GeminiConstant.PROMPT_ESSAY_PASSAGE
+                        : GeminiConstant.PROMPT_MULTIPLE_CHOICE_PASSAGE;
+                prompt = basePrompt.formatted(grade, passageContent, generateRequest.getCustomPrompt(), grade, grade, index, grade);
+            } else {
+                // Sử dụng prompt mặc định cho passage
+                String passageContent = "";
+                try {
+                    var passage = passageRepository.findById(generateRequest.getPassageId()).orElse(null);
+                    if (passage != null) {
+                        passageContent = passage.getContent() != null ? passage.getContent() : "";
+                    }
+                } catch (Exception e) {
+                    log.warn("Cannot fetch passage content: {}", e.getMessage());
+                }
+                
+                String basePrompt = questionType == QuestionTypeEnums.ESSAY
+                        ? GeminiConstant.PROMPT_ESSAY_PASSAGE
+                        : GeminiConstant.PROMPT_MULTIPLE_CHOICE_PASSAGE;
+                prompt = basePrompt.formatted(grade, passageContent, "Tạo câu hỏi phù hợp với nội dung bài đọc", grade, grade, index, grade);
+            }
+        } else {
+            // Format prompt với grade được lặp lại 3 lần: 1 lần cho lớp, 2 lần cho format "(Khối X)"
+            prompt = (questionType == QuestionTypeEnums.ESSAY
+                    ? GeminiConstant.PROMPT_ESSAY
+                    : GeminiConstant.PROMPT_MULTIPLE_CHOICE)
+                    .formatted(grade, topic, grade, grade, index, grade);
+        }
 
         for (int attempt = 1; attempt <= GeminiConstant.MAX_RETRIES; attempt++) {
             try {

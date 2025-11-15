@@ -10,7 +10,7 @@ import type { GenerateLessonPlanRequest } from '../../../types/gemini';
 interface GenerateLessonPlanModalProps {
   isOpen: boolean;
   onClose: () => void;
-  onSuccess?: () => void;
+  onSuccess?: (lessonPlanId: string) => void;
   defaultGradeId?: number | null;
 }
 
@@ -117,9 +117,11 @@ export const GenerateLessonPlanModal: React.FC<GenerateLessonPlanModalProps> = (
     }
 
     try {
-      await generateLessonPlan(formData);
-      if (onSuccess) {
-        onSuccess();
+      const response = await generateLessonPlan(formData);
+      if (response.success && response.data?.id) {
+        if (onSuccess) {
+          onSuccess(response.data.id);
+        }
       }
       onClose();
       // Reset form but keep selected grade

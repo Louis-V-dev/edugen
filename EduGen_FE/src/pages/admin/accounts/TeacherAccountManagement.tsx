@@ -5,6 +5,8 @@ import { Input } from '../../../components/common/Input';
 import { useTeachers, useAccounts } from '../../../hooks/useAccounts';
 import type { AccountRequest, AccountUpdateRequest, AccountResponse } from '../../../types/account';
 import { notify } from '../../../components/common/Toast';
+import { classroomService } from '../../../services/classroomService';
+import type { ClassroomResponse } from '../../../types/classroom';
 
 interface TeacherForm {
   username: string;
@@ -29,6 +31,8 @@ export const TeacherAccountManagement = () => {
   const [submitting, setSubmitting] = useState(false);
   const [showDeletedOnly, setShowDeletedOnly] = useState(false);
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [teacherClassrooms, setTeacherClassrooms] = useState<Record<string, ClassroomResponse[]>>({});
+  const [loadingClassrooms, setLoadingClassrooms] = useState<Record<string, boolean>>({});
   const [formData, setFormData] = useState<TeacherForm>({
     username: '',
     password: '',
@@ -38,6 +42,35 @@ export const TeacherAccountManagement = () => {
   useEffect(() => {
     fetchTeachers();
   }, [fetchTeachers]);
+
+  // Fetch classrooms for each teacher
+  useEffect(() => {
+    const fetchClassroomsForTeachers = async () => {
+      const activeTeachers = teachers.filter(t => !t.deleted);
+      const newTeacherClassrooms: Record<string, ClassroomResponse[]> = {};
+      const newLoadingClassrooms: Record<string, boolean> = {};
+
+      for (const teacher of activeTeachers) {
+        newLoadingClassrooms[teacher.id] = true;
+        try {
+          const classrooms = await classroomService.getClassroomsByTeacherId(Number(teacher.id));
+          newTeacherClassrooms[teacher.id] = classrooms;
+        } catch (err) {
+          console.error(`Error fetching classrooms for teacher ${teacher.id}:`, err);
+          newTeacherClassrooms[teacher.id] = [];
+        } finally {
+          newLoadingClassrooms[teacher.id] = false;
+        }
+      }
+
+      setTeacherClassrooms(newTeacherClassrooms);
+      setLoadingClassrooms(newLoadingClassrooms);
+    };
+
+    if (teachers.length > 0) {
+      fetchClassroomsForTeachers();
+    }
+  }, [teachers]);
 
   const handleCreate = () => {
     setFormMode('create');
@@ -127,16 +160,16 @@ export const TeacherAccountManagement = () => {
       return;
     }
 
-    // Chỉ bắt buộc mật khẩu khi tạo mới
-    if (formMode === 'create' && !formData.password.trim()) {
-      notify.error('Vui lòng nhập mật khẩu');
-      return;
-    }
-
-    // Chỉ validate độ dài mật khẩu nếu có nhập
-    if (formData.password.trim() && formData.password.length < 6) {
-      notify.error('Mật khẩu phải có ít nhất 6 ký tự');
-      return;
+    // Chỉ bắt buộc và validate mật khẩu khi tạo mới
+    if (formMode === 'create') {
+      if (!formData.password.trim()) {
+        notify.error('Vui lòng nhập mật khẩu');
+        return;
+      }
+      if (formData.password.length < 6) {
+        notify.error('Mật khẩu phải có ít nhất 6 ký tự');
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -160,10 +193,7 @@ export const TeacherAccountManagement = () => {
           email: formData.email.trim(),
           roleName: 'TEACHER',
         };
-        // Chỉ thêm password nếu có nhập
-        if (formData.password.trim()) {
-          request.password = formData.password.trim();
-        }
+        // Admin không được phép đổi mật khẩu của giáo viên
         await updateAccount(editingTeacher.id, request);
         notify.success('Cập nhật tài khoản thành công!', { autoClose: 2000 });
         setIsFormOpen(false);
@@ -298,6 +328,9 @@ export const TeacherAccountManagement = () => {
                     Email
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
+                    Lớp
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Trạng thái
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-gray-500 uppercase tracking-wider">
@@ -316,6 +349,17 @@ export const TeacherAccountManagement = () => {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
                         {teacher.email}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-600">
+                        {loadingClassrooms[teacher.id] ? (
+                          <span className="text-gray-400">Đang tải...</span>
+                        ) : teacherClassrooms[teacher.id] && teacherClassrooms[teacher.id].length > 0 ? (
+                          <span className="text-blue-600 font-medium">
+                            {teacherClassrooms[teacher.id].map(c => c.name).join(', ')}
+                          </span>
+                        ) : (
+                          <span className="text-gray-400">Chưa có lớp</span>
+                        )}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         {teacher.deleted ? (
@@ -419,19 +463,21 @@ export const TeacherAccountManagement = () => {
                       required
                     />
                   </div>
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
-                      Mật khẩu {formMode === 'create' ? <span className="text-red-500">*</span> : '(để trống nếu không đổi)'}
-                    </label>
-                    <input
-                      type="password"
-                      value={formData.password}
-                      onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
-                      required={formMode === 'create'}
-                      minLength={formData.password ? 6 : undefined}
-                    />
-                  </div>
+                  {formMode === 'create' && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">
+                        Mật khẩu <span className="text-red-500">*</span>
+                      </label>
+                      <input
+                        type="password"
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500"
+                        required
+                        minLength={6}
+                      />
+                    </div>
+                  )}
                 </div>
 
                 <div className="bg-gray-50 px-6 py-4 border-t border-gray-200 flex items-center justify-end gap-3">

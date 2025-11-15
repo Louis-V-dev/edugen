@@ -16,6 +16,7 @@ export interface GenerateQuestionRequest {
   questionType: QuestionType; // "MULTIPLE_CHOICE" hoặc "ESSAY"
   explanationText?: string; // Giải thích (tùy chọn)
   passageId?: number; // ID của Passage - Chỉ dùng khi tạo câu hỏi cho bài đọc
+  customPrompt?: string; // Custom prompt cho AI - chỉ dùng khi tạo câu hỏi cho bài đọc
 }
 
 /**

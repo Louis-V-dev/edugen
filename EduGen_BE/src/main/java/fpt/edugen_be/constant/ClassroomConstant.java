@@ -37,10 +37,12 @@ public class ClassroomConstant {
     
     public static final String MESSAGE_FAILED_MAX_STUDENTS_EXCEEDED = "Số lượng học sinh tối đa không được nhỏ hơn số học sinh hiện tại";
     public static final String MESSAGE_FAILED_CLASSROOM_INACTIVE = "Lớp học hiện không hoạt động";
+    public static final String MESSAGE_FAILED_CLASSROOM_NAME_EXISTS = "Tên lớp học đã tồn tại. Vui lòng chọn tên khác";
     public static final String MESSAGE_FAILED_ALREADY_JOINED = "Bạn đã tham gia lớp học này";
     public static final String MESSAGE_FAILED_NOT_STUDENT = "Tài khoản này không phải học sinh";
     public static final String MESSAGE_FAILED_TEACHER_CANNOT_BE_STUDENT = "Giáo viên không thể là học sinh của lớp này";
     public static final String MESSAGE_FAILED_STUDENT_ALREADY_IN_CLASS = "Học sinh đã ở trong lớp học này";
+    public static final String MESSAGE_FAILED_STUDENT_ALREADY_IN_ANOTHER_CLASS = "Học sinh đã tham gia lớp học khác. Mỗi học sinh chỉ có thể tham gia một lớp học";
     public static final String MESSAGE_FAILED_ACCOUNT_NOT_FOUND = "Không tìm thấy tài khoản hiện tại";
     public static final String MESSAGE_FAILED_NO_PERMISSION = "Tài khoản không có quyền phù hợp";
     public static final String MESSAGE_FAILED_ONLY_TEACHER = "Chỉ giáo viên mới có thể thực hiện thao tác này";

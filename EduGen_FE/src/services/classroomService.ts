@@ -140,5 +140,35 @@ export const classroomService = {
     }
     ensureSuccess<void>(data);
   },
+
+  getClassroomsByStudentId: async (studentId: number): Promise<ClassroomResponse[]> => {
+    const { data, status, statusText } = await apiClient.get<ApiResponse<ClassroomResponse[]>>(
+      `${API_BASE}/${STUDENT}/${studentId}`,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassroomResponse[]>(data) ?? [];
+  },
+
+  getClassroomsByTeacherId: async (teacherId: number): Promise<ClassroomResponse[]> => {
+    const { data, status, statusText } = await apiClient.get<ApiResponse<ClassroomResponse[]>>(
+      `${API_BASE}/teachers/${teacherId}`,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassroomResponse[]>(data) ?? [];
+  },
+
+  getEnrollmentsForStudent: async (id: number): Promise<ClassEnrollmentResponse[]> => {
+    const { data, status, statusText } = await apiClient.get<ApiResponse<ClassEnrollmentResponse[]>>(
+      `${API_BASE}/${id}/${ENROLLMENTS}/student`,
+    );
+    if (status >= 400) {
+      throw new Error(data?.message || `HTTP ${status}: ${statusText}`);
+    }
+    return ensureSuccess<ClassEnrollmentResponse[]>(data) ?? [];
+  },
 };
 

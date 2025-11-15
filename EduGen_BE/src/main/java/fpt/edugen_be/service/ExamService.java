@@ -19,5 +19,17 @@ public interface ExamService {
      * Distributes points evenly across all questions.
      */
     ExamResponse createFromMatrix(ExamRequest request);
+
+    /**
+     * Sync exam-classroom mappings for all exams that don't have specific classroom selected.
+     * This method can be called when new classrooms are created or when classroom grade is updated.
+     */
+    void syncExamClassroomMappings();
+
+    /**
+     * Sync exam-classroom mapping for a specific grade.
+     * Called when a classroom is created or updated with a specific grade.
+     */
+    void syncExamClassroomMappingsForGrade(Long gradeId);
 }
 

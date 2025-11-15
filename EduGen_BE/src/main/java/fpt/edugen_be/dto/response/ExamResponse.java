@@ -31,6 +31,7 @@ public class ExamResponse {
     private Boolean shuffleAnswers;
     private Boolean allowReviewAnswers;
     private Boolean allowInstantResult;
+    private Boolean showScoreDuringExam;
     private Boolean isDeleted;
     private Boolean isActive;
     private LocalDateTime createdAt;

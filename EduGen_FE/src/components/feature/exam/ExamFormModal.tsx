@@ -599,15 +599,33 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
 
   // Handlers for skill-based selection
   const handleSkillLessonChange = useCallback((skillId: number, lessonId: number | null) => {
-    setSkillSelections((prev) => ({
-      ...prev,
-      [skillId]: {
-        ...prev[skillId],
-        lessonId,
-        selectedQuestions: {}, // Reset selected questions when lesson changes
-      },
-    }));
-  }, []);
+    setSkillSelections((prev) => {
+      const skillGroup = skillGroups.find(sg => sg.skillId === skillId);
+      let selectedTopics: number[] = [];
+      
+      // Auto-select topic when lesson is selected
+      if (lessonId && skillGroup) {
+        // Find the lesson and its topicId
+        for (const topic of skillGroup.topics) {
+          const lesson = topic.lessons.find(l => l.lessonId === lessonId);
+          if (lesson) {
+            selectedTopics = [topic.topicId];
+            break;
+          }
+        }
+      }
+      
+      return {
+        ...prev,
+        [skillId]: {
+          ...prev[skillId],
+          lessonId,
+          selectedTopics,
+          selectedQuestions: {}, // Reset selected questions when lesson changes
+        },
+      };
+    });
+  }, [skillGroups]);
 
   const handleSkillModeChange = useCallback((skillId: number, mode: 'question' | 'passage') => {
     setSkillSelections((prev) => ({
@@ -2026,12 +2044,19 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                         className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
                       >
                         <option value="">-- Chọn bài học --</option>
-                        {uniqueLessons.map((lesson) => (
-                          <option key={lesson.lessonId} value={lesson.lessonId}>
-                            {lesson.lessonName}
-                            {lesson.lessonOrder ? ` (Tiết ${lesson.lessonOrder})` : ''}
-                          </option>
-                        ))}
+                        {uniqueLessons.map((lesson) => {
+                          // Find topic for this lesson
+                          const topic = skillGroup.topics.find(t => 
+                            t.lessons.some(l => l.lessonId === lesson.lessonId)
+                          );
+                          return (
+                            <option key={lesson.lessonId} value={lesson.lessonId}>
+                              {lesson.lessonName}
+                              {lesson.lessonOrder ? ` (Tiết ${lesson.lessonOrder})` : ''}
+                              {topic ? ` - ${topic.topicName}` : ''}
+                            </option>
+                          );
+                        })}
                       </select>
                     </div>
 

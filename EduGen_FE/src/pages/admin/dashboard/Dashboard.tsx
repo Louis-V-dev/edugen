@@ -5,6 +5,7 @@ import { DashboardTabContent } from '../../../components/dashboard/DashboardTabC
 import { Chart } from '../../../components/dashboard/Chart';
 import { useDashboard } from '../../../hooks/useDashboard';
 import { useDashboardChart } from '../../../hooks/useDashboardChart';
+import { useAuthStore } from '../../../store/useAuthStore';
 import { 
   BookOpen, 
   HelpCircle, 
@@ -44,6 +45,8 @@ interface StatCard {
 export const Dashboard: React.FC = () => {
   const [activeTab, setActiveTab] = useState<TabType>('overview');
   const { dashboardSummary, isLoading, error } = useDashboard();
+  const userRole = useAuthStore((state) => state.user?.role);
+  const isAdmin = userRole === "ADMIN";
   
   // Charts for overview tab
   const { 
@@ -321,18 +324,19 @@ export const Dashboard: React.FC = () => {
   }, [dashboardSummary]);
 
   const quickActions = [
-    { title: 'Khối lớp', icon: GraduationCap, href: '/admin/grades', color: 'text-blue-600', bgColor: 'bg-blue-50 hover:bg-blue-100' },
+    ...(isAdmin ? [{ title: 'Khối lớp', icon: GraduationCap, href: '/admin/grades', color: 'text-blue-600', bgColor: 'bg-blue-50 hover:bg-blue-100' }] : []),
     { title: 'Chủ đề', icon: FolderOpen, href: '/admin/topics', color: 'text-purple-600', bgColor: 'bg-purple-50 hover:bg-purple-100' },
     { title: 'Lớp học', icon: School, href: '/admin/classrooms', color: 'text-green-600', bgColor: 'bg-green-50 hover:bg-green-100' },
-    { title: 'Khung chương trình', icon: BookMarked, href: '/admin/curriculum', color: 'text-indigo-600', bgColor: 'bg-indigo-50 hover:bg-indigo-100' },
+    ...(isAdmin ? [{ title: 'Khung chương trình', icon: BookMarked, href: '/admin/curriculum', color: 'text-indigo-600', bgColor: 'bg-indigo-50 hover:bg-indigo-100' }] : []),
     { title: 'Mức độ', icon: Layers, href: '/admin/levels', color: 'text-teal-600', bgColor: 'bg-teal-50 hover:bg-teal-100' },
-    { title: 'Ma trận', icon: Grid3x3, href: '/admin/matrices', color: 'text-red-600', bgColor: 'bg-red-50 hover:bg-red-100' },
+    ...(isAdmin ? [{ title: 'Ma trận', icon: Grid3x3, href: '/admin/matrices', color: 'text-red-600', bgColor: 'bg-red-50 hover:bg-red-100' }] : []),
     { title: 'Đề thi', icon: ClipboardList, href: '/admin/exams', color: 'text-orange-600', bgColor: 'bg-orange-50 hover:bg-orange-100' },
     { title: 'Giáo án', icon: BookOpen, href: '/admin/lesson-plans', color: 'text-primary-600', bgColor: 'bg-primary-50 hover:bg-primary-100' },
     { title: 'Câu hỏi', icon: HelpCircle, href: '/admin/questions', color: 'text-cyan-600', bgColor: 'bg-cyan-50 hover:bg-cyan-100' },
-    { title: 'Giáo viên', icon: UserCheck, href: '/admin/accounts/teachers', color: 'text-blue-600', bgColor: 'bg-blue-50 hover:bg-blue-100' },
-    { title: 'Học sinh', icon: User, href: '/admin/accounts/students', color: 'text-purple-600', bgColor: 'bg-purple-50 hover:bg-purple-100' },
-    { title: 'Wallet', icon: Wallet, href: '/admin/wallet', color: 'text-yellow-600', bgColor: 'bg-yellow-50 hover:bg-yellow-100' },
+    { title: 'Bài đọc', icon: FileText, href: '/admin/passages', color: 'text-indigo-600', bgColor: 'bg-indigo-50 hover:bg-indigo-100' },
+    { title: 'Ví', icon: Wallet, href: '/admin/wallet', color: 'text-yellow-600', bgColor: 'bg-yellow-50 hover:bg-yellow-100' },
+    ...(isAdmin ? [{ title: 'Giáo viên', icon: UserCheck, href: '/admin/accounts/teachers', color: 'text-blue-600', bgColor: 'bg-blue-50 hover:bg-blue-100' }] : []),
+    ...(isAdmin ? [{ title: 'Học sinh', icon: User, href: '/admin/accounts/students', color: 'text-purple-600', bgColor: 'bg-purple-50 hover:bg-purple-100' }] : []),
   ];
 
   const tabs: { id: TabType; label: string; icon: React.ReactNode }[] = [
