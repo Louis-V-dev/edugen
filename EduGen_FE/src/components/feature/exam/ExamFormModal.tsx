@@ -124,6 +124,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   interface SkillBasedSelection {
     skillId: number;
     skillName: string;
+    selectedTopicId: number | null; // Selected topic ID
     lessonId: number | null;
     mode: 'question' | 'passage';
     passageId: number | null;
@@ -555,6 +556,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
           skillSelectionsMap[skillId] = {
             skillId,
             skillName,
+            selectedTopicId: null,
             lessonId: null,
             mode: 'question',
             passageId: null,
@@ -725,6 +727,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
           updated[skillGroup.skillId] = {
             skillId: skillGroup.skillId,
             skillName: skillGroup.skillName,
+            selectedTopicId: null,
             lessonId: null,
             mode: 'question',
             passageId: null,
@@ -913,14 +916,32 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   }, []);
 
   // Handlers for skill-based selection
+  const handleSkillTopicChange = useCallback((skillId: number, topicId: number | null) => {
+    setSkillSelections((prev) => {
+      const selection = prev[skillId];
+      if (!selection) return prev;
+
+      const newSelection: SkillBasedSelection = {
+        ...selection,
+        selectedTopicId: topicId,
+        lessonId: null, // Reset lesson when topic changes
+        selectedTopics: topicId ? [topicId] : [],
+        selectedQuestions: {}, // Reset selected questions when topic changes
+        passageId: null, // Reset passage when topic changes
+      };
+
+      return { ...prev, [skillId]: newSelection };
+    });
+  }, []);
+
   const handleSkillLessonChange = useCallback((skillId: number, lessonId: number | null) => {
     setSkillSelections((prev) => {
       const currentSelection = prev[skillId];
       const skillGroup = skillGroups.find(sg => sg.skillId === skillId);
-      let selectedTopics: number[] = [];
+      let selectedTopics: number[] = currentSelection?.selectedTopics ?? [];
       
-      // Auto-select topic when lesson is selected
-      if (lessonId && skillGroup) {
+      // Auto-select topic when lesson is selected (if not already selected)
+      if (lessonId && skillGroup && selectedTopics.length === 0) {
         // Find the lesson and its topicId
         for (const topic of skillGroup.topics) {
           const lesson = topic.lessons.find(l => l.lessonId === lessonId);
@@ -933,6 +954,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
       
       const newSelection = {
         ...currentSelection,
+        selectedTopicId: selectedTopics.length > 0 ? selectedTopics[0] : currentSelection?.selectedTopicId ?? null,
         lessonId,
         selectedTopics,
         selectedQuestions: {}, // Reset selected questions when lesson changes
@@ -1696,6 +1718,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
           updated[skillGroup.skillId] = {
             skillId: skillGroup.skillId,
             skillName: skillGroup.skillName,
+            selectedTopicId: null,
             lessonId: null,
             mode: 'question',
             passageId: null,
@@ -2752,11 +2775,16 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                 const selection = skillSelections[skillGroup.skillId];
                 if (!selection) return null;
 
-                // Get all lessons from all topics in this skill
-                const allLessons = skillGroup.topics.flatMap((topic) => topic.lessons);
-                const uniqueLessons = Array.from(
-                  new Map(allLessons.map((lesson) => [lesson.lessonId, lesson])).values()
+                // Get unique topics for this skill
+                const uniqueTopics = Array.from(
+                  new Map(skillGroup.topics.map((topic) => [topic.topicId, topic])).values()
                 );
+
+                // Get lessons from selected topic only
+                const selectedTopic = selection.selectedTopicId
+                  ? skillGroup.topics.find(t => t.topicId === selection.selectedTopicId)
+                  : null;
+                const availableLessons = selectedTopic ? selectedTopic.lessons : [];
 
                 return (
                   <div
@@ -2767,35 +2795,58 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                       Kỹ năng: {skillGroup.skillName}
                     </h4>
 
-                    {/* Lesson Selection (Single Select) */}
+                    {/* Topic Selection (Single Select) */}
                     <div className="mb-4">
                       <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Chọn bài học
+                        Chọn chủ đề <span className="text-red-500">*</span>
                       </label>
                       <select
-                        value={selection.lessonId ?? ''}
+                        value={selection.selectedTopicId ?? ''}
                         onChange={(e) => {
-                          const lessonId = e.target.value ? Number(e.target.value) : null;
-                          handleSkillLessonChange(skillGroup.skillId, lessonId);
+                          const topicId = e.target.value ? Number(e.target.value) : null;
+                          handleSkillTopicChange(skillGroup.skillId, topicId);
                         }}
                         className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
                       >
-                        <option value="">-- Chọn bài học --</option>
-                        {uniqueLessons.map((lesson) => {
-                          // Find topic for this lesson
-                          const topic = skillGroup.topics.find(t => 
-                            t.lessons.some(l => l.lessonId === lesson.lessonId)
-                          );
-                          return (
+                        <option value="">-- Chọn chủ đề --</option>
+                        {uniqueTopics.map((topic) => (
+                          <option key={topic.topicId} value={topic.topicId}>
+                            {topic.topicName}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Lesson Selection (Single Select) - Only show if topic is selected */}
+                    {selection.selectedTopicId && (
+                      <div className="mb-4">
+                        <label className="block text-sm font-medium text-gray-700 mb-2">
+                          Chọn bài học
+                        </label>
+                        <select
+                          value={selection.lessonId ?? ''}
+                          onChange={(e) => {
+                            const lessonId = e.target.value ? Number(e.target.value) : null;
+                            handleSkillLessonChange(skillGroup.skillId, lessonId);
+                          }}
+                          className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+                          disabled={!selection.selectedTopicId}
+                        >
+                          <option value="">-- Chọn bài học --</option>
+                          {availableLessons.map((lesson) => (
                             <option key={lesson.lessonId} value={lesson.lessonId}>
                               {lesson.lessonName}
                               {lesson.lessonOrder ? ` (Tiết ${lesson.lessonOrder})` : ''}
-                              {topic ? ` - ${topic.topicName}` : ''}
                             </option>
-                          );
-                        })}
-                      </select>
-                    </div>
+                          ))}
+                        </select>
+                        {availableLessons.length === 0 && (
+                          <p className="mt-1 text-xs text-gray-500">
+                            Chủ đề này chưa có bài học nào
+                          </p>
+                        )}
+                      </div>
+                    )}
 
                     {/* Mode Selection (Question or Passage) */}
                     {selection.lessonId && (
@@ -3013,7 +3064,10 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                           const isFulfilled = selectedCount >= requiredQuantity;
 
                           // Find lesson name
-                          const selectedLesson = uniqueLessons.find(l => l.lessonId === selection.lessonId);
+                          const selectedTopic = selection.selectedTopicId
+                            ? skillGroup.topics.find(t => t.topicId === selection.selectedTopicId)
+                            : null;
+                          const selectedLesson = selectedTopic?.lessons.find(l => l.lessonId === selection.lessonId);
                           const lessonName = selectedLesson?.lessonName ?? 'Bài học';
                           const questionTypeName = detail.questionTypeName ?? null;
                           const questionTypeId = detail.questionTypeId;
@@ -3110,7 +3164,12 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                         <div className="flex items-center justify-between">
                           <h5 className="text-sm font-semibold text-gray-800">Yêu cầu câu hỏi cần thêm vào</h5>
                           <span className="text-xs text-gray-500">
-                            Bài học: {uniqueLessons.find(l => l.lessonId === selection.lessonId)?.lessonName ?? '—'}
+                            Bài học: {(() => {
+                              const selectedTopic = selection.selectedTopicId
+                                ? skillGroup.topics.find(t => t.topicId === selection.selectedTopicId)
+                                : null;
+                              return selectedTopic?.lessons.find(l => l.lessonId === selection.lessonId)?.lessonName ?? '—';
+                            })()}
                           </span>
                         </div>
                         {skillGroup.details.map((detail) => {
@@ -3125,7 +3184,10 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                           const selectedSet = new Set(selectedQuestionIds);
 
                           // Find lesson name
-                          const selectedLesson = uniqueLessons.find(l => l.lessonId === selection.lessonId);
+                          const selectedTopic = selection.selectedTopicId
+                            ? skillGroup.topics.find(t => t.topicId === selection.selectedTopicId)
+                            : null;
+                          const selectedLesson = selectedTopic?.lessons.find(l => l.lessonId === selection.lessonId);
                           const lessonName = selectedLesson?.lessonName ?? 'Bài học';
 
                           return (
