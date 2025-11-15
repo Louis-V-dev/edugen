@@ -61,5 +61,12 @@ export const lessonPlanService = {
     const response = await apiClient.put<ApiResponse<LessonPlanResponseDto>>(`${API_BASE}/${id}/${RESTORE}`);
     return response;
   },
+
+  exportToPdf: async (id: string) => {
+    const response = await apiClient.get(`${API_BASE}/${id}/export/pdf`, {
+      responseType: 'blob',
+    });
+    return response;
+  },
 };
 

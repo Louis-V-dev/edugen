@@ -21,4 +21,6 @@ public interface LessonPlanService {
     long getTotalLessonPlans();
 
     double getCompletionRate(long totalLessonPlans);
+
+    byte[] exportToPdf(Long id);
 }
