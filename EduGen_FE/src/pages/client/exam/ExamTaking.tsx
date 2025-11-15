@@ -575,11 +575,12 @@ export const ExamTaking: React.FC = () => {
       console.error('No exam ID available');
       return;
     }
-    // Navigate to review page with answers and questions
+    // Navigate to review page with answers, questions, and attemptId
     navigate(`/exam/${examId}/review`, {
       state: {
         answers,
         questions: allQuestionsInOrder,
+        attemptId: currentAttempt?.id, // Pass attemptId to review page
       }
     });
   };

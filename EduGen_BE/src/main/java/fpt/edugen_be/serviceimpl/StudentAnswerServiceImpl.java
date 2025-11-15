@@ -263,6 +263,28 @@ public class StudentAnswerServiceImpl implements StudentAnswerService {
         studentAnswerRepository.deleteByStudentIdAndSessionId(studentId, sessionId);
     }
 
+    @Override
+    @Transactional
+    public StudentAnswerResponse updateAnswerPoints(Long answerId, Double pointsEarned) {
+        StudentAnswer answer = studentAnswerRepository.findById(answerId)
+                .orElseThrow(() -> {
+                    log.warn(StudentAnswerConstant.LOG_FAILED_ANSWER_NOT_FOUND + answerId);
+                    return new ResourceNotFoundException(StudentAnswerConstant.MESSAGE_FAILED_ANSWER_NOT_FOUND);
+                });
+
+        // Validate pointsEarned: không được âm
+        if (pointsEarned != null && pointsEarned < 0) {
+            throw new EntityValidationException("Điểm không thể âm");
+        }
+
+        // Update pointsEarned
+        answer.setPointsEarned(pointsEarned);
+        StudentAnswer saved = studentAnswerRepository.save(answer);
+        
+        log.info("Updated pointsEarned for answer {}: {}", answerId, pointsEarned);
+        return toResponse(saved);
+    }
+
     private StudentAnswerResponse toResponse(StudentAnswer studentAnswer) {
         return StudentAnswerResponse.builder()
                 .id(studentAnswer.getId())

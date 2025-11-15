@@ -21,6 +21,7 @@ import {
   FolderTree,
   Users,
   FileText,
+  CheckSquare,
 } from "lucide-react";
 import { useAuthStore } from "../../store/useAuthStore";
 import { accountService } from "../../services/accountService";
@@ -213,6 +214,13 @@ export const AdminLayout: React.FC = () => {
       href: "/admin/exams",
       icon: ClipboardList,
       current: location.pathname.startsWith("/admin/exams"),
+      roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
+    },
+    {
+      name: "Chấm điểm",
+      href: "/admin/grading",
+      icon: CheckSquare,
+      current: location.pathname.startsWith("/admin/grading"),
       roles: ["ADMIN", "TEACHER"], // Cả admin và giáo viên
     },
     {

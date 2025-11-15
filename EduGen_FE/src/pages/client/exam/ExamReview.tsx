@@ -1,19 +1,23 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
-import { ChevronLeft, CheckCircle2, XCircle } from 'lucide-react';
+import { ChevronLeft } from 'lucide-react';
 import { Card } from '../../../components/common/Card';
 import { Button } from '../../../components/common/Button';
 import { notify } from '../../../components/common/Toast';
 import { useConfirmDialog } from '../../../components/common/ConfirmDialog';
+import { attemptsService } from '../../../services/attemptsService';
+import { studentAnswerService } from '../../../services/studentAnswerService';
 
 // Import shared data structure
 interface QuestionOption {
   value: string;
   label: string;
+  optionId?: number; // Actual optionId from database
 }
 
 interface QuestionData {
-  id: number;
+  id: number; // examQuestionId
+  questionId: number | null; // actual questionId from database
   questionText: string;
   points: number;
   questionType: 'SINGLE_CHOICE' | 'MULTIPLE_CHOICE' | 'ESSAY';
@@ -36,6 +40,8 @@ export const ExamReview: React.FC = () => {
   // Get answers from location state or localStorage
   const [answers, setAnswers] = useState<Record<number, string | string[]>>({});
   const [questions, setQuestions] = useState<QuestionData[]>([]);
+  const [attemptId, setAttemptId] = useState<number | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
     // Get answers from location state
@@ -55,6 +61,24 @@ export const ExamReview: React.FC = () => {
     } else {
       // Fallback - should not happen in production
       notify.error('Không tìm thấy dữ liệu câu hỏi. Vui lòng quay lại trang làm bài.');
+    }
+
+    // Get attemptId from location state or fetch from API
+    if (location.state?.attemptId) {
+      setAttemptId(location.state.attemptId);
+    } else if (examId) {
+      // Fetch attemptId from API if not in state
+      const fetchAttemptId = async () => {
+        try {
+          const attempt = await attemptsService.getInProgressAttempt(Number(examId));
+          if (attempt) {
+            setAttemptId(attempt.id);
+          }
+        } catch (error) {
+          console.error('Failed to fetch attempt:', error);
+        }
+      };
+      fetchAttemptId();
     }
   }, [location.state, examId]);
 
@@ -100,26 +124,98 @@ export const ExamReview: React.FC = () => {
         title: 'Xác nhận nộp bài',
         confirmText: 'Nộp bài',
         cancelText: 'Hủy',
-        variant: unansweredQuestions.length > 0 ? 'warning' : 'default',
+        variant: unansweredQuestions.length > 0 ? 'warning' : undefined,
       }
     );
 
-    if (confirmed) {
-      console.log('Submitting answers:', answers);
-      notify.success('Tính năng nộp bài đang được phát triển. Đáp án của bạn đã được lưu tạm thời.');
-      // Navigate back to dashboard or exam result page
-      navigate('/dashboard');
+    if (!confirmed) {
+      return;
+    }
+
+    // Check if we have attemptId
+    if (!attemptId) {
+      notify.error('Không tìm thấy thông tin bài làm. Vui lòng quay lại trang làm bài.');
+      return;
+    }
+
+    if (!examId) {
+      notify.error('Không tìm thấy ID đề thi.');
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      // Step 1: Save all answers with isDraft = false (final submission)
+      console.log('💾 Saving all answers as final submission...');
+      const savePromises = Object.entries(answers).map(async ([examQuestionIdStr, answerValue]) => {
+        const examQuestionId = Number(examQuestionIdStr);
+        const question = questions.find(q => q.id === examQuestionId);
+        
+        if (!question) {
+          console.warn(`Question not found for examQuestionId: ${examQuestionId}`);
+          return;
+        }
+
+        // Prepare answer data
+        let selectedOptionIds: number[] = [];
+        let answerText: string | undefined = undefined;
+
+        if (question.questionType === 'ESSAY') {
+          answerText = typeof answerValue === 'string' ? answerValue : '';
+        } else {
+          // For multiple choice, map option values (A, B, C, D) to actual optionIds
+          if (Array.isArray(answerValue)) {
+            selectedOptionIds = answerValue
+              .map(val => {
+                const option = question.options?.find(opt => opt.value === val);
+                return option?.optionId;
+              })
+              .filter((id): id is number => id !== undefined && id !== null);
+          } else if (typeof answerValue === 'string') {
+            const option = question.options?.find(opt => opt.value === answerValue);
+            if (option?.optionId) {
+              selectedOptionIds = [option.optionId];
+            }
+          }
+        }
+
+        // Save answer with isDraft = false (final submission)
+        const saveData = {
+          examQuestionId: examQuestionId,
+          questionId: question.questionId || null, // Use questionId from QuestionData
+          examId: Number(examId),
+          attemptId: attemptId,
+          sessionId: `exam-${examId}-attempt-${attemptId}`,
+          selectedOptionIds: selectedOptionIds.length > 0 ? selectedOptionIds : undefined,
+          answerText: answerText,
+          isDraft: false, // Mark as final submission
+        };
+
+        await studentAnswerService.saveAnswer(saveData);
+      });
+
+      await Promise.allSettled(savePromises);
+      console.log('✅ All answers saved as final submission');
+
+      // Step 2: Complete the attempt (mark as COMPLETED)
+      console.log('📤 Completing attempt...');
+      await attemptsService.completeAttempt(attemptId);
+      console.log('✅ Attempt completed successfully');
+
+      notify.success('Nộp bài thành công!');
+      
+      // Navigate back to dashboard
+      setTimeout(() => {
+        navigate('/client/dashboard');
+      }, 1500);
+    } catch (error: any) {
+      console.error('❌ Failed to submit exam:', error);
+      notify.error(error?.message || 'Không thể nộp bài. Vui lòng thử lại.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
-
-  const handleQuestionClick = (questionId: number) => {
-    navigate(`/exam/${examId}`, {
-      state: { scrollToQuestion: questionId, answers }
-    });
-  };
-
-  const answeredCount = questions.filter(q => checkQuestionStatus(q)).length;
-  const unansweredCount = questions.length - answeredCount;
 
   if (questions.length === 0) {
     return (
@@ -149,7 +245,6 @@ export const ExamReview: React.FC = () => {
             {questions.map((question, index) => {
               const isAnswered = checkQuestionStatus(question);
               const questionNumber = index + 1;
-              const answer = answers[question.id];
 
               return (
                 <Card key={question.id} className="p-4">
@@ -168,13 +263,14 @@ export const ExamReview: React.FC = () => {
           </div>
 
           <div className="mt-8 flex justify-end gap-3">
-            <Button variant="outline" onClick={handleGoBack}>
+            <Button variant="outline" onClick={handleGoBack} disabled={isSubmitting}>
               Quay lại làm bài
             </Button>
             <Button
               onClick={handleFinalSubmit}
+              disabled={isSubmitting || !attemptId}
             >
-              Xác nhận nộp bài
+              {isSubmitting ? 'Đang nộp bài...' : 'Xác nhận nộp bài'}
             </Button>
           </div>
         </Card>

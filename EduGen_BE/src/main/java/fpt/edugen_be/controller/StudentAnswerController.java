@@ -216,6 +216,35 @@ public class StudentAnswerController {
     }
 
     /**
+     * Cập nhật điểm cho câu trả lời (chỉ dành cho giáo viên/admin chấm điểm)
+     * PUT /api/student-answers/{id}/points
+     */
+    @PutMapping("/{id}/points")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
+    @Operation(summary = "Cập nhật điểm cho câu trả lời (chỉ giáo viên/admin)")
+    public ResponseEntity<ApiResponse<StudentAnswerResponse>> updateAnswerPoints(
+            @PathVariable Long id,
+            @RequestBody java.util.Map<String, Double> request) {
+        
+        Double pointsEarned = request.get("pointsEarned");
+        if (pointsEarned == null) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.<StudentAnswerResponse>builder()
+                            .success(false)
+                            .message("pointsEarned là bắt buộc")
+                            .build());
+        }
+        
+        StudentAnswerResponse response = studentAnswerService.updateAnswerPoints(id, pointsEarned);
+        
+        return ResponseEntity.ok(ApiResponse.<StudentAnswerResponse>builder()
+                .success(true)
+                .message("Cập nhật điểm thành công")
+                .data(response)
+                .build());
+    }
+
+    /**
      * Helper method để lấy user ID từ authentication
      */
     private Long getCurrentUserId(Authentication authentication) {

@@ -53,5 +53,10 @@ public interface StudentAnswerService {
      * Xóa tất cả câu trả lời trong một session
      */
     void deleteAnswersBySession(Long studentId, String sessionId);
+    
+    /**
+     * Cập nhật điểm cho câu trả lời (chỉ dành cho giáo viên/admin chấm điểm)
+     */
+    StudentAnswerResponse updateAnswerPoints(Long answerId, Double pointsEarned);
 }
 
