@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Card } from '../../../components/common/Card';
 import { DashboardTabContent } from '../../../components/dashboard/DashboardTabContent';
@@ -6,6 +6,8 @@ import { Chart } from '../../../components/dashboard/Chart';
 import { useDashboard } from '../../../hooks/useDashboard';
 import { useDashboardChart } from '../../../hooks/useDashboardChart';
 import { useAuthStore } from '../../../store/useAuthStore';
+import { dashboardService } from '../../../services/dashboardService';
+import { notify } from '../../../components/common/Toast';
 import { 
   BookOpen, 
   HelpCircle, 
@@ -28,10 +30,12 @@ import {
   Wallet,
   Target,
   MessageSquare,
-  Sparkles
+  Sparkles,
+  DollarSign,
+  Download
 } from 'lucide-react';
 
-type TabType = 'overview' | 'content' | 'users' | 'assessments';
+type TabType = 'overview' | 'content' | 'users' | 'assessments' | 'revenue';
 
 interface StatCard {
   title: string;
@@ -47,6 +51,51 @@ export const Dashboard: React.FC = () => {
   const { dashboardSummary, isLoading, error } = useDashboard();
   const userRole = useAuthStore((state) => state.user?.role);
   const isAdmin = userRole === "ADMIN";
+  const [revenueReport, setRevenueReport] = useState<any>(null);
+  const [isLoadingRevenue, setIsLoadingRevenue] = useState(false);
+  
+  // Default to last month (1 month ago to today)
+  const getDefaultStartDate = () => {
+    const date = new Date();
+    date.setMonth(date.getMonth() - 1);
+    return date.toISOString().split('T')[0];
+  };
+  
+  const getDefaultEndDate = () => {
+    return new Date().toISOString().split('T')[0];
+  };
+  
+  const [startDate, setStartDate] = useState<string>(getDefaultStartDate());
+  const [endDate, setEndDate] = useState<string>(getDefaultEndDate());
+
+  const loadRevenueReport = async () => {
+    setIsLoadingRevenue(true);
+    try {
+      const report = await dashboardService.getRevenueReport(startDate || undefined, endDate || undefined);
+      setRevenueReport(report);
+    } catch (error: any) {
+      notify.error('Lỗi khi tải báo cáo doanh thu: ' + (error.message || 'Unknown error'));
+    } finally {
+      setIsLoadingRevenue(false);
+    }
+  };
+
+  const handleExportRevenue = async () => {
+    try {
+      await dashboardService.exportRevenueReport(startDate || undefined, endDate || undefined);
+      notify.success('Xuất báo cáo doanh thu thành công!');
+    } catch (error: any) {
+      notify.error('Lỗi khi xuất báo cáo: ' + (error.message || 'Unknown error'));
+    }
+  };
+
+  // Auto-load report when revenue tab is opened for the first time
+  useEffect(() => {
+    if (activeTab === 'revenue' && isAdmin && !revenueReport && !isLoadingRevenue && startDate && endDate) {
+      loadRevenueReport();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, isAdmin]);
   
   // Charts for overview tab
   const { 
@@ -344,6 +393,7 @@ export const Dashboard: React.FC = () => {
     { id: 'content', label: 'Nội dung', icon: <BookOpen className="h-5 w-5" /> },
     { id: 'users', label: 'Người dùng', icon: <Users className="h-5 w-5" /> },
     { id: 'assessments', label: 'Đánh giá', icon: <ClipboardList className="h-5 w-5" /> },
+    ...(isAdmin ? [{ id: 'revenue' as TabType, label: 'Doanh thu', icon: <DollarSign className="h-5 w-5" /> }] : []),
   ];
 
   const renderStatCard = (stat: StatCard, index: number) => (
@@ -671,6 +721,180 @@ export const Dashboard: React.FC = () => {
                 color="#ef4444"
               />
             </div>
+          </>
+        )}
+
+        {activeTab === 'revenue' && isAdmin && (
+          <>
+            <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl">
+              <div className="flex items-center justify-between mb-6">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-gradient-to-br from-green-500 to-green-600 rounded-lg">
+                    <DollarSign className="h-5 w-5 text-white" />
+                  </div>
+                  <h2 className="text-2xl font-bold text-gray-900">Báo cáo doanh thu</h2>
+                </div>
+                <button
+                  onClick={handleExportRevenue}
+                  className="flex items-center gap-2 px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg transition-colors"
+                >
+                  <Download className="h-4 w-4" />
+                  Xuất Excel
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Từ ngày</label>
+                  <input
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">Đến ngày</label>
+                  <input
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                  />
+                </div>
+                <div className="flex items-end">
+                  <button
+                    onClick={loadRevenueReport}
+                    disabled={isLoadingRevenue}
+                    className="w-full px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    {isLoadingRevenue ? 'Đang tải...' : 'Tải báo cáo'}
+                  </button>
+                </div>
+              </div>
+
+              {revenueReport && (
+                <div className="space-y-6">
+                  {/* Summary Cards */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-xl border border-green-200">
+                      <p className="text-sm text-green-700 font-medium mb-1">Tổng doanh thu</p>
+                      <p className="text-2xl font-bold text-green-900">
+                        {revenueReport.totalRevenue ? Number(revenueReport.totalRevenue).toLocaleString('vi-VN') : '0'} điểm
+                      </p>
+                    </div>
+                    <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-xl border border-blue-200">
+                      <p className="text-sm text-blue-700 font-medium mb-1">Điểm kiếm được</p>
+                      <p className="text-2xl font-bold text-blue-900">
+                        {revenueReport.totalPointsEarned ? Number(revenueReport.totalPointsEarned).toLocaleString('vi-VN') : '0'} điểm
+                      </p>
+                    </div>
+                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-xl border border-purple-200">
+                      <p className="text-sm text-purple-700 font-medium mb-1">Điểm đã đổi</p>
+                      <p className="text-2xl font-bold text-purple-900">
+                        {revenueReport.totalPointsExchanged ? Number(revenueReport.totalPointsExchanged).toLocaleString('vi-VN') : '0'} điểm
+                      </p>
+                    </div>
+                    <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-xl border border-orange-200">
+                      <p className="text-sm text-orange-700 font-medium mb-1">Token đã dùng</p>
+                      <p className="text-2xl font-bold text-orange-900">
+                        {revenueReport.totalTokensUsed ? Number(revenueReport.totalTokensUsed).toLocaleString('vi-VN') : '0'} token
+                      </p>
+                    </div>
+                    <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-4 rounded-xl border border-gray-200">
+                      <p className="text-sm text-gray-700 font-medium mb-1">Tổng giao dịch</p>
+                      <p className="text-2xl font-bold text-gray-900">
+                        {revenueReport.totalTransactions ? Number(revenueReport.totalTransactions).toLocaleString('vi-VN') : '0'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Charts Section */}
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {/* Revenue by Date Chart */}
+                    {revenueReport.revenueByDate && revenueReport.revenueByDate.length > 0 && (
+                      <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl">
+                        <Chart
+                          data={revenueReport.revenueByDate.map((item: any) => ({
+                            label: item.date ? new Date(item.date).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : 'N/A',
+                            value: item.totalPoints ? Number(item.totalPoints) : 0
+                          }))}
+                          title="Doanh thu theo ngày (Điểm)"
+                          color="#10b981"
+                          variant="area"
+                        />
+                      </Card>
+                    )}
+
+                    {/* Revenue by Type Chart */}
+                    {revenueReport.revenueByType && revenueReport.revenueByType.length > 0 && (
+                      <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl">
+                        <Chart
+                          data={revenueReport.revenueByType.map((item: any) => ({
+                            label: item.transactionType === 'EARN_POINTS' ? 'Kiếm điểm' 
+                                  : item.transactionType === 'EXCHANGE_POINTS' ? 'Đổi điểm'
+                                  : item.transactionType === 'USE_TOKEN' ? 'Dùng token'
+                                  : item.transactionType || 'Khác',
+                            value: item.totalPoints ? Number(item.totalPoints) : 0
+                          }))}
+                          title="Doanh thu theo loại giao dịch"
+                          color="#3b82f6"
+                          variant="bar"
+                        />
+                      </Card>
+                    )}
+                  </div>
+
+                  {/* Transactions Table */}
+                  {revenueReport.items && revenueReport.items.length > 0 && (
+                    <div className="overflow-x-auto">
+                      <table className="min-w-full bg-white rounded-lg overflow-hidden shadow-lg">
+                        <thead className="bg-gray-50">
+                          <tr>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">STT</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Người dùng</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Loại</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Điểm</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Token</th>
+                            <th className="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Ngày</th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-gray-200">
+                          {revenueReport.items.slice(0, 20).map((item: any, index: number) => (
+                            <tr key={item.transactionId || index} className="hover:bg-gray-50">
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{index + 1}</td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{item.userName || 'N/A'}</td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">{item.transactionType || 'N/A'}</td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                {item.pointsChange ? Number(item.pointsChange).toLocaleString('vi-VN') : '0'}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                {item.tokensChange ? Number(item.tokensChange).toLocaleString('vi-VN') : '0'}
+                              </td>
+                              <td className="px-4 py-3 whitespace-nowrap text-sm text-gray-900">
+                                {item.transactionDate || 'N/A'}
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                      {revenueReport.items.length > 20 && (
+                        <p className="mt-2 text-sm text-gray-500 text-center">
+                          Hiển thị 20/{revenueReport.items.length} giao dịch. Xem đầy đủ trong file Excel.
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {!revenueReport && !isLoadingRevenue && (
+                <div className="text-center py-12 text-gray-500">
+                  <DollarSign className="h-12 w-12 mx-auto mb-4 text-gray-400" />
+                  <p>Chọn khoảng thời gian và nhấn "Tải báo cáo" để xem dữ liệu</p>
+                </div>
+              )}
+            </Card>
           </>
         )}
       </div>

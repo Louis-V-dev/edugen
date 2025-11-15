@@ -35,4 +35,6 @@ public interface DashboardService {
     TimeSeriesChartResponse getAccountsChart(ChartFilterType filterType, LocalDate startDate, LocalDate endDate);
 
     List<StudentSubmissionResponse> getStudentSubmissions(String filter, Long classroomId);
+
+    fpt.edugen_be.dto.response.dashboard.RevenueReportResponse getRevenueReport(LocalDate startDate, LocalDate endDate);
 }
