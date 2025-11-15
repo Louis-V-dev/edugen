@@ -3,6 +3,7 @@ package fpt.edugen_be.dto.response;
 import lombok.*;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Getter
 @Setter
@@ -35,5 +36,12 @@ public class ExamQuestionResponse {
     private LocalDateTime updatedAt;
     private String createdBy;
     private String updatedBy;
+    
+    // Additional fields for exam taking
+    private Long skillId;
+    private String skillName;
+    private List<OptionResponse> options;
+    private Long passageId;
+    private String passageContent;
 }
 

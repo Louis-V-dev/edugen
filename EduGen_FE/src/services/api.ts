@@ -33,9 +33,17 @@ apiClient.interceptors.request.use(
       console.log(`🟢 Request: ${config.method?.toUpperCase()} ${finalUrl}`);
       if (token) {
         console.log(`🔑 Token present: ${token.substring(0, 20)}...`);
+        console.log(`🔑 Full token: ${token}`);
       } else {
         console.warn(`⚠️ No token found in store`);
+        console.warn(`⚠️ Auth store state:`, useAuthStore.getState());
       }
+      
+      // Log headers that will be sent
+      console.log(`📤 Request headers:`, {
+        Authorization: config.headers?.Authorization ? 'Bearer ***' : 'NOT SET',
+        'Content-Type': config.headers?.['Content-Type'],
+      });
     }
 
     if (token) {

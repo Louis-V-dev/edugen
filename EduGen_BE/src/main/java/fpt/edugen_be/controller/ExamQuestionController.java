@@ -1,5 +1,6 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.ExamQuestionConstant;
 import fpt.edugen_be.dto.request.ExamQuestionRequest;
 import fpt.edugen_be.dto.response.ExamQuestionResponse;
@@ -40,8 +41,9 @@ public class ExamQuestionController {
     @GetMapping("/exam/{examId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Lấy danh sách câu hỏi theo đề thi")
-    public ResponseEntity<List<ExamQuestionResponse>> getExamQuestionsByExamId(@PathVariable Long examId) {
-        return ResponseEntity.ok(examQuestionService.findByExamId(examId));
+    public ResponseEntity<ApiResponse<List<ExamQuestionResponse>>> getExamQuestionsByExamId(@PathVariable Long examId) {
+        List<ExamQuestionResponse> examQuestions = examQuestionService.findByExamId(examId);
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách câu hỏi đề thi thành công", examQuestions));
     }
 
     @PostMapping

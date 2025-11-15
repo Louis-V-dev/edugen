@@ -102,7 +102,29 @@ public class AttemptsServiceImpl implements AttemptsService {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public AttemptsResponse getInProgressAttempt(Long userId, Long examId) {
+        java.util.Optional<Attempts> existingAttempt = attemptsRepository
+                .findByUserIdAndExamIdAndStatusAndIsDeletedFalse(userId, examId, AttemptStatus.IN_PROGRESS);
+        
+        if (existingAttempt.isPresent()) {
+            return toResponse(existingAttempt.get());
+        }
+        return null;
+    }
+
+    @Override
     public AttemptsResponse startAttempt(Long userId, Long examId) {
+        // Check if there's already an IN_PROGRESS attempt
+        java.util.Optional<Attempts> existingAttempt = attemptsRepository
+                .findByUserIdAndExamIdAndStatusAndIsDeletedFalse(userId, examId, AttemptStatus.IN_PROGRESS);
+        
+        if (existingAttempt.isPresent()) {
+            // Return existing attempt instead of creating a new one
+            log.info("Found existing IN_PROGRESS attempt for user {} and exam {}", userId, examId);
+            return toResponse(existingAttempt.get());
+        }
+        
         Account user = accountRepository.findById(userId)
                 .orElseThrow(() -> new RuntimeException("User not found with id: " + userId));
         
@@ -125,8 +147,11 @@ public class AttemptsServiceImpl implements AttemptsService {
                 .startedAt(LocalDateTime.now())
                 .status(AttemptStatus.IN_PROGRESS)
                 .build();
+        attempt.setDeleted(false);
+        attempt.setActive(true);
 
         Attempts savedAttempt = attemptsRepository.save(attempt);
+        log.info("Created new attempt for user {} and exam {} with startedAt: {}", userId, examId, savedAttempt.getStartedAt());
         return toResponse(savedAttempt);
     }
 

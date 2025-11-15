@@ -49,6 +49,8 @@ export interface ExamRequirementDto {
   lessonNames?: string[];
 }
 
+import type { QuestionOption } from './question';
+
 export interface ExamQuestionResponseDto {
   id: number;
   examId?: number | null;
@@ -75,6 +77,12 @@ export interface ExamQuestionResponseDto {
   updatedAt?: string;
   createdBy?: string | null;
   updatedBy?: string | null;
+  // Additional fields for exam taking
+  skillId?: number | null;
+  skillName?: string | null;
+  options?: QuestionOption[] | null;
+  passageId?: number | null;
+  passageContent?: string | null;
 }
 
 export interface ExamResponseDto {
