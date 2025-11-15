@@ -536,21 +536,22 @@ public class DashboardServiceImpl implements DashboardService {
     @Override
     @Transactional(readOnly = true)
     public List<StudentSubmissionResponse> getStudentSubmissions(String filter, Long classroomId) {
-        // Temporarily commented for testing
-        // Account currentUser = getCurrentAccount();
-        // validateStudent(currentUser);
+        // Lấy student ID từ token (authentication)
+        Account currentUser = getCurrentAccount();
+        validateStudent(currentUser);
         
-        // Hardcode student ID = 1 for testing
-        Account currentUser = accountRepository.findById(1L)
-                .orElseThrow(() -> new ResourceNotFoundException("Student not found"));
+        log.info("Getting student submissions for student ID: {}, classroomId: {}", currentUser.getId(), classroomId);
 
         // Lấy tất cả classrooms mà student đã join (với fetch join để tránh lazy loading)
         List<ClassEnrollment> enrollments = classEnrollmentRepository.findByStudent_IdAndIsDeletedFalse(currentUser.getId());
         List<Long> classroomIds = enrollments.stream()
                 .map(enrollment -> enrollment.getClassroom().getId())
                 .toList();
+        
+        log.info("Student {} has joined {} classrooms: {}", currentUser.getId(), classroomIds.size(), classroomIds);
 
         if (classroomIds.isEmpty()) {
+            log.warn("Student {} has not joined any classrooms", currentUser.getId());
             return new ArrayList<>();
         }
 
@@ -558,15 +559,60 @@ public class DashboardServiceImpl implements DashboardService {
         if (classroomId != null) {
             if (!classroomIds.contains(classroomId)) {
                 // Student chưa join classroom này, return empty
+                log.warn("Student {} has not joined classroom {}", currentUser.getId(), classroomId);
                 return new ArrayList<>();
             }
             classroomIds = List.of(classroomId);
+            log.info("Filtering exams for classroomId: {}", classroomId);
         }
 
         // Fetch exams với matrix và classroom để tránh LazyInitializationException
         // Lấy exams từ cả exam.classroom (deprecated) và exam.classrooms (ManyToMany)
-        // Sử dụng query tối ưu để JOIN với bảng exam_classroom
-        List<Exam> allExams = examRepository.findByClassroomsIncludingManyToMany(classroomIds);
+        // Bước 1: Dùng native query để lấy exam IDs từ bảng exam_classroom
+        log.info("Fetching exam IDs from exam_classroom table for classroomIds: {}", classroomIds);
+        List<Long> examIds = examRepository.findExamIdsByClassroomsIncludingManyToMany(classroomIds);
+        log.info("Found {} exam IDs from exam_classroom: {}", examIds.size(), examIds);
+        
+        // Debug: Check if there are any exams in database at all
+        long totalExams = examRepository.count();
+        log.info("Total exams in database: {}", totalExams);
+        
+        // Debug: Check exams with isDeleted=false and isActive=true
+        List<Exam> allActiveExams = examRepository.findAll().stream()
+                .filter(e -> !e.isDeleted() && e.isActive())
+                .toList();
+        log.info("Total active exams in database: {}", allActiveExams.size());
+        
+        // Debug: Check if any exams are mapped to classroom 1 via exam_classroom table
+        if (!classroomIds.isEmpty()) {
+            for (Long cId : classroomIds) {
+                log.info("Checking for exams mapped to classroom {} via exam_classroom table", cId);
+            }
+        }
+        
+        // Bước 2: Load full exam entities với EntityGraph để load relationships
+        List<Exam> allExams;
+        if (examIds.isEmpty()) {
+            log.warn("No exam IDs found for classroomIds: {}", classroomIds);
+            allExams = new ArrayList<>();
+        } else {
+            allExams = examRepository.findByIdInAndIsDeletedFalse(examIds);
+            log.info("Loaded {} exam entities with relationships", allExams.size());
+            
+            // Log exam details
+            for (Exam exam : allExams) {
+                log.info("Exam ID: {}, Name: {}, Classroom ID: {}, Classrooms size: {}", 
+                    exam.getId(), exam.getName(), 
+                    exam.getClassroom() != null ? exam.getClassroom().getId() : null,
+                    exam.getClassrooms() != null ? exam.getClassrooms().size() : 0);
+                if (exam.getClassrooms() != null && !exam.getClassrooms().isEmpty()) {
+                    log.info("Exam {} is mapped to classrooms: {}", exam.getId(),
+                        exam.getClassrooms().stream()
+                            .map(c -> c.getId().toString())
+                            .collect(java.util.stream.Collectors.joining(", ")));
+                }
+            }
+        }
 
         // Lấy tất cả attempts của student
         List<Attempts> studentAttempts = attemptsRepository.findByUserId(currentUser.getId()).stream()
@@ -631,27 +677,48 @@ public class DashboardServiceImpl implements DashboardService {
         submissions.sort(Comparator.comparing(StudentSubmissionResponse::getDeadline,
                 Comparator.nullsLast(Comparator.naturalOrder())));
 
+        log.info("Returning {} submissions for student {} with filter: {}", 
+            submissions.size(), currentUser.getId(), filter);
+        
         return submissions;
     }
 
     private Account getCurrentAccount() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null) {
+            log.error("Authentication is null");
             throw new ForbiddenException("Không có thông tin xác thực");
         }
 
         Object principal = authentication.getPrincipal();
         if (!(principal instanceof CustomUserDetails customUserDetails)) {
+            log.error("Principal is not CustomUserDetails: {}", principal != null ? principal.getClass().getName() : "null");
             throw new ForbiddenException("Không có thông tin xác thực");
         }
 
         Account account = customUserDetails.getAccount();
         if (account == null) {
+            log.error("Account is null in CustomUserDetails");
             throw new ResourceNotFoundException("Không tìm thấy tài khoản");
         }
 
-        return accountRepository.findById(account.getId())
+        // Debug: Log authorities
+        log.debug("User {} has authorities: {}", account.getUsername(), 
+                authentication.getAuthorities().stream()
+                        .map(a -> a.getAuthority())
+                        .toList());
+
+        Account foundAccount = accountRepository.findById(account.getId())
                 .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy tài khoản"));
+        
+        // Debug: Log role
+        if (foundAccount.getRole() != null) {
+            log.debug("Account {} has role: {}", foundAccount.getId(), foundAccount.getRole().getRoleName());
+        } else {
+            log.warn("Account {} has no role", foundAccount.getId());
+        }
+        
+        return foundAccount;
     }
 
     private void validateStudent(Account account) {

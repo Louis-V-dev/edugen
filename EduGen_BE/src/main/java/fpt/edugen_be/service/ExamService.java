@@ -31,5 +31,13 @@ public interface ExamService {
      * Called when a classroom is created or updated with a specific grade.
      */
     void syncExamClassroomMappingsForGrade(Long gradeId);
+
+    /**
+     * Verify exam password.
+     * @param examId Exam ID
+     * @param password Plain text password to verify
+     * @return true if password is correct, false otherwise
+     */
+    boolean verifyPassword(Long examId, String password);
 }
 

@@ -1,5 +1,6 @@
 import { EXAM_QUESTIONS } from '../constants/examConstant';
 import type { ExamQuestionRequestPayload, ExamQuestionResponseDto } from '../types';
+import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
 export const examQuestionService = {
@@ -12,11 +13,14 @@ export const examQuestionService = {
   },
 
   getQuestionsByExam: async (examId: number): Promise<ExamQuestionResponseDto[]> => {
-    const response = await apiClient.get<ExamQuestionResponseDto[]>(`/${EXAM_QUESTIONS}/exam/${examId}`);
+    const response = await apiClient.get<ApiResponse<ExamQuestionResponseDto[]>>(`/${EXAM_QUESTIONS}/exam/${examId}`);
     if (response.status >= 400) {
-      throw new Error(response.statusText || 'Không thể tải danh sách câu hỏi của đề thi');
+      throw new Error(response.data?.message || response.statusText || 'Không thể tải danh sách câu hỏi của đề thi');
     }
-    return Array.isArray(response.data) ? response.data : [];
+    if (response.data?.success && response.data.data) {
+      return Array.isArray(response.data.data) ? response.data.data : [];
+    }
+    return [];
   },
 
   deleteExamQuestion: async (examQuestionId: number): Promise<void> => {

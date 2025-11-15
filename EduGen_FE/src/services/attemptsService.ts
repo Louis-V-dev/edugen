@@ -1,170 +1,88 @@
-import { API_BASE_URL } from '../constants/apiConstants';
 import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
-const API_BASE = `${API_BASE_URL}/attempts`;
-
-export interface AttemptsRequest {
-  userId: number;
-  examId: number;
-  startedAt?: string;
-  completedAt?: string;
-  score?: number;
-  status?: string;
-}
-
-export interface AttemptsResponse {
+export interface AttemptsResponseDto {
   id: number;
   userId: number;
   examId: number;
-  startedAt?: string;
-  completedAt?: string;
-  score?: number;
-  status?: string;
+  startedAt: string; // ISO datetime string
+  completedAt?: string | null;
+  score?: number | null;
+  status: string; // 'IN_PROGRESS', 'COMPLETED', etc.
   isDeleted?: boolean;
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;
-  createdBy?: string;
-  updatedBy?: string;
-  // Extended fields from backend
-  userName?: string;
-  userEmail?: string;
-  examName?: string;
-  examTotalPoints?: number;
+  createdBy?: string | null;
+  updatedBy?: string | null;
 }
+
+const ATTEMPTS_BASE = 'attempts';
 
 export const attemptsService = {
   /**
-   * Lấy danh sách tất cả bài làm
-   * GET /api/attempts
+   * Lấy attempt đang IN_PROGRESS cho exam (tự động lấy userId từ token)
    */
-  getAllAttempts: async (): Promise<AttemptsResponse[]> => {
-    const response = await apiClient.get<AttemptsResponse[]>(API_BASE);
-    if (response.status >= 400) {
-      throw new Error(response.statusText || `HTTP ${response.status}`);
+  getInProgressAttempt: async (examId: number): Promise<AttemptsResponseDto | null> => {
+    try {
+      const response = await apiClient.get<ApiResponse<AttemptsResponseDto | null>>(
+        `/${ATTEMPTS_BASE}/exam/${examId}/in-progress`
+      );
+      
+      if (response.status >= 400) {
+        throw new Error(response.data?.message || response.statusText || `HTTP ${response.status}`);
+      }
+      
+      if (response.data?.success && response.data.data) {
+        return response.data.data;
+      }
+      
+      return null;
+    } catch (error: any) {
+      if (error.response?.status === 404) {
+        return null;
+      }
+      throw error;
     }
-    const payload = response.data;
-    if (Array.isArray(payload)) {
-      return payload;
-    }
-    return [];
   },
 
   /**
-   * Lấy thông tin bài làm theo ID
-   * GET /api/attempts/{id}
+   * Bắt đầu làm bài (tự động lấy userId từ token)
    */
-  getAttemptById: async (id: number): Promise<AttemptsResponse> => {
-    const response = await apiClient.get<AttemptsResponse>(`${API_BASE}/${id}`);
-    if (response.status >= 400 || !response.data) {
-      throw new Error(response.statusText || `Không thể tải chi tiết bài làm ${id}`);
-    }
-    return response.data;
-  },
-
-  /**
-   * Lấy danh sách bài làm theo người dùng
-   * GET /api/attempts/user/{userId}
-   */
-  getAttemptsByUserId: async (userId: number): Promise<AttemptsResponse[]> => {
-    const response = await apiClient.get<AttemptsResponse[]>(`${API_BASE}/user/${userId}`);
-    if (response.status >= 400) {
-      throw new Error(response.statusText || `HTTP ${response.status}`);
-    }
-    const payload = response.data;
-    if (Array.isArray(payload)) {
-      return payload;
-    }
-    return [];
-  },
-
-  /**
-   * Lấy danh sách bài làm theo đề thi
-   * GET /api/attempts/exam/{examId}
-   */
-  getAttemptsByExamId: async (examId: number): Promise<AttemptsResponse[]> => {
-    const response = await apiClient.get<AttemptsResponse[]>(`${API_BASE}/exam/${examId}`);
-    if (response.status >= 400) {
-      throw new Error(response.statusText || `HTTP ${response.status}`);
-    }
-    const payload = response.data;
-    if (Array.isArray(payload)) {
-      return payload;
-    }
-    return [];
-  },
-
-  /**
-   * Tạo mới bài làm
-   * POST /api/attempts
-   */
-  createAttempt: async (data: AttemptsRequest): Promise<AttemptsResponse> => {
-    const response = await apiClient.post<AttemptsResponse>(API_BASE, data);
-    if (response.status >= 400 || !response.data) {
-      throw new Error(response.statusText || 'Không thể tạo bài làm');
-    }
-    return response.data;
-  },
-
-  /**
-   * Bắt đầu làm bài
-   * POST /api/attempts/start
-   */
-  startAttempt: async (userId: number, examId: number): Promise<AttemptsResponse> => {
-    const response = await apiClient.post<AttemptsResponse>(
-      `${API_BASE}/start?userId=${userId}&examId=${examId}`
+  startAttempt: async (examId: number): Promise<AttemptsResponseDto> => {
+    const response = await apiClient.post<ApiResponse<AttemptsResponseDto>>(
+      `/${ATTEMPTS_BASE}/start?examId=${examId}`
     );
-    if (response.status >= 400 || !response.data) {
-      throw new Error(response.statusText || 'Không thể bắt đầu bài làm');
+    
+    if (response.status >= 400) {
+      throw new Error(response.data?.message || response.statusText || `HTTP ${response.status}`);
     }
-    return response.data;
+    
+    if (!response.data?.success || !response.data.data) {
+      throw new Error(response.data?.message || 'Không thể bắt đầu làm bài');
+    }
+    
+    return response.data.data;
   },
 
   /**
    * Hoàn thành bài làm
-   * PUT /api/attempts/{id}/complete
    */
-  completeAttempt: async (id: number, score?: number): Promise<AttemptsResponse> => {
-    const queryParams = score !== undefined ? `?score=${score}` : '';
-    const response = await apiClient.put<AttemptsResponse>(
-      `${API_BASE}/${id}/complete${queryParams}`
-    );
-    if (response.status >= 400 || !response.data) {
-      throw new Error(response.statusText || 'Không thể hoàn thành bài làm');
+  completeAttempt: async (attemptId: number, score?: number): Promise<AttemptsResponseDto> => {
+    const url = score !== undefined 
+      ? `/${ATTEMPTS_BASE}/${attemptId}/complete?score=${score}`
+      : `/${ATTEMPTS_BASE}/${attemptId}/complete`;
+    
+    const response = await apiClient.put<AttemptsResponseDto>(url);
+    
+    if (response.status >= 400) {
+      throw new Error(response.statusText || `HTTP ${response.status}`);
     }
-    return response.data;
-  },
-
-  /**
-   * Cập nhật bài làm
-   * PUT /api/attempts/{id}
-   */
-  updateAttempt: async (id: number, data: AttemptsRequest): Promise<AttemptsResponse> => {
-    const response = await apiClient.put<AttemptsResponse>(`${API_BASE}/${id}`, data);
-    if (response.status >= 400 || !response.data) {
-      throw new Error(response.statusText || 'Không thể cập nhật bài làm');
+    
+    if (!response.data) {
+      throw new Error('Không thể hoàn thành bài làm');
     }
-    return response.data;
-  },
-
-  /**
-   * Xóa mềm bài làm
-   * DELETE /api/attempts/{id}
-   */
-  deleteAttempt: async (id: number): Promise<void> => {
-    await apiClient.delete(`${API_BASE}/${id}`);
-  },
-
-  /**
-   * Khôi phục bài làm đã xóa
-   * PUT /api/attempts/{id}/restore
-   */
-  restoreAttempt: async (id: number): Promise<AttemptsResponse> => {
-    const response = await apiClient.put<AttemptsResponse>(`${API_BASE}/${id}/restore`);
-    if (response.status >= 400 || !response.data) {
-      throw new Error(response.statusText || 'Không thể khôi phục bài làm');
-    }
+    
     return response.data;
   },
 };

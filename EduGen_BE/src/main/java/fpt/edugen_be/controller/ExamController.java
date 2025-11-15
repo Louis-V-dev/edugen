@@ -1,7 +1,9 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.ExamConstant;
 import fpt.edugen_be.dto.request.ExamImportRequest;
+import fpt.edugen_be.dto.request.ExamPasswordVerifyRequest;
 import fpt.edugen_be.dto.request.ExamRequest;
 import fpt.edugen_be.dto.response.ExamImportResponse;
 import fpt.edugen_be.dto.response.ExamResponse;
@@ -34,43 +36,51 @@ public class ExamController {
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Lấy danh sách tất cả đề thi")
-    public ResponseEntity<List<ExamResponse>> getAllExams() {
-        return ResponseEntity.ok(examService.findAll());
+    public ResponseEntity<ApiResponse<List<ExamResponse>>> getAllExams() {
+        List<ExamResponse> exams = examService.findAll();
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách đề thi thành công", exams));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
     @Operation(summary = "Lấy thông tin đề thi theo ID")
-    public ResponseEntity<ExamResponse> getExamById(@PathVariable Long id) {
-        return ResponseEntity.ok(examService.findById(id));
+    public ResponseEntity<ApiResponse<ExamResponse>> getExamById(@PathVariable Long id) {
+        ExamResponse exam = examService.findById(id);
+        return ResponseEntity.ok(ApiResponse.success("Lấy thông tin đề thi thành công", exam));
     }
 
     @GetMapping("/matrix/{matrixId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Lấy danh sách đề thi theo ma trận")
-    public ResponseEntity<List<ExamResponse>> getExamsByMatrixId(@PathVariable Long matrixId) {
-        return ResponseEntity.ok(examService.findByMatrixId(matrixId));
+    public ResponseEntity<ApiResponse<List<ExamResponse>>> getExamsByMatrixId(@PathVariable Long matrixId) {
+        List<ExamResponse> exams = examService.findByMatrixId(matrixId);
+        return ResponseEntity.ok(ApiResponse.success("Lấy danh sách đề thi theo ma trận thành công", exams));
     }
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tạo mới đề thi")
-    public ResponseEntity<ExamResponse> createExam(@Valid @RequestBody ExamRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(examService.create(request));
+    public ResponseEntity<ApiResponse<ExamResponse>> createExam(@Valid @RequestBody ExamRequest request) {
+        ExamResponse exam = examService.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tạo đề thi thành công", exam));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Cập nhật đề thi")
-    public ResponseEntity<ExamResponse> updateExam(@PathVariable Long id, @Valid @RequestBody ExamRequest request) {
-        return ResponseEntity.ok(examService.update(id, request));
+    public ResponseEntity<ApiResponse<ExamResponse>> updateExam(@PathVariable Long id, @Valid @RequestBody ExamRequest request) {
+        ExamResponse exam = examService.update(id, request);
+        return ResponseEntity.ok(ApiResponse.success("Cập nhật đề thi thành công", exam));
     }
 
     @PostMapping("/from-matrix")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Tạo đề thi từ ma trận (tự động rút câu và phân bổ điểm)")
-    public ResponseEntity<ExamResponse> createExamFromMatrix(@Valid @RequestBody ExamRequest request) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(examService.createFromMatrix(request));
+    public ResponseEntity<ApiResponse<ExamResponse>> createExamFromMatrix(@Valid @RequestBody ExamRequest request) {
+        ExamResponse exam = examService.createFromMatrix(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Tạo đề thi từ ma trận thành công", exam));
     }
 
     @DeleteMapping("/{id}")
@@ -84,8 +94,24 @@ public class ExamController {
     @PutMapping("/{id}/restore")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER')")
     @Operation(summary = "Khôi phục đề thi đã xóa")
-    public ResponseEntity<ExamResponse> restoreExam(@PathVariable Long id) {
-        return ResponseEntity.ok(examService.restore(id));
+    public ResponseEntity<ApiResponse<ExamResponse>> restoreExam(@PathVariable Long id) {
+        ExamResponse exam = examService.restore(id);
+        return ResponseEntity.ok(ApiResponse.success("Khôi phục đề thi thành công", exam));
+    }
+
+    @PostMapping("/{id}/verify-password")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    @Operation(summary = "Xác thực mật khẩu đề thi")
+    public ResponseEntity<ApiResponse<Boolean>> verifyPassword(
+            @PathVariable Long id,
+            @Valid @RequestBody ExamPasswordVerifyRequest request) {
+        boolean isValid = examService.verifyPassword(id, request.getPassword());
+        if (isValid) {
+            return ResponseEntity.ok(ApiResponse.success("Mật khẩu đúng", true));
+        } else {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Mật khẩu không đúng"));
+        }
     }
 
     // Export endpoints

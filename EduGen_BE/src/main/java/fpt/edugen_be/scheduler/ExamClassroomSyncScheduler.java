@@ -17,11 +17,7 @@ public class ExamClassroomSyncScheduler {
 
     private final ExamService examService;
 
-    /**
-     * Sync exam-classroom mappings every hour
-     * This ensures that new classrooms are automatically mapped to existing exams
-     */
-    @Scheduled(fixedRate = 3600000) // 1 hour = 3600000 milliseconds
+    @Scheduled(fixedRate = 3600000) 
     public void syncExamClassroomMappings() {
         log.info("Starting scheduled sync of exam-classroom mappings");
         try {

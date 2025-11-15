@@ -28,6 +28,7 @@ import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LessonPlanRepository;
 import fpt.edugen_be.repository.LessonRepository;
 import fpt.edugen_be.repository.MatrixRepository;
+import fpt.edugen_be.exception.ResourceNotFoundException;
 import fpt.edugen_be.service.ExamQuestionService;
 import fpt.edugen_be.service.ExamService;
 import fpt.edugen_be.dto.request.ExamQuestionRequest;
@@ -157,11 +158,16 @@ public class ExamServiceImpl implements ExamService {
         exam.getExamQuestions().clear();
         populateRequirementsFromMatrix(exam, matrix, topicLessonSelections, skillLessonSelections);
 
-        // Auto-map exam with classrooms based on grade if no specific classroom is selected
-        mapExamToClassrooms(exam, request.getClassroomId());
-
+        // Save exam first to get ID
         Exam saved = examRepository.save(exam);
         
+        // Auto-map exam with classrooms based on grade if no specific classroom is selected
+        // Must be called AFTER save to ensure exam has ID for ManyToMany relationship
+        mapExamToClassrooms(saved, request.getClassroomId());
+
+        // Save again to persist ManyToMany relationship
+        saved = examRepository.save(saved);
+
         // Auto-create ExamQuestions from selectedQuestionIds if provided
         if (request.getTopicSelections() != null && !request.getTopicSelections().isEmpty()) {
             createExamQuestionsFromSelections(saved, request.getTopicSelections(), matrix);
@@ -1098,5 +1104,26 @@ public class ExamServiceImpl implements ExamService {
         int currentValue = current != null ? current : 0;
         int remaining = required - currentValue;
         return Math.max(remaining, 0);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public boolean verifyPassword(Long examId, String password) {
+        Exam exam = examRepository.findById(examId)
+                .orElseThrow(() -> new ResourceNotFoundException("Không tìm thấy đề thi với ID: " + examId));
+
+        // If exam doesn't have password set, return true (no password required)
+        if (exam.getPassword() == null || exam.getPassword().isBlank()) {
+            return true;
+        }
+
+        // If exam has password, MUST verify it (regardless of alwaysOpen)
+        // If no password provided, return false
+        if (password == null || password.isBlank()) {
+            return false;
+        }
+
+        // Verify password using PasswordEncoder
+        return passwordEncoder.matches(password, exam.getPassword());
     }
 }

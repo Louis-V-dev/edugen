@@ -1,41 +1,67 @@
 import { EXAMS, EXAMS_FROM_MATRIX } from '../constants/examConstant';
 import type { ExamRequest, ExamResponseDto } from '../types';
+import type { ApiResponse } from '../types/api';
 import { apiClient } from './api';
 
 export const examService = {
   getExams: async (): Promise<ExamResponseDto[]> => {
-    const response = await apiClient.get<ExamResponseDto[]>(`/${EXAMS}`);
+    const response = await apiClient.get<ApiResponse<ExamResponseDto[]>>(`/${EXAMS}`);
     if (response.status >= 400) {
-      throw new Error(response.statusText || `HTTP ${response.status}`);
+      throw new Error(response.data?.message || response.statusText || `HTTP ${response.status}`);
     }
-    const payload = response.data;
-    if (Array.isArray(payload)) {
-      return payload;
+    if (response.data?.success && response.data.data) {
+      return Array.isArray(response.data.data) ? response.data.data : [];
     }
     return [];
   },
 
   createFromMatrix: async (payload: ExamRequest): Promise<ExamResponseDto> => {
     const url = `/${EXAMS}/${EXAMS_FROM_MATRIX}`;
-    const response = await apiClient.post<ExamResponseDto>(url, payload);
+    const response = await apiClient.post<ApiResponse<ExamResponseDto>>(url, payload);
     if (response.status >= 400) {
-      const errorMessage =
-        typeof response.data === 'object' && response.data !== null && 'message' in response.data
-          ? // @ts-expect-error runtime guard
-            response.data.message
-          : response.statusText || `HTTP ${response.status}`;
+      const errorMessage = response.data?.message || response.statusText || `HTTP ${response.status}`;
       throw new Error(errorMessage);
     }
-    if (!response.data) {
-      throw new Error('Không thể tạo đề thi từ ma trận');
+    if (!response.data?.success || !response.data.data) {
+      throw new Error(response.data?.message || 'Không thể tạo đề thi từ ma trận');
     }
-    return response.data;
+    return response.data.data;
   },
 
   getExamById: async (examId: number): Promise<ExamResponseDto> => {
-    const response = await apiClient.get<ExamResponseDto>(`/${EXAMS}/${examId}`);
-    if (response.status >= 400 || !response.data) {
-      throw new Error(response.statusText || `Không thể tải chi tiết đề thi ${examId}`);
+    try {
+      const response = await apiClient.get<ApiResponse<ExamResponseDto>>(`/${EXAMS}/${examId}`);
+      
+      // Log for debugging
+      if (import.meta.env.DEV) {
+        console.log(`📋 getExamById response status: ${response.status}`);
+        console.log(`📋 getExamById response data:`, response.data);
+        console.log(`📋 getExamById request headers:`, response.config?.headers);
+      }
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || response.statusText || `HTTP ${response.status}`;
+        console.error(`❌ getExamById error: ${errorMessage}`);
+        throw new Error(errorMessage);
+      }
+      
+      if (!response.data?.success || !response.data.data) {
+        throw new Error(response.data?.message || `Không thể tải chi tiết đề thi ${examId}`);
+      }
+      
+      return response.data.data;
+    } catch (error: any) {
+      // Enhanced error handling
+      if (error.response) {
+        console.error(`❌ getExamById API error:`, {
+          status: error.response.status,
+          statusText: error.response.statusText,
+          data: error.response.data,
+          headers: error.config?.headers,
+        });
+        throw new Error(error.response.data?.message || error.response.statusText || `HTTP ${error.response.status}`);
+      }
+      throw error;
     }
     return response.data;
   },
@@ -53,7 +79,35 @@ export const examService = {
     if (!response.data) {
       throw new Error('Không thể cập nhật đề thi');
     }
-    return response.data;
+  },
+
+  verifyPassword: async (examId: number, password: string): Promise<boolean> => {
+    try {
+      const response = await apiClient.post<ApiResponse<boolean>>(
+        `/${EXAMS}/${examId}/verify-password`,
+        { password }
+      );
+      
+      if (response.status >= 400) {
+        const errorMessage = response.data?.message || response.statusText || `HTTP ${response.status}`;
+        throw new Error(errorMessage);
+      }
+      
+      if (!response.data?.success) {
+        throw new Error(response.data?.message || 'Không thể xác thực mật khẩu');
+      }
+      
+      return response.data.data === true;
+    } catch (error: any) {
+      if (error.response) {
+        // If 401, password is incorrect
+        if (error.response.status === 401) {
+          return false;
+        }
+        throw new Error(error.response.data?.message || error.response.statusText || `HTTP ${error.response.status}`);
+      }
+      throw error;
+    }
   },
 
   // Export functions

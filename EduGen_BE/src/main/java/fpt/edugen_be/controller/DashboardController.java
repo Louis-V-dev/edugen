@@ -195,7 +195,7 @@ public class DashboardController {
     }
 
     @GetMapping("/student/submissions")
-    // @PreAuthorize("hasAnyRole('STUDENT')") // Temporarily commented for testing
+    @PreAuthorize("hasRole('STUDENT')")
     @Operation(summary = "Lấy danh sách submissions/exams của học sinh")
     public ResponseEntity<ApiResponse<List<StudentSubmissionResponse>>> getStudentSubmissions(
             @Parameter(description = "Filter: today, week, month, all", example = "week")

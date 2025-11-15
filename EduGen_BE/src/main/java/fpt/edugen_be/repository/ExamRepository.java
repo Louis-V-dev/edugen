@@ -17,16 +17,23 @@ public interface ExamRepository extends JpaRepository<Exam, Long> {
     List<Exam> findByIsDeletedFalseAndIsActiveTrueAndClassroom_IdIn(List<Long> classroomIds);
 
     /**
-     * Lấy exams từ cả exam.classroom (deprecated) và exam.classrooms (ManyToMany)
-     * Query này JOIN với bảng exam_classroom để lấy exams được map với classrooms
-     * Sử dụng JOIN FETCH để đảm bảo classrooms được load và filter đúng
+     * Lấy exam IDs từ bảng exam_classroom (ManyToMany) và exam.classroom (deprecated)
+     * Query này JOIN trực tiếp với bảng exam_classroom để lấy exam IDs
+     * Note: Không filter theo is_active vì students cần thấy cả exams chưa active (draft)
      */
-    @Query("SELECT DISTINCT e FROM Exam e " +
-           "LEFT JOIN FETCH e.classrooms c " +
-           "LEFT JOIN FETCH e.matrix m " +
-           "LEFT JOIN FETCH e.classroom cl " +
-           "WHERE e.isDeleted = false AND e.isActive = true " +
-           "AND (e.classroom.id IN :classroomIds OR c.id IN :classroomIds)")
-    List<Exam> findByClassroomsIncludingManyToMany(@Param("classroomIds") List<Long> classroomIds);
+    @Query(value = "SELECT DISTINCT e.exam_id FROM exam e " +
+           "LEFT JOIN exam_classroom ec ON e.exam_id = ec.exam_id " +
+           "WHERE e.is_deleted = false " +
+           "AND (e.classroom_id IN :classroomIds OR ec.classroom_id IN :classroomIds)", 
+           nativeQuery = true)
+    List<Long> findExamIdsByClassroomsIncludingManyToMany(@Param("classroomIds") List<Long> classroomIds);
+    
+    /**
+     * Load full exam entities với relationships sau khi đã có exam IDs
+     * Sử dụng EntityGraph để load matrix, classroom, và classrooms
+     * Note: Không filter theo is_active vì students cần thấy cả exams chưa active (draft)
+     */
+    @EntityGraph(attributePaths = {"matrix", "classroom", "classrooms"})
+    List<Exam> findByIdInAndIsDeletedFalse(List<Long> examIds);
 }
 

@@ -1,5 +1,6 @@
 package fpt.edugen_be.controller;
 
+import fpt.edugen_be.base.ApiResponse;
 import fpt.edugen_be.constant.AttemptsConstant;
 import fpt.edugen_be.dto.request.AttemptsRequest;
 import fpt.edugen_be.dto.response.AttemptsResponse;
@@ -11,7 +12,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import fpt.edugen_be.security.CustomUserDetails;
 
 import java.util.List;
 
@@ -58,13 +61,31 @@ public class AttemptsController {
         return ResponseEntity.status(HttpStatus.CREATED).body(attemptsService.create(request));
     }
 
+    @GetMapping("/exam/{examId}/in-progress")
+    @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
+    @Operation(summary = "Lấy attempt đang IN_PROGRESS cho exam (tự động lấy userId từ token)")
+    public ResponseEntity<ApiResponse<AttemptsResponse>> getInProgressAttempt(
+            @PathVariable Long examId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getAccount().getId();
+        AttemptsResponse attempt = attemptsService.getInProgressAttempt(userId, examId);
+        if (attempt != null) {
+            return ResponseEntity.ok(ApiResponse.success("Tìm thấy attempt đang làm bài", attempt));
+        } else {
+            return ResponseEntity.ok(ApiResponse.success("Chưa có attempt đang làm bài", null));
+        }
+    }
+
     @PostMapping("/start")
     @PreAuthorize("hasAnyRole('ADMIN', 'TEACHER', 'STUDENT')")
-    @Operation(summary = "Bắt đầu làm bài")
-    public ResponseEntity<AttemptsResponse> startAttempt(
-            @RequestParam Long userId,
-            @RequestParam Long examId) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(attemptsService.startAttempt(userId, examId));
+    @Operation(summary = "Bắt đầu làm bài (tự động lấy userId từ token)")
+    public ResponseEntity<ApiResponse<AttemptsResponse>> startAttempt(
+            @RequestParam Long examId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getAccount().getId();
+        AttemptsResponse attempt = attemptsService.startAttempt(userId, examId);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success("Bắt đầu làm bài thành công", attempt));
     }
 
     @PutMapping("/{id}/complete")

@@ -2,11 +2,15 @@ package fpt.edugen_be.serviceimpl;
 
 import fpt.edugen_be.dto.request.ExamQuestionRequest;
 import fpt.edugen_be.dto.response.ExamQuestionResponse;
+import fpt.edugen_be.dto.response.OptionResponse;
 import fpt.edugen_be.entity.Exam;
 import fpt.edugen_be.entity.ExamQuestion;
 import fpt.edugen_be.entity.ExamRequirement;
 import fpt.edugen_be.entity.Lesson;
+import fpt.edugen_be.entity.OptionEntity;
+import fpt.edugen_be.entity.Passage;
 import fpt.edugen_be.entity.QuestionEntity;
+import fpt.edugen_be.entity.QuestionOption;
 import fpt.edugen_be.entity.Topic;
 import fpt.edugen_be.enums.QuestionStatus;
 import fpt.edugen_be.enums.QuestionTypeEnums;
@@ -14,13 +18,17 @@ import fpt.edugen_be.repository.ExamQuestionRepository;
 import fpt.edugen_be.repository.ExamRepository;
 import fpt.edugen_be.repository.ExamRequirementRepository;
 import fpt.edugen_be.repository.LessonRepository;
+import fpt.edugen_be.repository.PassageRepository;
+import fpt.edugen_be.repository.QuestionOptionRepository;
 import fpt.edugen_be.repository.QuestionRepository;
 import fpt.edugen_be.service.ExamQuestionService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -32,6 +40,8 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     private final QuestionRepository questionRepository;
     private final ExamRequirementRepository examRequirementRepository;
     private final LessonRepository lessonRepository;
+    private final QuestionOptionRepository questionOptionRepository;
+    private final PassageRepository passageRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -252,10 +262,47 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
     }
 
     private ExamQuestionResponse toResponse(ExamQuestion examQuestion) {
+        QuestionEntity question = examQuestion.getQuestion();
+        
+        // Load options if question exists
+        List<OptionResponse> options = new ArrayList<>();
+        if (question != null && question.getQuestionId() != null) {
+            List<QuestionOption> questionOptions = questionOptionRepository.findByQuestionQuestionId(question.getQuestionId());
+            options = questionOptions.stream()
+                    .map(QuestionOption::getOption)
+                    .filter(opt -> opt != null && !opt.isDeleted())
+                    .sorted((o1, o2) -> {
+                        Integer index1 = o1.getOrderIndex() != null ? o1.getOrderIndex() : 0;
+                        Integer index2 = o2.getOrderIndex() != null ? o2.getOrderIndex() : 0;
+                        return index1.compareTo(index2);
+                    })
+                    .map(this::toOptionResponse)
+                    .collect(Collectors.toList());
+        }
+        
+        // Load skill info
+        Long skillId = null;
+        String skillName = null;
+        if (question != null && question.getSkill() != null) {
+            skillId = question.getSkill().getId();
+            skillName = question.getSkill().getName();
+        }
+        
+        // Load passage info
+        Long passageId = null;
+        String passageContent = null;
+        if (question != null && question.getPassage() != null) {
+            passageId = question.getPassage().getId();
+            Passage passage = passageRepository.findById(passageId).orElse(null);
+            if (passage != null && !passage.isDeleted()) {
+                passageContent = passage.getContent();
+            }
+        }
+        
         return ExamQuestionResponse.builder()
                 .id(examQuestion.getId())
                 .examId(examQuestion.getExam() != null ? examQuestion.getExam().getId() : null)
-                .questionId(examQuestion.getQuestion() != null ? examQuestion.getQuestion().getQuestionId() : null)
+                .questionId(question != null ? question.getQuestionId() : null)
                 .gradeId(resolveGradeId(examQuestion))
                 .gradeName(resolveGradeName(examQuestion))
                 .topicId(resolveTopicId(examQuestion))
@@ -280,6 +327,25 @@ public class ExamQuestionServiceImpl implements ExamQuestionService {
                 .updatedAt(examQuestion.getUpdatedAt())
                 .createdBy(examQuestion.getCreatedBy())
                 .updatedBy(examQuestion.getUpdatedBy())
+                .skillId(skillId)
+                .skillName(skillName)
+                .options(options)
+                .passageId(passageId)
+                .passageContent(passageContent)
+                .build();
+    }
+    
+    private OptionResponse toOptionResponse(OptionEntity option) {
+        return OptionResponse.builder()
+                .optionId(option.getOptionId())
+                .optionText(option.getOptionText())
+                .explanationOption(option.getExplanationOption())
+                .isCorrect(option.getIsCorrect())
+                .isDeleted(option.isDeleted())
+                .isActive(option.isActive())
+                .createdAt(option.getCreatedAt())
+                .updatedAt(option.getUpdatedAt())
+                .orderIndex(option.getOrderIndex())
                 .build();
     }
 
