@@ -33,5 +33,11 @@ public interface ClassroomService {
     ClassEnrollmentResponse addStudentByEmail(Long classroomId, ClassroomAddStudentRequest request);
 
     void removeStudent(Long classroomId, Long studentId);
+
+    List<ClassroomResponse> getClassroomsByStudentId(Long studentId);
+
+    List<ClassroomResponse> getClassroomsByTeacherId(Long teacherId);
+
+    List<ClassEnrollmentResponse> getClassroomEnrollmentsForStudent(Long classroomId);
 }
 

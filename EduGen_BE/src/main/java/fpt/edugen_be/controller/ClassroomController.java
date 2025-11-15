@@ -133,5 +133,29 @@ public class ClassroomController {
         List<ClassroomResponse> data = classroomService.getStudentClassrooms();
         return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_GET_STUDENT, data));
     }
+
+    @GetMapping("/student/{studentId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Lấy danh sách lớp học của học sinh theo ID (chỉ admin)")
+    public ResponseEntity<ApiResponse<List<ClassroomResponse>>> getClassroomsByStudentId(@PathVariable Long studentId) {
+        List<ClassroomResponse> data = classroomService.getClassroomsByStudentId(studentId);
+        return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_GET_STUDENT, data));
+    }
+
+    @GetMapping("/teachers/{teacherId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "Lấy danh sách lớp học của giáo viên theo ID (chỉ admin)")
+    public ResponseEntity<ApiResponse<List<ClassroomResponse>>> getClassroomsByTeacherId(@PathVariable Long teacherId) {
+        List<ClassroomResponse> data = classroomService.getClassroomsByTeacherId(teacherId);
+        return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_GET_TEACHER, data));
+    }
+
+    @GetMapping("/{id}/enrollments/student")
+    @PreAuthorize("hasRole('STUDENT')")
+    @Operation(summary = "Danh sách học sinh trong lớp học (cho học sinh)")
+    public ResponseEntity<ApiResponse<List<ClassEnrollmentResponse>>> getClassroomEnrollmentsForStudent(@PathVariable Long id) {
+        List<ClassEnrollmentResponse> data = classroomService.getClassroomEnrollmentsForStudent(id);
+        return ResponseEntity.ok(ApiResponse.success(ClassroomConstant.MESSAGE_SUCCESS_GET, data));
+    }
 }
 

@@ -17,12 +17,13 @@ public class ClassroomCreateRequest {
     private String name;
 
     @NotBlank(message = "Mật khẩu lớp học không được để trống")
-    @Size(min = 6, max = 100, message = "Mật khẩu lớp học phải từ 6 đến 100 ký tự")
     private String password;
 
     @NotNull(message = "Khối lớp không được để trống")
     private Long gradeId;
 
     private Integer maxStudents;
+
+    private Long teacherId; // Optional: Admin có thể chọn giáo viên, nếu không có thì gán user hiện tại
 }
 

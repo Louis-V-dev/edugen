@@ -18,17 +18,24 @@ export const AllCourses: React.FC = () => {
   const [isJoining, setIsJoining] = useState(false);
 
   const handleSearch = async () => {
-    if (!searchKeyword.trim()) {
+    const trimmedKeyword = searchKeyword.trim();
+    
+    if (!trimmedKeyword) {
       notify.warn('Vui lòng nhập tên lớp học để tìm kiếm');
+      return;
+    }
+
+    if (trimmedKeyword.length < 2) {
+      notify.warn('Tên lớp học phải có ít nhất 2 ký tự');
       return;
     }
 
     setIsSearching(true);
     try {
-      const results = await classroomService.search(searchKeyword.trim());
+      const results = await classroomService.search(trimmedKeyword);
       setSearchResults(results);
       if (results.length === 0) {
-        notify.info('Không tìm thấy lớp học nào');
+        notify.info(`Không tìm thấy lớp học nào với tên "${trimmedKeyword}"`);
       }
     } catch (error: any) {
       notify.error(error.message || 'Có lỗi xảy ra khi tìm kiếm lớp học');
