@@ -25,6 +25,7 @@ import fpt.edugen_be.repository.ClassroomRepository;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.service.ClassroomService;
+import fpt.edugen_be.service.ExamService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
@@ -48,6 +49,7 @@ public class ClassroomServiceImpl implements ClassroomService {
     private final AccountRepository accountRepository;
     private final GradeRepository gradeRepository;
     private final PasswordEncoder passwordEncoder;
+    private final ExamService examService;
 
     @Override
     public ClassroomResponse createClassroom(ClassroomCreateRequest request) {
@@ -69,6 +71,20 @@ public class ClassroomServiceImpl implements ClassroomService {
 
         Classroom saved = classroomRepository.save(classroom);
         log.info(ClassroomConstant.LOG_CLASSROOM_CREATED, saved.getId());
+        
+        // Auto-sync exam-classroom mappings for the grade when new classroom is created
+        if (saved.getGrade() != null && saved.getGrade().getGradeId() != null) {
+            try {
+                examService.syncExamClassroomMappingsForGrade(saved.getGrade().getGradeId());
+                log.debug("Synced exam-classroom mappings for grade {} after creating classroom {}", 
+                        saved.getGrade().getGradeId(), saved.getId());
+            } catch (Exception e) {
+                log.warn("Failed to sync exam-classroom mappings for grade {}: {}", 
+                        saved.getGrade().getGradeId(), e.getMessage());
+                // Don't fail classroom creation if sync fails
+            }
+        }
+        
         return toResponse(saved);
     }
 
@@ -93,6 +109,8 @@ public class ClassroomServiceImpl implements ClassroomService {
             classroom.setMaxStudents(request.getMaxStudents());
         }
 
+        Long oldGradeId = classroom.getGrade() != null ? classroom.getGrade().getGradeId() : null;
+        
         if (request.getGradeId() != null) {
             Grade grade = getActiveGrade(request.getGradeId());
             classroom.setGrade(grade);
@@ -100,6 +118,29 @@ public class ClassroomServiceImpl implements ClassroomService {
 
         Classroom saved = classroomRepository.save(classroom);
         log.info(ClassroomConstant.LOG_CLASSROOM_UPDATED, saved.getId());
+        
+        // Auto-sync exam-classroom mappings if grade changed
+        Long newGradeId = saved.getGrade() != null ? saved.getGrade().getGradeId() : null;
+        if (newGradeId != null && !newGradeId.equals(oldGradeId)) {
+            try {
+                // Sync for new grade
+                examService.syncExamClassroomMappingsForGrade(newGradeId);
+                log.debug("Synced exam-classroom mappings for grade {} after updating classroom {}", 
+                        newGradeId, saved.getId());
+                
+                // Also sync for old grade if it was changed
+                if (oldGradeId != null) {
+                    examService.syncExamClassroomMappingsForGrade(oldGradeId);
+                    log.debug("Synced exam-classroom mappings for old grade {} after updating classroom {}", 
+                            oldGradeId, saved.getId());
+                }
+            } catch (Exception e) {
+                log.warn("Failed to sync exam-classroom mappings after updating classroom {}: {}", 
+                        saved.getId(), e.getMessage());
+                // Don't fail classroom update if sync fails
+            }
+        }
+        
         return toResponse(saved);
     }
 

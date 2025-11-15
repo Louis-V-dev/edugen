@@ -15,5 +15,7 @@ public interface ClassroomRepository extends JpaRepository<Classroom, Long> {
     Optional<Classroom> findByIdAndIsDeletedFalse(Long id);
 
     List<Classroom> findByIsDeletedFalseAndIsActiveTrueAndNameContainingIgnoreCase(String keyword);
+    
+    List<Classroom> findByGrade_GradeIdAndIsDeletedFalseAndIsActiveTrue(Long gradeId);
 }
 

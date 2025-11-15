@@ -45,7 +45,16 @@ public class Exam extends BaseEntity {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "classroom_id")
-    private Classroom classroom; // Lớp học áp dụng đề thi
+    private Classroom classroom; // Lớp học áp dụng đề thi (deprecated - use classrooms instead)
+
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(
+            name = "exam_classroom",
+            joinColumns = @JoinColumn(name = "exam_id"),
+            inverseJoinColumns = @JoinColumn(name = "classroom_id")
+    )
+    @Builder.Default
+    private List<Classroom> classrooms = new ArrayList<>(); // Danh sách lớp học áp dụng đề thi
 
     @Column(name = "name", nullable = false, length = 255)
     private String name; // Tên đề thi (ví dụ: "Đề thi giữa kỳ I - Ngữ Văn 10")
