@@ -10,6 +10,7 @@ import fpt.edugen_be.dto.response.MatrixDetailResponse;
 import fpt.edugen_be.dto.response.MatrixPercentageResponse;
 import fpt.edugen_be.dto.response.MatrixResponse;
 import fpt.edugen_be.dto.response.MatrixTableResponse;
+import fpt.edugen_be.entity.Account;
 import fpt.edugen_be.entity.Grade;
 import fpt.edugen_be.entity.Level;
 import fpt.edugen_be.entity.Matrix;
@@ -20,12 +21,16 @@ import fpt.edugen_be.entity.Topic;
 import fpt.edugen_be.exception.EntityValidationException;
 import fpt.edugen_be.enums.AssessmentType;
 import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.enums.RoleEnum;
+import fpt.edugen_be.exception.ForbiddenException;
 import fpt.edugen_be.exception.ResourceNotFoundException;
+import fpt.edugen_be.repository.AccountRepository;
 import fpt.edugen_be.repository.GradeRepository;
 import fpt.edugen_be.repository.LevelRepository;
 import fpt.edugen_be.repository.MatrixRepository;
 import fpt.edugen_be.repository.SkillRepository;
 import fpt.edugen_be.repository.TopicRepository;
+import fpt.edugen_be.security.CustomUserDetails;
 import fpt.edugen_be.specification.MatrixSpecification;
 import fpt.edugen_be.service.MatrixService;
 import lombok.RequiredArgsConstructor;
@@ -33,6 +38,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -50,28 +57,109 @@ public class MatrixServiceImpl implements MatrixService {
     private final TopicRepository topicRepository;
     private final LevelRepository levelRepository;
     private final SkillRepository skillRepository;
+    private final AccountRepository accountRepository;
 
-    private void ensureUniqueActivePerScope(Long gradeId, fpt.edugen_be.enums.AssessmentType assessmentType, Long excludeId) {
+    /**
+     * Check if current user is ADMIN
+     */
+    private boolean isAdmin(Account account) {
+        if (account == null || account.getRole() == null) {
+            return false;
+        }
+        String roleName = account.getRole().getRoleName();
+        return RoleEnum.ADMIN.name().equalsIgnoreCase(roleName);
+    }
+
+    /**
+     * Check if current user has permission to access matrix
+     * ADMIN can access all matrices, TEACHER can only access their own matrices
+     */
+    private void checkMatrixAccessPermission(Matrix matrix) {
+        Account currentAccount = getCurrentAccount();
+        if (currentAccount == null) {
+            throw new ForbiddenException("Không có quyền truy cập ma trận này");
+        }
+
+        // ADMIN can access all matrices
+        if (isAdmin(currentAccount)) {
+            return;
+        }
+
+        // TEACHER can only access their own matrices
+        if (matrix.getCreatedById() == null || !matrix.getCreatedById().equals(currentAccount.getId())) {
+            throw new ForbiddenException("Bạn không có quyền truy cập ma trận này");
+        }
+    }
+
+    private void ensureUniqueActivePerScope(Long gradeId, fpt.edugen_be.enums.AssessmentType assessmentType, Long excludeId, Long createdById) {
         if (assessmentType == null || gradeId == null) return;
-        long count = (excludeId == null)
-                ? matrixRepository.countByGrade_GradeIdAndAssessmentTypeAndIsDeletedFalseAndIsActiveTrue(gradeId, assessmentType)
-                : matrixRepository.countActiveByScopeExcludingId(gradeId, assessmentType, excludeId);
+        
+        // If createdById is provided, check uniqueness per creator (for teachers)
+        // Otherwise, check global uniqueness (for admin or backward compatibility)
+        long count;
+        if (createdById != null) {
+            count = (excludeId == null)
+                    ? matrixRepository.countActiveByScopeAndCreator(gradeId, assessmentType, createdById)
+                    : matrixRepository.countActiveByScopeAndCreatorExcludingId(gradeId, assessmentType, createdById, excludeId);
+        } else {
+            count = (excludeId == null)
+                    ? matrixRepository.countByGrade_GradeIdAndAssessmentTypeAndIsDeletedFalseAndIsActiveTrue(gradeId, assessmentType)
+                    : matrixRepository.countActiveByScopeExcludingId(gradeId, assessmentType, excludeId);
+        }
+        
         if (count > 0) {
-            throw new IllegalStateException("Đã tồn tại ma trận ACTIVE cho khối và assessmentType này. Vui lòng chuyển ma trận cũ sang trạng thái khác hoặc dùng assessmentType khác.");
+            if (createdById != null) {
+                throw new IllegalStateException("Bạn đã có ma trận ACTIVE cho khối và assessmentType này. Vui lòng chuyển ma trận cũ sang trạng thái khác hoặc dùng assessmentType khác.");
+            } else {
+                throw new IllegalStateException("Đã tồn tại ma trận ACTIVE cho khối và assessmentType này. Vui lòng chuyển ma trận cũ sang trạng thái khác hoặc dùng assessmentType khác.");
+            }
         }
     }
 
     @Override
     public List<MatrixResponse> getAll() {
-        return matrixRepository.findAll().stream()
-                .filter(matrix -> !matrix.isDeleted())
+        Account currentAccount = getCurrentAccount();
+        if (currentAccount == null) {
+            return List.of();
+        }
+
+        // ADMIN can see all matrices
+        if (isAdmin(currentAccount)) {
+            return matrixRepository.findAll().stream()
+                    .filter(matrix -> !matrix.isDeleted())
+                    .map(this::toResponse)
+                    .toList();
+        }
+
+        // TEACHER can only see their own matrices
+        return matrixRepository.findByCreatedByIdAndIsDeletedFalse(currentAccount.getId()).stream()
                 .map(this::toResponse)
                 .toList();
     }
 
     @Override
     public PageResponse<MatrixResponse> getAll(Pageable pageable) {
+        Account currentAccount = getCurrentAccount();
+        if (currentAccount == null) {
+            return PageResponse.<MatrixResponse>builder()
+                    .data(List.of())
+                    .page(0)
+                    .size(pageable.getPageSize())
+                    .totalElements(0)
+                    .totalPages(0)
+                    .last(true)
+                    .build();
+        }
+
         Specification<Matrix> spec = Specification.allOf(MatrixSpecification.notDeleted());
+        
+        // TEACHER can only see their own matrices
+        if (!isAdmin(currentAccount)) {
+            spec = spec.and((root, query, cb) -> 
+                cb.equal(root.get("createdById"), currentAccount.getId())
+            );
+        }
+
         Page<Matrix> page = matrixRepository.findAll(spec, pageable);
         List<MatrixResponse> data = page.getContent().stream().map(this::toResponse).toList();
         return PageResponse.<MatrixResponse>builder()
@@ -88,6 +176,8 @@ public class MatrixServiceImpl implements MatrixService {
     public MatrixResponse getById(Long id) {
         log.info(MatrixConstant.LOG_INFO_SHOWING_MATRIX, id);
         Matrix matrix = getMatrixEntityByIdWithDetails(id);
+        // Check access permission
+        checkMatrixAccessPermission(matrix);
         // Use toResponseWithDetails to include matrix details for export
         return toResponseWithDetails(matrix);
     }
@@ -108,6 +198,10 @@ public class MatrixServiceImpl implements MatrixService {
             validatePercentage(request.getPercentage());
         }
 
+        // Get current account first to check uniqueness per creator
+        Account currentAccount = getCurrentAccount();
+        Long creatorId = currentAccount != null ? currentAccount.getId() : null;
+
         Matrix matrix = Matrix.builder()
                 .grade(grade)
                 .name(request.getName())
@@ -116,7 +210,14 @@ public class MatrixServiceImpl implements MatrixService {
                 .build();
         AssessmentType assessmentType = resolveAssessmentType(request.getAssessmentType());
         matrix.setAssessmentType(assessmentType);
-        ensureUniqueActivePerScope(grade.getGradeId(), assessmentType, null);
+        
+        // Check uniqueness - per creator if creatorId exists, otherwise global
+        ensureUniqueActivePerScope(grade.getGradeId(), assessmentType, null, creatorId);
+
+        // Set createdById from current user
+        if (currentAccount != null) {
+            matrix.setCreatedById(currentAccount.getId());
+        }
 
         Matrix savedMatrix = matrixRepository.save(matrix);
         log.info(MatrixConstant.LOG_SUCCESS_CREATE_MATRIX, savedMatrix.getId());
@@ -128,6 +229,8 @@ public class MatrixServiceImpl implements MatrixService {
         log.info(MatrixConstant.LOG_INFO_UPDATING_MATRIX, id);
 
         Matrix matrix = getMatrixEntityById(id);
+        // Check access permission
+        checkMatrixAccessPermission(matrix);
 
         if (request.getGradeId() != null) {
             Grade grade = gradeRepository.findById(request.getGradeId())
@@ -156,7 +259,9 @@ public class MatrixServiceImpl implements MatrixService {
             AssessmentType assessmentType = resolveAssessmentType(request.getAssessmentType());
             matrix.setAssessmentType(assessmentType);
             Long gradeId = matrix.getGrade() != null ? matrix.getGrade().getGradeId() : null;
-            ensureUniqueActivePerScope(gradeId, assessmentType, matrix.getId());
+            // Use existing matrix's createdById for validation
+            Long creatorId = matrix.getCreatedById();
+            ensureUniqueActivePerScope(gradeId, assessmentType, matrix.getId(), creatorId);
         }
 
         Matrix updatedMatrix = matrixRepository.save(matrix);
@@ -169,6 +274,8 @@ public class MatrixServiceImpl implements MatrixService {
         log.info(MatrixConstant.LOG_INFO_DELETING_MATRIX, id);
 
         Matrix matrix = getMatrixEntityById(id);
+        // Check access permission
+        checkMatrixAccessPermission(matrix);
         matrix.setDeleted(true);
         matrixRepository.save(matrix);
 
@@ -180,6 +287,8 @@ public class MatrixServiceImpl implements MatrixService {
         log.info(MatrixConstant.LOG_INFO_RESTORING_MATRIX, id);
 
         Matrix matrix = getMatrixEntityById(id);
+        // Check access permission
+        checkMatrixAccessPermission(matrix);
         if (!matrix.isDeleted()) {
             log.warn(MatrixConstant.LOG_FAILED_RESTORE_MATRIX, id);
             throw new IllegalStateException(MatrixConstant.MESSAGE_FAILED_RESTORE_MATRIX);
@@ -193,7 +302,27 @@ public class MatrixServiceImpl implements MatrixService {
 
     @Override
     public PageResponse<MatrixResponse> search(String keyword, Long gradeId, Pageable pageable) {
+        Account currentAccount = getCurrentAccount();
+        if (currentAccount == null) {
+            return PageResponse.<MatrixResponse>builder()
+                    .data(List.of())
+                    .page(0)
+                    .size(pageable.getPageSize())
+                    .totalElements(0)
+                    .totalPages(0)
+                    .last(true)
+                    .build();
+        }
+
         Specification<Matrix> spec = Specification.allOf(MatrixSpecification.notDeleted());
+        
+        // TEACHER can only see their own matrices
+        if (!isAdmin(currentAccount)) {
+            spec = spec.and((root, query, cb) -> 
+                cb.equal(root.get("createdById"), currentAccount.getId())
+            );
+        }
+        
         if (keyword != null && !keyword.isBlank()) {
             spec = spec.and(MatrixSpecification.nameLike(keyword));
         }
@@ -228,6 +357,9 @@ public class MatrixServiceImpl implements MatrixService {
             validatePercentage(request.getPercentage());
         }
 
+        // Get current account to set createdById
+        Account currentAccount = getCurrentAccount();
+
         // Tạo matrix entity
         Matrix matrix = Matrix.builder()
                 .grade(grade)
@@ -235,6 +367,9 @@ public class MatrixServiceImpl implements MatrixService {
                 .totalQuestions(request.getTotalQuestions())
                 .percentage(request.getPercentage() != null ? toEntityPercentage(request.getPercentage()) : null)
                 .build();
+        
+        // Note: createWithDetails doesn't set assessmentType, so no uniqueness validation needed here
+        // If assessmentType is needed, it should be added to MatrixWithDetailsRequest
 
         // Tạo các matrix details
         List<MatrixDetail> matrixDetails = request.getDetails().stream()
@@ -276,6 +411,11 @@ public class MatrixServiceImpl implements MatrixService {
 
         // Set details vào matrix
         matrix.setDetails(matrixDetails);
+
+        // Set createdById from current user (already fetched above)
+        if (currentAccount != null) {
+            matrix.setCreatedById(currentAccount.getId());
+        }
 
         // Lưu matrix (cascade sẽ tự động lưu details)
         Matrix savedMatrix = matrixRepository.save(matrix);
@@ -577,6 +717,8 @@ public class MatrixServiceImpl implements MatrixService {
         log.info("Getting matrix table for matrix ID: {}", matrixId);
 
         Matrix matrix = getMatrixEntityById(matrixId);
+        // Check access permission
+        checkMatrixAccessPermission(matrix);
 
         // Lấy danh sách details đã được sắp xếp
         List<MatrixDetail> details = matrix.getDetails().stream()
@@ -735,5 +877,39 @@ public class MatrixServiceImpl implements MatrixService {
             throw new IllegalArgumentException("assessmentType không được để trống. Vui lòng chọn loại bài kiểm tra phù hợp.");
         }
         return AssessmentType.fromString(rawAssessmentType);
+    }
+
+    @Override
+    public List<MatrixResponse> getByCreatorId(Long creatorId) {
+        log.info("Getting matrices by creator ID: {}", creatorId);
+        List<Matrix> matrices = matrixRepository.findByCreatedByIdAndIsDeletedFalse(creatorId);
+        return matrices.stream()
+                .map(this::toResponse)
+                .toList();
+    }
+
+    private Account getCurrentAccount() {
+        try {
+            Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+            if (authentication == null) {
+                return null;
+            }
+
+            Object principal = authentication.getPrincipal();
+            if (!(principal instanceof CustomUserDetails customUserDetails)) {
+                return null;
+            }
+
+            Account account = customUserDetails.getAccount();
+            if (account == null) {
+                return null;
+            }
+
+            return accountRepository.findById(account.getId())
+                    .orElse(null);
+        } catch (Exception e) {
+            log.warn("Failed to get current account: {}", e.getMessage());
+            return null;
+        }
     }
 }

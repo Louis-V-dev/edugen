@@ -347,7 +347,7 @@ export const ClassroomManagement = () => {
         </div>
       )}
 
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <Card className="flex items-center justify-between">
           <div>
             <p className="text-sm text-gray-500">Tổng số lớp học</p>
@@ -361,13 +361,6 @@ export const ClassroomManagement = () => {
             <p className="text-2xl font-bold text-gray-900 mt-1">{totalStudents}</p>
           </div>
           <Users className="h-10 w-10 text-primary-500" />
-        </Card>
-        <Card className="flex items-center justify-between">
-          <div>
-            <p className="text-sm text-gray-500">Đang tải dữ liệu</p>
-            <p className="text-2xl font-bold text-gray-900 mt-1">{loading ? 'Có' : 'Không'}</p>
-          </div>
-          <RefreshCcw className={`h-10 w-10 ${loading ? 'text-primary-500 animate-spin' : 'text-gray-400'}`} />
         </Card>
       </div>
 
