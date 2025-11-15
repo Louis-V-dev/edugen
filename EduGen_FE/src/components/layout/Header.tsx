@@ -72,12 +72,15 @@ export const Header: React.FC = () => {
 
   const logoText = headerContent?.logoText || 'EduGen';
   const logoUrl = headerContent?.logoUrl;
-  const navLinks = headerContent?.navLinks || [
+  const allNavLinks = headerContent?.navLinks || [
     { text: 'Trang chủ', url: '/' },
     { text: 'Dashboard', url: '/dashboard' },
     { text: 'Lớp học của tôi', url: '/my-courses' },
     { text: 'Tất cả lớp học', url: '/courses' },
   ];
+  
+  // Không hiển thị menu links khi chưa đăng nhập, hiển thị tất cả khi đã đăng nhập
+  const navLinks = isAuthenticated ? allNavLinks : [];
 
   return (
     <header className="bg-white shadow-sm border-b border-gray-200">
