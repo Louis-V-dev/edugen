@@ -61,6 +61,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -819,25 +820,28 @@ public class DashboardServiceImpl implements DashboardService {
                 .filter(t -> t.getCreatedAt() != null)
                 .collect(Collectors.groupingBy(t -> t.getCreatedAt().toLocalDate()));
 
-        List<RevenueReportResponse.RevenueByDate> revenueByDate = byDate.entrySet().stream()
-                .map(entry -> {
-                    List<WalletTransaction> dateTransactions = entry.getValue();
-                    BigDecimal totalPoints = dateTransactions.stream()
-                            .map(WalletTransaction::getPointsChange)
-                            .reduce(BigDecimal.ZERO, BigDecimal::add);
-                    Integer totalTokens = dateTransactions.stream()
-                            .mapToInt(t -> t.getTokensChange() != null ? Math.abs(t.getTokensChange()) : 0)
-                            .sum();
-                    
-                    return RevenueReportResponse.RevenueByDate.builder()
-                            .date(entry.getKey())
-                            .count((long) dateTransactions.size())
-                            .totalPoints(totalPoints)
-                            .totalTokens(totalTokens)
-                            .build();
-                })
-                .sorted((a, b) -> a.getDate().compareTo(b.getDate()))
-                .toList();
+        // Fill in all days in the range, even if there are no transactions
+        List<RevenueReportResponse.RevenueByDate> revenueByDate = new ArrayList<>();
+        LocalDate currentDate = startDate;
+        
+        while (!currentDate.isAfter(endDate)) {
+            List<WalletTransaction> dateTransactions = byDate.getOrDefault(currentDate, Collections.emptyList());
+            BigDecimal totalPoints = dateTransactions.stream()
+                    .map(WalletTransaction::getPointsChange)
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            Integer totalTokens = dateTransactions.stream()
+                    .mapToInt(t -> t.getTokensChange() != null ? Math.abs(t.getTokensChange()) : 0)
+                    .sum();
+            
+            revenueByDate.add(RevenueReportResponse.RevenueByDate.builder()
+                    .date(currentDate)
+                    .count((long) dateTransactions.size())
+                    .totalPoints(totalPoints)
+                    .totalTokens(totalTokens)
+                    .build());
+            
+            currentDate = currentDate.plusDays(1);
+        }
 
         return RevenueReportResponse.builder()
                 .startDate(startDate)

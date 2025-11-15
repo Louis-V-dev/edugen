@@ -815,10 +815,30 @@ export const Dashboard: React.FC = () => {
                     {revenueReport.revenueByDate && revenueReport.revenueByDate.length > 0 && (
                       <Card className="bg-white/90 backdrop-blur-sm border-0 shadow-xl">
                         <Chart
-                          data={revenueReport.revenueByDate.map((item: any) => ({
-                            label: item.date ? new Date(item.date).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : 'N/A',
-                            value: item.totalPoints ? Number(item.totalPoints) : 0
-                          }))}
+                          data={revenueReport.revenueByDate.map((item: any) => {
+                            // Format date based on range length
+                            const dateRange = revenueReport.revenueByDate.length;
+                            let dateLabel = 'N/A';
+                            
+                            if (item.date) {
+                              const date = new Date(item.date);
+                              if (dateRange <= 31) {
+                                // For monthly view: show dd/mm
+                                dateLabel = date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+                              } else if (dateRange <= 90) {
+                                // For quarterly view: show dd/mm/yy
+                                dateLabel = date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: '2-digit' });
+                              } else {
+                                // For longer ranges: show dd/mm/yyyy
+                                dateLabel = date.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+                              }
+                            }
+                            
+                            return {
+                              label: dateLabel,
+                              value: item.totalPoints ? Number(item.totalPoints) : 0
+                            };
+                          })}
                           title="Doanh thu theo ngày (Điểm)"
                           color="#10b981"
                           variant="area"
