@@ -21,6 +21,7 @@ import ExamCreatePage from "../../pages/admin/exams/ExamCreatePage";
 import EditExamPage from "../../pages/admin/exams/EditExamPage";
 import { AdminWalletManagement } from "../../pages/admin/wallet/AdminWalletManagement";
 import { PassageManagement } from "../../pages/admin/passages/PassageManagement";
+import { GradingManagement } from "../../pages/admin/grading/GradingManagement";
 
 export const AdminRoutes: RouteObject[] = [
   { index: true, element: <Dashboard /> },
@@ -37,6 +38,7 @@ export const AdminRoutes: RouteObject[] = [
   { path: "exams", element: <ExamManagement /> },
   { path: "exams/create", element: <ExamCreatePage /> },
   { path: "exams/:examId/edit", element: <EditExamPage /> },
+  { path: "grading", element: <GradingManagement /> },
   { path: "classrooms", element: <ClassroomManagement /> },
   { path: "settings", element: <SettingsManagement /> },
   { path: "accounts/teachers", element: <TeacherAccountManagement /> },
