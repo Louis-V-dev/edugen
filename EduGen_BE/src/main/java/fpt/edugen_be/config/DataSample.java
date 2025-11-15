@@ -61,6 +61,7 @@ public class DataSample implements CommandLineRunner {
     private final ClassroomRepository classroomRepository;
     private final ClassEnrollmentRepository classEnrollmentRepository;
     private final WalletTransactionRepository walletTransactionRepository;
+    private final LessonPlanRepository lessonPlanRepository;
     
     @PersistenceContext
     private EntityManager entityManager;
@@ -94,6 +95,7 @@ public class DataSample implements CommandLineRunner {
         addMatrixDetails();
         addSamplePassages();
         addSampleQuestions();
+        addSampleLessonPlans();
         addSettings();
         addClassrooms();
         addSampleWalletTransactions();
@@ -2538,6 +2540,419 @@ public class DataSample implements CommandLineRunner {
         // Save all transactions
         walletTransactionRepository.saveAll(transactions);
         log.info("Created {} wallet transactions for testing revenue report", transactions.size());
+    }
+
+    @Transactional
+    private void addSampleLessonPlans() {
+        if (lessonPlanRepository.count() > 0) {
+            log.info("Lesson plans already exist; skipping sample lesson plan creation");
+            return;
+        }
+
+        List<Lesson> lessons = lessonRepository.findAll();
+        if (lessons.isEmpty()) {
+            log.warn("No lessons found; skipping lesson plan seeding");
+            return;
+        }
+
+        List<Grade> grades = gradeRepository.findAll().stream()
+                .filter(g -> !g.isDeleted() && g.getGradeLevel() >= 10 && g.getGradeLevel() <= 12)
+                .collect(Collectors.toList());
+
+        if (grades.isEmpty()) {
+            log.warn("No grades found; skipping lesson plan seeding");
+            return;
+        }
+
+        Account adminAccount = accountRepository.findByUsername(adminUsername).orElse(null);
+        Long createdById = adminAccount != null ? adminAccount.getId() : null;
+
+        List<LessonPlan> lessonPlans = new ArrayList<>();
+
+        // Sample lesson plan 1: Vợ nhặt - Lớp 12
+        Grade grade12 = grades.stream()
+                .filter(g -> g.getGradeName().equals("Lớp 12"))
+                .findFirst()
+                .orElse(null);
+        if (grade12 != null) {
+            Lesson lessonVoNhat = lessons.stream()
+                    .filter(l -> l.getLessonName() != null && l.getLessonName().contains("Vợ nhặt"))
+                    .findFirst()
+                    .orElse(null);
+            if (lessonVoNhat == null) {
+                lessonVoNhat = lessons.stream()
+                        .filter(l -> l.getGrade() != null && l.getGrade().getGradeId().equals(grade12.getGradeId()))
+                        .findFirst()
+                        .orElse(null);
+            }
+
+            if (lessonVoNhat != null) {
+                LessonPlan plan1 = LessonPlan.builder()
+                        .grade(grade12)
+                        .lesson(lessonVoNhat)
+                        .title("Giáo án: Vợ nhặt - Kim Lân")
+                        .subject("Ngữ văn")
+                        .status(fpt.edugen_be.enums.LessonPlanStatus.PUBLISHED)
+                        .duration(45)
+                        .students(35)
+                        .objectives(List.of(
+                                "HS nêu được hoàn cảnh sáng tác và ý nghĩa nhan đề truyện ngắn Vợ nhặt",
+                                "HS phân tích được giá trị hiện thực và nhân đạo của tác phẩm",
+                                "HS thể hiện sự đồng cảm với số phận con người trong hoàn cảnh khó khăn"
+                        ))
+                        .materials(List.of(
+                                "Sách giáo khoa Ngữ văn lớp 12, tập 2",
+                                "Tranh ảnh về nạn đói năm 1945",
+                                "Máy chiếu, bảng phụ",
+                                "Phiếu học tập"
+                        ))
+                        .activities(List.of(
+                                LessonPlanActivity.builder()
+                                        .uid("act-0")
+                                        .title("Hoạt động 1: Khởi động")
+                                        .description("GV giới thiệu về tác giả Kim Lân và hoàn cảnh sáng tác truyện. HS quan sát tranh ảnh về nạn đói năm 1945, thảo luận nhóm về ý nghĩa nhan đề 'Vợ nhặt'.")
+                                        .duration(5)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.INTRODUCTION)
+                                        .orderIndex(0)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-1")
+                                        .title("Hoạt động 2: Tìm hiểu nội dung tác phẩm")
+                                        .description("GV hướng dẫn HS đọc hiểu văn bản theo nhóm. Phân tích tình huống truyện, nhân vật Tràng, nhân vật Thị. Thảo luận về giá trị hiện thực và nhân đạo. HS trình bày kết quả thảo luận.")
+                                        .duration(30)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.MAIN_ACTIVITY)
+                                        .orderIndex(1)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-2")
+                                        .title("Hoạt động 3: Luyện tập")
+                                        .description("HS làm bài tập trắc nghiệm về nội dung tác phẩm. Viết đoạn văn phân tích một chi tiết nghệ thuật đặc sắc trong truyện. GV quan sát và hỗ trợ HS.")
+                                        .duration(7)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.PRACTICE)
+                                        .orderIndex(2)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-3")
+                                        .title("Hoạt động 4: Đánh giá")
+                                        .description("GV đặt câu hỏi kiểm tra mức độ hiểu bài của HS. HS tự đánh giá quá trình học tập của mình qua phiếu tự đánh giá.")
+                                        .duration(2)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.ASSESSMENT)
+                                        .orderIndex(3)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-4")
+                                        .title("Hoạt động 5: Củng cố - Dặn dò")
+                                        .description("GV tóm tắt lại những nội dung chính của bài học. Giao bài tập về nhà: Viết đoạn văn nghị luận về tình huống truyện trong Vợ nhặt. Chuẩn bị bài mới.")
+                                        .duration(1)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.CONCLUSION)
+                                        .orderIndex(4)
+                                        .build()
+                        ))
+                        .assessmentType(fpt.edugen_be.enums.AssessmentType.FORMATIVE)
+                        .assessmentQuestions(List.of(
+                                "Nêu ý nghĩa nhan đề 'Vợ nhặt' trong truyện ngắn cùng tên của Kim Lân?",
+                                "Phân tích tình huống truyện và vai trò của nó trong việc thể hiện tư tưởng của tác phẩm?"
+                        ))
+                        .assessmentCriteria(List.of(
+                                "Trả lời đúng, đầy đủ nội dung câu hỏi",
+                                "Có dẫn chứng cụ thể từ văn bản",
+                                "Diễn đạt rõ ràng, mạch lạc"
+                        ))
+                        .assessmentPoints(10)
+                        .createdById(createdById)
+                        .build();
+                lessonPlans.add(plan1);
+            }
+        }
+
+        // Sample lesson plan 2: Chí Phèo - Lớp 11
+        Grade grade11 = grades.stream()
+                .filter(g -> g.getGradeName().equals("Lớp 11"))
+                .findFirst()
+                .orElse(null);
+        if (grade11 != null) {
+            Lesson lessonChiPheo = lessons.stream()
+                    .filter(l -> l.getLessonName() != null && l.getLessonName().contains("Chí Phèo"))
+                    .findFirst()
+                    .orElse(null);
+            if (lessonChiPheo == null) {
+                lessonChiPheo = lessons.stream()
+                        .filter(l -> l.getGrade() != null && l.getGrade().getGradeId().equals(grade11.getGradeId()))
+                        .findFirst()
+                        .orElse(null);
+            }
+
+            if (lessonChiPheo != null) {
+                LessonPlan plan2 = LessonPlan.builder()
+                        .grade(grade11)
+                        .lesson(lessonChiPheo)
+                        .title("Giáo án: Chí Phèo - Nam Cao")
+                        .subject("Ngữ văn")
+                        .status(fpt.edugen_be.enums.LessonPlanStatus.PUBLISHED)
+                        .duration(45)
+                        .students(32)
+                        .objectives(List.of(
+                                "HS hiểu được giá trị hiện thực và nhân đạo của tác phẩm Chí Phèo",
+                                "HS phân tích được hình tượng nhân vật Chí Phèo và bi kịch bị cự tuyệt quyền làm người",
+                                "HS nhận thức được giá trị nhân văn sâu sắc của tác phẩm"
+                        ))
+                        .materials(List.of(
+                                "Sách giáo khoa Ngữ văn lớp 11, tập 1",
+                                "Đoạn phim tư liệu về Nam Cao",
+                                "Bảng phụ, máy chiếu",
+                                "Phiếu bài tập"
+                        ))
+                        .activities(List.of(
+                                LessonPlanActivity.builder()
+                                        .uid("act-0")
+                                        .title("Hoạt động 1: Giới thiệu bài học")
+                                        .description("GV giới thiệu về tác giả Nam Cao và sự nghiệp sáng tác. HS quan sát hình ảnh tư liệu, thảo luận về chủ đề của truyện ngắn Chí Phèo.")
+                                        .duration(5)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.INTRODUCTION)
+                                        .orderIndex(0)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-1")
+                                        .title("Hoạt động 2: Phân tích hình tượng nhân vật")
+                                        .description("GV hướng dẫn HS đọc và phân tích văn bản theo từng phần. Tìm hiểu về nhân vật Chí Phèo: lai lịch, quá trình tha hóa, bi kịch bị cự tuyệt. Phân tích nhân vật Thị Nở và ý nghĩa của tình yêu. Thảo luận về giá trị hiện thực và nhân đạo. HS trình bày kết quả phân tích.")
+                                        .duration(28)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.MAIN_ACTIVITY)
+                                        .orderIndex(1)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-2")
+                                        .title("Hoạt động 3: Thực hành")
+                                        .description("HS làm bài tập nhóm: Viết đoạn văn phân tích một chi tiết nghệ thuật đặc sắc. Làm bài tập trắc nghiệm về nội dung và nghệ thuật của tác phẩm.")
+                                        .duration(10)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.PRACTICE)
+                                        .orderIndex(2)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-3")
+                                        .title("Hoạt động 4: Đánh giá")
+                                        .description("GV đặt câu hỏi kiểm tra sự hiểu bài của HS về nội dung và nghệ thuật tác phẩm. HS tự nhận xét về quá trình học tập của mình.")
+                                        .duration(1)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.ASSESSMENT)
+                                        .orderIndex(3)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-4")
+                                        .title("Hoạt động 5: Kết thúc")
+                                        .description("GV hệ thống lại kiến thức trọng tâm của bài. Giao bài tập về nhà: Phân tích bi kịch của nhân vật Chí Phèo. Đọc trước bài mới.")
+                                        .duration(1)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.CONCLUSION)
+                                        .orderIndex(4)
+                                        .build()
+                        ))
+                        .assessmentType(fpt.edugen_be.enums.AssessmentType.FORMATIVE)
+                        .assessmentQuestions(List.of(
+                                "Phân tích quá trình tha hóa của nhân vật Chí Phèo?",
+                                "Giải thích ý nghĩa của bi kịch bị cự tuyệt quyền làm người trong tác phẩm?"
+                        ))
+                        .assessmentCriteria(List.of(
+                                "Hiểu đúng nội dung câu hỏi",
+                                "Phân tích sâu sắc, có dẫn chứng",
+                                "Lập luận chặt chẽ, diễn đạt tốt"
+                        ))
+                        .assessmentPoints(10)
+                        .createdById(createdById)
+                        .build();
+                lessonPlans.add(plan2);
+            }
+        }
+
+        // Sample lesson plan 3: Tuyên ngôn độc lập - Lớp 12
+        if (grade12 != null) {
+            Lesson lessonTuyenNgon = lessons.stream()
+                    .filter(l -> l.getLessonName() != null && (l.getLessonName().contains("Tuyên ngôn") || l.getLessonName().contains("Độc lập")))
+                    .findFirst()
+                    .orElse(null);
+            if (lessonTuyenNgon == null) {
+                lessonTuyenNgon = lessons.stream()
+                        .filter(l -> l.getGrade() != null && l.getGrade().getGradeId().equals(grade12.getGradeId()))
+                        .skip(1)
+                        .findFirst()
+                        .orElse(null);
+            }
+
+            if (lessonTuyenNgon != null) {
+                LessonPlan plan3 = LessonPlan.builder()
+                        .grade(grade12)
+                        .lesson(lessonTuyenNgon)
+                        .title("Giáo án: Tuyên ngôn độc lập - Hồ Chí Minh")
+                        .subject("Ngữ văn")
+                        .status(fpt.edugen_be.enums.LessonPlanStatus.DRAFT)
+                        .duration(45)
+                        .students(40)
+                        .objectives(List.of(
+                                "HS hiểu được hoàn cảnh ra đời và mục đích sáng tác của Tuyên ngôn độc lập",
+                                "HS phân tích được giá trị nội dung và nghệ thuật của tác phẩm",
+                                "HS bồi dưỡng lòng yêu nước và tự hào dân tộc"
+                        ))
+                        .materials(List.of(
+                                "Sách giáo khoa Ngữ văn lớp 12, tập 1",
+                                "Video tư liệu về Cách mạng Tháng Tám 1945",
+                                "Bản đồ Việt Nam, máy chiếu",
+                                "Tài liệu tham khảo"
+                        ))
+                        .activities(List.of(
+                                LessonPlanActivity.builder()
+                                        .uid("act-0")
+                                        .title("Hoạt động 1: Mở đầu")
+                                        .description("GV giới thiệu về hoàn cảnh lịch sử năm 1945 và sự ra đời của bản Tuyên ngôn độc lập. HS xem video tư liệu, thảo luận về ý nghĩa của sự kiện này.")
+                                        .duration(5)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.INTRODUCTION)
+                                        .orderIndex(0)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-1")
+                                        .title("Hoạt động 2: Đọc hiểu văn bản")
+                                        .description("GV hướng dẫn HS đọc diễn cảm văn bản. Phân tích cấu trúc văn bản: cơ sở pháp lý, cơ sở thực tế, lời tuyên bố. Tìm hiểu về nghệ thuật lập luận: sử dụng dẫn chứng, lập luận chặt chẽ, giọng văn hùng hồn. Thảo luận về giá trị tư tưởng và nghệ thuật.")
+                                        .duration(30)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.MAIN_ACTIVITY)
+                                        .orderIndex(1)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-2")
+                                        .title("Hoạt động 3: Luyện tập")
+                                        .description("HS viết đoạn văn phân tích một luận điểm trong văn bản. Thực hành đọc diễn cảm một đoạn văn. Làm bài tập về nghệ thuật lập luận.")
+                                        .duration(8)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.PRACTICE)
+                                        .orderIndex(2)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-3")
+                                        .title("Hoạt động 4: Kiểm tra đánh giá")
+                                        .description("GV kiểm tra sự hiểu bài của HS qua hệ thống câu hỏi. HS tự đánh giá mức độ nắm bài của mình.")
+                                        .duration(1)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.ASSESSMENT)
+                                        .orderIndex(3)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-4")
+                                        .title("Hoạt động 5: Củng cố")
+                                        .description("GV tóm tắt nội dung chính. Giao bài tập: Viết bài văn nghị luận về giá trị của bản Tuyên ngôn độc lập. Chuẩn bị bài tiếp theo.")
+                                        .duration(1)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.CONCLUSION)
+                                        .orderIndex(4)
+                                        .build()
+                        ))
+                        .assessmentType(fpt.edugen_be.enums.AssessmentType.FORMATIVE)
+                        .assessmentQuestions(List.of(
+                                "Trình bày hoàn cảnh ra đời và mục đích sáng tác của Tuyên ngôn độc lập?",
+                                "Phân tích nghệ thuật lập luận trong văn bản Tuyên ngôn độc lập?"
+                        ))
+                        .assessmentCriteria(List.of(
+                                "Trình bày đầy đủ, chính xác",
+                                "Phân tích sâu, có dẫn chứng",
+                                "Diễn đạt rõ ràng, mạch lạc"
+                        ))
+                        .assessmentPoints(10)
+                        .createdById(createdById)
+                        .build();
+                lessonPlans.add(plan3);
+            }
+        }
+
+        // Sample lesson plan 4: Hai đứa trẻ - Lớp 11
+        if (grade11 != null) {
+            Lesson lessonHaiDuaTre = lessons.stream()
+                    .filter(l -> l.getLessonName() != null && (l.getLessonName().contains("Hai đứa trẻ") || l.getLessonName().contains("Hai đứa")))
+                    .findFirst()
+                    .orElse(null);
+            if (lessonHaiDuaTre == null) {
+                lessonHaiDuaTre = lessons.stream()
+                        .filter(l -> l.getGrade() != null && l.getGrade().getGradeId().equals(grade11.getGradeId()))
+                        .skip(1)
+                        .findFirst()
+                        .orElse(null);
+            }
+
+            if (lessonHaiDuaTre != null) {
+                LessonPlan plan4 = LessonPlan.builder()
+                        .grade(grade11)
+                        .lesson(lessonHaiDuaTre)
+                        .title("Giáo án: Hai đứa trẻ - Thạch Lam")
+                        .subject("Ngữ văn")
+                        .status(fpt.edugen_be.enums.LessonPlanStatus.PUBLISHED)
+                        .duration(45)
+                        .students(30)
+                        .objectives(List.of(
+                                "HS cảm nhận được bức tranh phố huyện nghèo và cuộc sống con người nơi đây",
+                                "HS phân tích được tâm trạng của nhân vật Liên và ý nghĩa của hình ảnh chuyến tàu đêm",
+                                "HS hiểu được giá trị nhân đạo và nghệ thuật của truyện ngắn"
+                        ))
+                        .materials(List.of(
+                                "Sách giáo khoa Ngữ văn lớp 11, tập 1",
+                                "Tranh minh họa về phố huyện",
+                                "Máy chiếu, bảng phụ",
+                                "Bài đọc thêm"
+                        ))
+                        .activities(List.of(
+                                LessonPlanActivity.builder()
+                                        .uid("act-0")
+                                        .title("Hoạt động 1: Khởi động")
+                                        .description("GV giới thiệu về tác giả Thạch Lam và phong cách sáng tác. HS quan sát tranh, thảo luận về không gian và thời gian trong truyện.")
+                                        .duration(5)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.INTRODUCTION)
+                                        .orderIndex(0)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-1")
+                                        .title("Hoạt động 2: Phân tích tác phẩm")
+                                        .description("GV hướng dẫn HS đọc hiểu văn bản. Phân tích bức tranh phố huyện: không gian, thời gian, con người. Tìm hiểu về nhân vật Liên: tâm trạng, suy nghĩ. Phân tích ý nghĩa của hình ảnh chuyến tàu đêm. Thảo luận về giá trị nhân đạo và nghệ thuật.")
+                                        .duration(28)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.MAIN_ACTIVITY)
+                                        .orderIndex(1)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-2")
+                                        .title("Hoạt động 3: Thực hành")
+                                        .description("HS viết đoạn văn cảm nhận về một chi tiết nghệ thuật trong truyện. Làm bài tập về nghệ thuật miêu tả tâm trạng nhân vật.")
+                                        .duration(10)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.PRACTICE)
+                                        .orderIndex(2)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-3")
+                                        .title("Hoạt động 4: Đánh giá")
+                                        .description("GV kiểm tra sự hiểu bài của HS. HS tự đánh giá quá trình học tập.")
+                                        .duration(1)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.ASSESSMENT)
+                                        .orderIndex(3)
+                                        .build(),
+                                LessonPlanActivity.builder()
+                                        .uid("act-4")
+                                        .title("Hoạt động 5: Kết thúc")
+                                        .description("GV tóm tắt nội dung chính. Giao bài tập về nhà: Phân tích ý nghĩa của hình ảnh chuyến tàu đêm. Đọc thêm các truyện ngắn khác của Thạch Lam.")
+                                        .duration(1)
+                                        .type(fpt.edugen_be.enums.LessonActivityType.CONCLUSION)
+                                        .orderIndex(4)
+                                        .build()
+                        ))
+                        .assessmentType(fpt.edugen_be.enums.AssessmentType.FORMATIVE)
+                        .assessmentQuestions(List.of(
+                                "Phân tích bức tranh phố huyện trong truyện ngắn Hai đứa trẻ?",
+                                "Giải thích ý nghĩa của hình ảnh chuyến tàu đêm đối với nhân vật Liên?"
+                        ))
+                        .assessmentCriteria(List.of(
+                                "Phân tích đúng, đủ nội dung",
+                                "Có dẫn chứng từ văn bản",
+                                "Diễn đạt rõ ràng, có cảm xúc"
+                        ))
+                        .assessmentPoints(10)
+                        .createdById(createdById)
+                        .build();
+                lessonPlans.add(plan4);
+            }
+        }
+
+        if (!lessonPlans.isEmpty()) {
+            lessonPlanRepository.saveAll(lessonPlans);
+            log.info("Created {} sample lesson plans", lessonPlans.size());
+        } else {
+            log.warn("No lesson plans created; no matching lessons found");
+        }
     }
 }
 
