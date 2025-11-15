@@ -6,6 +6,7 @@ import { Input } from '../../common/Input';
 import { useGemini } from '../../../hooks/useGemini';
 import { useSkills } from '../../../hooks/useSkills';
 import { useLessonPlanMetadata } from '../../../hooks/useLessonPlanMetadata';
+import { useLessons } from '../../../hooks/useLessons';
 import { useQuestionMetadata } from '../../../hooks/useQuestionMetadata';
 import { usePassages } from '../../../hooks/usePassages';
 import { QuestionType } from '../../../types/question';
@@ -26,7 +27,8 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
 }) => {
   const { generateQuestions, isGenerating, error, clearError } = useGemini();
   const { skills, isLoading: isSkillsLoading, fetchSkills } = useSkills();
-  const { grades, lessons, isLoading: isMetadataLoading } = useLessonPlanMetadata();
+  const { grades, isLoading: isMetadataLoading } = useLessonPlanMetadata();
+  const { lessons: availableLessons, isLoading: isLessonsLoading, fetchLessons } = useLessons();
   const { questionLevels, questionTypeDetails, isLoading: isQuestionMetadataLoading } = useQuestionMetadata();
   const { passages, isLoading: isPassagesLoading, fetchPassages } = usePassages();
 
@@ -42,15 +44,10 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
   const [selectedGradeId, setSelectedGradeId] = useState<number | null>(defaultGradeId ?? null);
   const [selectedLessonId, setSelectedLessonId] = useState<number | null>(null);
 
-  // Filter lessons based on selected grade (giống form thủ công)
-  const resolvedGradeId = selectedGradeId ?? defaultGradeId;
-
-  const availableLessons = useMemo(() => {
-    if (!resolvedGradeId) {
-      return [];
-    }
-    return lessons.filter((lesson) => Number(lesson.gradeId) === Number(resolvedGradeId));
-  }, [lessons, resolvedGradeId]);
+  // Resolved gradeId for fetching lessons - use selectedGradeId first, then defaultGradeId
+  const resolvedGradeId = useMemo(() => {
+    return selectedGradeId ?? defaultGradeId ?? null;
+  }, [selectedGradeId, defaultGradeId]);
 
   // Logic xử lý skill (giống form thủ công)
   const selectedSkill = useMemo(() => {
@@ -91,6 +88,23 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
     }
   }, [isOpen, fetchSkills, fetchPassages]);
 
+  // Fetch lessons when gradeId changes or modal opens
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    
+    const gradeIdToFetch = resolvedGradeId;
+    
+    if (gradeIdToFetch) {
+      // Fetch lessons filtered by gradeId from backend
+      fetchLessons(gradeIdToFetch).catch((err) => console.error('Failed to load lessons', err));
+    } else {
+      // If no grade selected, fetch all lessons (or empty)
+      fetchLessons().catch((err) => console.error('Failed to load lessons', err));
+    }
+  }, [isOpen, resolvedGradeId, fetchLessons]);
+
   // Filter passages by skill
   const availablePassages = useMemo(() => {
     if (!formData.skillId || formData.skillId === 0) {
@@ -106,11 +120,13 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
     }
   }, [questionMode, formData.passageId]);
 
-  // Set default grade
+  // Set default grade when grades are loaded
   useEffect(() => {
-    if (grades.length > 0 && selectedGradeId === null) {
-      const gradeId = defaultGradeId ?? (grades[0].id ?? grades[0].gradeId);
-      setSelectedGradeId(gradeId);
+    if (grades.length > 0 && selectedGradeId === null && !defaultGradeId) {
+      const gradeId = grades[0].id ?? grades[0].gradeId;
+      if (gradeId) {
+        setSelectedGradeId(gradeId);
+      }
     }
   }, [grades, selectedGradeId, defaultGradeId]);
 
@@ -118,6 +134,12 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
   const handleGradeChange = (gradeId: number | null) => {
     setSelectedGradeId(gradeId);
     setSelectedLessonId(null); // Reset lesson when grade changes
+    // Fetch lessons for the new grade
+    if (gradeId) {
+      fetchLessons(gradeId).catch((err) => console.error('Failed to load lessons', err));
+    } else {
+      fetchLessons().catch((err) => console.error('Failed to load lessons', err));
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -439,7 +461,7 @@ export const GenerateQuestionModal: React.FC<GenerateQuestionModalProps> = ({
                     const lessonId = e.target.value ? parseInt(e.target.value, 10) : null;
                     setSelectedLessonId(lessonId);
                   }}
-                  disabled={isMetadataLoading || !resolvedGradeId || availableLessons.length === 0}
+                  disabled={isLessonsLoading || !resolvedGradeId || availableLessons.length === 0}
                 >
                   <option value="">
                     {!resolvedGradeId

@@ -4,6 +4,7 @@ import fpt.edugen_be.entity.*;
 import fpt.edugen_be.enums.CurriculumStatus;
 import fpt.edugen_be.enums.AssessmentType;
 import fpt.edugen_be.enums.QuestionTypeEnums;
+import fpt.edugen_be.enums.QuestionStatus;
 import fpt.edugen_be.enums.RoleEnum;
 import fpt.edugen_be.enums.SkillEnums;
 import fpt.edugen_be.repository.*;
@@ -23,6 +24,7 @@ import jakarta.persistence.NoResultException;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -1985,7 +1987,255 @@ public class DataSample implements CommandLineRunner {
             totalQuestions++;
         }
 
+        // Tạo câu hỏi mẫu cho bài học "Thơ Nguyễn"
+        createQuestionsForThoNguyen(lessons, gradeCache, nhanBiet, thongHieu, vanDung, vanDungCao, 
+                                    readingSkill, writingSkill, creator);
+        
+        // Tạo câu hỏi mẫu cho bài học "Đám sán đi chính phục nữ thần Mặt Trời" (kỹ năng Viết)
+        createQuestionsForDamSan(lessons, gradeCache, thongHieu, vanDung, writingSkill, creator);
+
         log.info("Seeded {} sample questions across {} lessons", totalQuestions, lessons.size());
+    }
+
+    private void createQuestionsForThoNguyen(List<Lesson> lessons, Map<Long, Grade> gradeCache,
+                                            Level nhanBiet, Level thongHieu, Level vanDung, Level vanDungCao,
+                                            Skill readingSkill, Skill writingSkill, Account creator) {
+        // Tìm bài học "Thơ Nguyễn" - có thể có thêm text trong ngoặc
+        Optional<Lesson> thoNguyenLesson = lessons.stream()
+                .filter(l -> l.getLessonName() != null && 
+                            (l.getLessonName().equals("Thơ Nguyễn") || 
+                             l.getLessonName().startsWith("Thơ Nguyễn")))
+                .findFirst();
+
+        if (thoNguyenLesson.isEmpty()) {
+            log.warn("Lesson 'Thơ Nguyễn' not found. Available lessons: {}", 
+                    lessons.stream().map(Lesson::getLessonName).filter(Objects::nonNull).toList());
+            return;
+        }
+
+        Lesson lesson = thoNguyenLesson.get();
+        log.info("Found lesson 'Thơ Nguyễn' with ID: {}, Name: {}", lesson.getId(), lesson.getLessonName());
+        
+        Long gradeId = (Long) entityManager.createNativeQuery(
+                "SELECT grade_id FROM lesson WHERE lesson_id = :lessonId"
+        )
+        .setParameter("lessonId", lesson.getId())
+        .getSingleResult();
+
+        Grade gradeEntity = gradeCache.get(gradeId);
+        if (gradeEntity == null) {
+            gradeEntity = gradeRepository.findById(gradeId).orElse(null);
+            if (gradeEntity == null) {
+                log.warn("Grade not found for lesson 'Thơ Nguyễn' with gradeId: {}", gradeId);
+                return;
+            }
+        }
+
+        String gradeLabel = Optional.ofNullable(gradeEntity.getGradeName()).orElse("Khối không xác định");
+        log.info("Creating questions for lesson 'Thơ Nguyễn' in grade: {}", gradeLabel);
+
+        // 2 câu (Nhận biết - Trắc nghiệm) - Skill: READING
+        String[] nhanBietQuestions = {
+            String.format("[Nhận biết - Câu 1] %s - Thơ Nguyễn: Tác giả Xuân Diệu được mệnh danh là gì?", gradeLabel),
+            String.format("[Nhận biết - Câu 2] %s - Thơ Nguyễn: Phong trào thơ nào mà Xuân Diệu là đại diện tiêu biểu?", gradeLabel)
+        };
+        
+        for (int i = 1; i <= 2; i++) {
+            QuestionEntity question = QuestionEntity.builder()
+                    .questionType(QuestionTypeEnums.MULTIPLE_CHOICE)
+                    .questionText(nhanBietQuestions[i - 1])
+                    .explanationText("Câu hỏi kiểm tra kiến thức cơ bản về tác giả Xuân Diệu trong bài học Thơ Nguyễn.")
+                    .search(("Thơ Nguyễn " + gradeLabel + " nhan biet doc hieu").toLowerCase())
+                    .level(nhanBiet)
+                    .grade(gradeEntity)
+                    .lesson(lesson)
+                    .skill(readingSkill)
+                    .creator(creator)
+                    .build();
+            question.setDeleted(false);
+            question.setActive(true);
+            question.setStatus(QuestionStatus.APPROVED);
+            QuestionEntity savedQuestion = questionRepository.save(question);
+            createOptionsForThoNguyen(savedQuestion, i);
+        }
+
+        // 2 câu (Thông hiểu - Tự luận) - Skill: READING
+        for (int i = 1; i <= 2; i++) {
+            QuestionEntity question = QuestionEntity.builder()
+                    .questionType(QuestionTypeEnums.ESSAY)
+                    .questionText(String.format("[Thông hiểu - Câu %d] %s - Thơ Nguyễn: Phân tích một đặc điểm nghệ thuật nổi bật trong thơ Xuân Diệu được học trong bài.", i, gradeLabel))
+                    .explanationText("Học sinh cần phân tích được đặc điểm nghệ thuật, có dẫn chứng cụ thể từ bài học.")
+                    .search(("Thơ Nguyễn " + gradeLabel + " thong hieu tu luan doc hieu").toLowerCase())
+                    .level(thongHieu)
+                    .grade(gradeEntity)
+                    .lesson(lesson)
+                    .skill(readingSkill)
+                    .creator(creator)
+                    .build();
+            question.setDeleted(false);
+            question.setActive(true);
+            question.setStatus(QuestionStatus.APPROVED);
+            questionRepository.save(question);
+        }
+
+        // 1 câu (Vận dụng - Tự luận) - Skill: READING
+        QuestionEntity vanDungQuestion = QuestionEntity.builder()
+                .questionType(QuestionTypeEnums.ESSAY)
+                .questionText(String.format("[Vận dụng] %s - Thơ Nguyễn: So sánh phong cách thơ của Xuân Diệu với một nhà thơ khác cùng thời.", gradeLabel))
+                .explanationText("Học sinh cần so sánh được phong cách, có phân tích cụ thể và đưa ra nhận xét.")
+                .search(("Thơ Nguyễn " + gradeLabel + " van dung tu luan doc hieu").toLowerCase())
+                .level(vanDung)
+                .grade(gradeEntity)
+                .lesson(lesson)
+                .skill(readingSkill)
+                .creator(creator)
+                .build();
+        vanDungQuestion.setDeleted(false);
+        vanDungQuestion.setActive(true);
+        vanDungQuestion.setStatus(QuestionStatus.APPROVED);
+        questionRepository.save(vanDungQuestion);
+
+        // 1 câu (Vận dụng cao - Tự luận) - Skill: READING
+        QuestionEntity vanDungCaoQuestion = QuestionEntity.builder()
+                .questionType(QuestionTypeEnums.ESSAY)
+                .questionText(String.format("[Vận dụng cao] %s - Thơ Nguyễn: Liên hệ giá trị thẩm mỹ và tư tưởng trong thơ Xuân Diệu với văn học đương đại.", gradeLabel))
+                .explanationText("Học sinh cần phân tích sâu, liên hệ với văn học đương đại, có quan điểm cá nhân rõ ràng.")
+                .search(("Thơ Nguyễn " + gradeLabel + " van dung cao tu luan doc hieu").toLowerCase())
+                .level(vanDungCao)
+                .grade(gradeEntity)
+                .lesson(lesson)
+                .skill(readingSkill)
+                .creator(creator)
+                .build();
+        vanDungCaoQuestion.setDeleted(false);
+        vanDungCaoQuestion.setActive(true);
+        vanDungCaoQuestion.setStatus(QuestionStatus.APPROVED);
+        questionRepository.save(vanDungCaoQuestion);
+
+        log.info("Created 6 sample questions for lesson 'Thơ Nguyễn' (2 Nhận biết - Trắc nghiệm, 2 Thông hiểu - Tự luận, 1 Vận dụng - Tự luận, 1 Vận dụng cao - Tự luận)");
+    }
+
+    private void createQuestionsForDamSan(List<Lesson> lessons, Map<Long, Grade> gradeCache,
+                                         Level thongHieu, Level vanDung,
+                                         Skill writingSkill, Account creator) {
+        Optional<Lesson> damSanLesson = lessons.stream()
+                .filter(l -> l.getLessonName() != null && 
+                            (l.getLessonName().contains("Đám sán") || l.getLessonName().contains("Đám Sán")) && 
+                            (l.getLessonName().contains("chính phục") || l.getLessonName().contains("chinh phục")) &&
+                            l.getLessonName().contains("Mặt Trời"))
+                .findFirst();
+
+        if (damSanLesson.isEmpty()) {
+            log.warn("Lesson 'Đám sán đi chính phục nữ thần Mặt Trời' not found, skipping sample questions");
+            return;
+        }
+
+        Lesson lesson = damSanLesson.get();
+        Long gradeId = (Long) entityManager.createNativeQuery(
+                "SELECT grade_id FROM lesson WHERE lesson_id = :lessonId"
+        )
+        .setParameter("lessonId", lesson.getId())
+        .getSingleResult();
+
+        Grade gradeEntity = gradeCache.get(gradeId);
+        if (gradeEntity == null) {
+            gradeEntity = gradeRepository.findById(gradeId).orElse(null);
+            if (gradeEntity == null) {
+                log.warn("Grade not found for lesson 'Đám sán đi chính phục nữ thần Mặt Trời'");
+                return;
+            }
+        }
+
+        String gradeLabel = Optional.ofNullable(gradeEntity.getGradeName()).orElse("Khối không xác định");
+        String lessonName = Optional.ofNullable(lesson.getLessonName()).orElse("Đám sán đi chính phục nữ thần Mặt Trời");
+
+        // 3 câu (Thông hiểu - Tự luận) - Skill: WRITING
+        String[] thongHieuQuestions = {
+            String.format("[Thông hiểu - Câu 1] %s - %s: Phân tích nhân vật Đám Sán trong cuộc chinh phục nữ thần Mặt Trời.", gradeLabel, lessonName),
+            String.format("[Thông hiểu - Câu 2] %s - %s: Nêu ý nghĩa của cuộc chinh phục nữ thần Mặt Trời trong sử thi Ê-đê.", gradeLabel, lessonName),
+            String.format("[Thông hiểu - Câu 3] %s - %s: Phân tích giá trị văn hóa dân tộc được thể hiện qua câu chuyện.", gradeLabel, lessonName)
+        };
+
+        for (int i = 0; i < 3; i++) {
+            QuestionEntity question = QuestionEntity.builder()
+                    .questionType(QuestionTypeEnums.ESSAY)
+                    .questionText(thongHieuQuestions[i])
+                    .explanationText("Học sinh cần phân tích được nội dung, có dẫn chứng cụ thể từ văn bản.")
+                    .search((lessonName + " " + gradeLabel + " thong hieu tu luan viet").toLowerCase())
+                    .level(thongHieu)
+                    .grade(gradeEntity)
+                    .lesson(lesson)
+                    .skill(writingSkill)
+                    .creator(creator)
+                    .build();
+            question.setDeleted(false);
+            question.setActive(true);
+            question.setStatus(QuestionStatus.APPROVED);
+            questionRepository.save(question);
+        }
+
+        // 1 câu (Vận dụng - Tự luận) - Skill: WRITING
+        QuestionEntity vanDungQuestion = QuestionEntity.builder()
+                .questionType(QuestionTypeEnums.ESSAY)
+                .questionText(String.format("[Vận dụng] %s - %s: So sánh hình tượng người anh hùng trong sử thi Ê-đê với hình tượng anh hùng trong văn học dân gian Việt Nam.", gradeLabel, lessonName))
+                .explanationText("Học sinh cần so sánh được hình tượng, có phân tích cụ thể và đưa ra nhận xét về điểm tương đồng và khác biệt.")
+                .search((lessonName + " " + gradeLabel + " van dung tu luan viet").toLowerCase())
+                .level(vanDung)
+                .grade(gradeEntity)
+                .lesson(lesson)
+                .skill(writingSkill)
+                .creator(creator)
+                .build();
+        vanDungQuestion.setDeleted(false);
+        vanDungQuestion.setActive(true);
+        vanDungQuestion.setStatus(QuestionStatus.APPROVED);
+        questionRepository.save(vanDungQuestion);
+
+        log.info("Created sample questions for lesson 'Đám sán đi chính phục nữ thần Mặt Trời' (Writing skill)");
+    }
+
+    private void createOptionsForThoNguyen(QuestionEntity question, int questionNumber) {
+        List<String> optionTemplates;
+        if (questionNumber == 1) {
+            optionTemplates = List.of(
+                "Ông hoàng thơ tình",
+                "Nhà thơ mới nhất trong các nhà thơ mới",
+                "Thi sĩ của tình yêu và tuổi trẻ",
+                "Nhà thơ của mùa xuân"
+            );
+        } else {
+            // Câu 2: Phong trào thơ nào mà Xuân Diệu là đại diện tiêu biểu?
+            optionTemplates = List.of(
+                "Phong trào Thơ mới",
+                "Phong trào Thơ tự do",
+                "Phong trào Thơ hiện đại",
+                "Phong trào Thơ lãng mạn"
+            );
+        }
+
+        for (int optionIndex = 0; optionIndex < optionTemplates.size(); optionIndex++) {
+            String optionText = optionTemplates.get(optionIndex);
+            OptionEntity option = OptionEntity.builder()
+                    .optionText(optionText)
+                    .explanationOption(optionIndex == 0
+                            ? "Đây là đáp án chính xác về tác giả Xuân Diệu."
+                            : "Phương án này không chính xác hoặc không đầy đủ.")
+                    .isCorrect(optionIndex == 0)
+                    .orderIndex(optionIndex + 1)
+                    .build();
+            option.setDeleted(false);
+            option.setActive(true);
+            OptionEntity savedOption = optionRepository.save(option);
+
+            QuestionOption mapping = QuestionOption.builder()
+                    .question(question)
+                    .option(savedOption)
+                    .orderIndex(optionIndex + 1)
+                    .build();
+            mapping.setDeleted(false);
+            mapping.setActive(true);
+            questionOptionRepository.save(mapping);
+        }
     }
 
     // Method này không còn được sử dụng, đã được thay thế bằng cách lấy gradeId trực tiếp từ database

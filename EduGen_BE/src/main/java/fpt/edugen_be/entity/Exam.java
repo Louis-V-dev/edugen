@@ -83,6 +83,9 @@ public class Exam extends BaseEntity {
     @Column(name = "allow_instant_result")
     private Boolean allowInstantResult; // Cho phép xem điểm ngay sau khi nộp
 
+    @Column(name = "show_score_during_exam")
+    private Boolean showScoreDuringExam; // Hiển thị điểm trong quá trình làm bài
+
     @OneToMany(mappedBy = "exam", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
     @Builder.Default
     private List<ExamQuestion> examQuestions = new ArrayList<>(); // Danh sách các câu hỏi trong đề thi
