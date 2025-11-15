@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { matrixService } from '../../../services/matrixService';
 import { examService } from '../../../services/examService';
 import { classroomService } from '../../../services/classroomService';
@@ -18,6 +18,7 @@ import type {
   MatrixDetailInfo,
   MatrixTopicGroup,
   ExamRequest,
+  ExamResponseDto,
   ClassroomResponse,
   GradeResponse,
   ExamTopicSelectionRequest,
@@ -29,13 +30,15 @@ import { ASSESSMENT_TYPES, getAssessmentTypeLabel } from '../../../constants/ass
 import { QUESTION_TYPE_DETAILS } from '../../../constants/questionTypes';
 import { Button } from '../../common/Button';
 import { Input } from '../../common/Input';
-import { Eye } from 'lucide-react';
+import { Eye, Plus } from 'lucide-react';
 
 interface Props {
   open: boolean;
   onClose: () => void;
   onCreated: () => void;
   renderAsPage?: boolean;
+  examId?: number | null;
+  exam?: ExamResponseDto | null;
 }
 
 const DEFAULT_DURATION = 45;
@@ -70,14 +73,15 @@ const INITIAL_FORM: ExamRequest = {
   startTime: null,
   endTime: null,
   alwaysOpen: true,
-  shuffleQuestions: false,
-  shuffleAnswers: false,
   allowReviewAnswers: false,
   allowInstantResult: false,
   showScoreDuringExam: false,
+  maxAttempts: null, // null = không giới hạn
 };
 
-export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, renderAsPage = false }) => {
+export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, renderAsPage = false, examId, exam: initialExam }) => {
+  const isEditMode = examId != null;
+  const [activeSection, setActiveSection] = useState<string>('basic');
   const [matrices, setMatrices] = useState<MatrixResponse[]>([]);
   const [classrooms, setClassrooms] = useState<ClassroomResponse[]>([]);
   const [grades, setGrades] = useState<GradeResponse[]>([]);
@@ -100,6 +104,8 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
     topicId: number;
     topicName: string;
     lesson: TopicLesson;
+    levelId?: number | null;
+    questionType?: string | null;
   } | null>(null);
   const [isQuestionBankOpen, setIsQuestionBankOpen] = useState(false);
   const [questionBankContext, setQuestionBankContext] = useState<{
@@ -141,6 +147,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   const [isLoadingQuestions, setLoadingQuestions] = useState<Record<number, boolean>>({});
   const [selectedQuestionForDetail, setSelectedQuestionForDetail] = useState<number | null>(null);
   const [isQuestionDetailModalOpen, setIsQuestionDetailModalOpen] = useState(false);
+  const populatedExamIdRef = useRef<number | null>(null);
 
   const scheduleValid = useMemo(() => {
     if (form.alwaysOpen === false) {
@@ -209,6 +216,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
     });
   };
 
+
   const handleQuestionModalSubmit = async (formData: QuestionForm) => {
     if (!questionModalContext) {
       return;
@@ -245,7 +253,19 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
           (response.data as any)?.message ?? response.statusText ?? 'Không thể tạo câu hỏi';
         throw new Error(message);
       }
-      alert('Đã tạo câu hỏi mới cho bài học này.');
+      
+      // Find which skill this lesson belongs to and reload questions
+      const lessonId = questionModalContext.lesson.lessonId;
+      const skillGroup = skillGroups.find(sg => 
+        sg.topics.some(t => t.lessons.some(l => l.lessonId === lessonId))
+      );
+      
+      if (skillGroup) {
+        // Reload questions for this skill and lesson
+        await reloadQuestionsForSkill(skillGroup.skillId, lessonId);
+      }
+      
+      alert('Đã tạo câu hỏi mới. Vui lòng chọn câu hỏi từ danh sách đã được cập nhật.');
       adjustRequirementCounts(questionModalContext.topicId, levelId, requirementMatch, 1);
       addLessonDraft(questionModalContext.lesson.lessonId, {
         id: `new-${Date.now()}`,
@@ -277,6 +297,108 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
       'noopener',
     );
   };
+
+  const handleOpenCreateQuestionFromSkill = (
+    skillId: number,
+    skillName: string,
+    lessonId: number,
+    lessonName: string,
+    levelId: number | null,
+    levelName: string,
+    questionType: string | null,
+    questionTypeId: number | null,
+    matrixDetailId: number,
+  ) => {
+    // Find the lesson object from skillGroup
+    const skillGroup = skillGroups.find(sg => sg.skillId === skillId);
+    const lesson = skillGroup?.topics
+      .flatMap(t => t.lessons)
+      .find(l => l.lessonId === lessonId);
+
+    if (lesson) {
+      // Use existing question modal context structure with additional info
+      setQuestionModalContext({
+        topicId: skillGroup?.topics[0]?.topicId ?? 0,
+        topicName: skillGroup?.topics[0]?.topicName ?? skillName,
+        lesson: {
+          lessonId,
+          lessonName,
+          lessonOrder: lesson.lessonOrder,
+        },
+        levelId: levelId ?? undefined,
+        questionType: questionType ?? undefined,
+      });
+      setIsQuestionModalOpen(true);
+    } else {
+      // Fallback: create a minimal context
+      setQuestionModalContext({
+        topicId: 0,
+        topicName: skillName,
+        lesson: {
+          lessonId,
+          lessonName,
+          lessonOrder: null,
+        },
+        levelId: levelId ?? undefined,
+        questionType: questionType ?? undefined,
+      });
+      setIsQuestionModalOpen(true);
+    }
+  };
+
+  // Load exam data when in edit mode
+  useEffect(() => {
+    if (!open || !isEditMode || !initialExam) {
+      // Reset flag when not in edit mode or exam is not available
+      if (!isEditMode || !initialExam) {
+        populatedExamIdRef.current = null;
+      }
+      return;
+    }
+
+    // Only populate once per exam (check by exam ID)
+    if (populatedExamIdRef.current === initialExam.id) {
+      return;
+    }
+
+    // Populate form with exam data
+    const matrixId = initialExam.matrix?.id ?? 0;
+    setForm({
+      matrixId,
+      gradeId: initialExam.gradeId ?? null,
+      curriculumSemesterId: initialExam.curriculumSemesterId ?? null,
+      lessonId: initialExam.lessonId ?? null,
+      lessonPlanId: initialExam.lessonPlanId ?? null,
+      classroomId: initialExam.classroomId ?? null,
+      assessmentType: initialExam.matrix?.assessmentType ?? null,
+      name: initialExam.name ?? '',
+      description: initialExam.description ?? '',
+      durationMinutes: initialExam.durationMinutes ?? DEFAULT_DURATION,
+      password: initialExam.password ?? '',
+      startTime: initialExam.startTime ?? null,
+      endTime: initialExam.endTime ?? null,
+      alwaysOpen: initialExam.alwaysOpen ?? true,
+      allowReviewAnswers: initialExam.allowReviewAnswers ?? false,
+      allowInstantResult: initialExam.allowInstantResult ?? false,
+      showScoreDuringExam: initialExam.showScoreDuringExam ?? false,
+      maxAttempts: initialExam.maxAttempts ?? null,
+    });
+
+    // Set selected matrix
+    if (initialExam.matrix) {
+      setSelectedMatrix(initialExam.matrix as MatrixResponse);
+    }
+
+    // Set classroom mode
+    if (initialExam.classroomId) {
+      setClassroomMode('SPECIFIC');
+    } else {
+      setClassroomMode('ALL');
+    }
+
+    // Mark as populated for this exam
+    populatedExamIdRef.current = initialExam.id;
+  }, [open, isEditMode, initialExam]);
 
   useEffect(() => {
     if (!open) {
@@ -365,6 +487,97 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
     void loadMatrixDetail();
   }, [open, form.matrixId]);
 
+  // Load selected questions from exam when in edit mode
+  useEffect(() => {
+    if (!open || !isEditMode || !initialExam || !matrixDetails || matrixDetails.length === 0) {
+      return;
+    }
+
+    // Create a map of requirementId -> { matrixDetailId, skillId }
+    const requirementMap = new Map<number, { matrixDetailId: number; skillId: number }>();
+    
+    if (initialExam.requirements && initialExam.requirements.length > 0) {
+      initialExam.requirements.forEach((req) => {
+        if (req.matrixDetailId && req.skillId) {
+          requirementMap.set(req.id, {
+            matrixDetailId: req.matrixDetailId,
+            skillId: req.skillId,
+          });
+        }
+      });
+    }
+
+    // If no requirements, try to map from matrix details directly
+    if (requirementMap.size === 0 && initialExam.examQuestions && initialExam.examQuestions.length > 0) {
+      // Try to find matrixDetailId from examQuestions by matching topicId, levelId, questionType
+      initialExam.examQuestions.forEach((eq) => {
+        if (eq.examRequirementId) {
+          // Find matching matrix detail
+          const matchingDetail = matrixDetails.find((detail) => {
+            const topicMatch = !eq.topicId || !detail.topicId || detail.topicId === eq.topicId;
+            const levelMatch = !eq.levelId || !detail.levelId || detail.levelId === eq.levelId;
+            const typeMatch = !eq.questionType || !detail.questionTypeName || detail.questionTypeName === eq.questionType;
+            return topicMatch && levelMatch && typeMatch && detail.skillId;
+          });
+
+          if (matchingDetail && matchingDetail.skillId) {
+            requirementMap.set(eq.examRequirementId, {
+              matrixDetailId: matchingDetail.id,
+              skillId: matchingDetail.skillId,
+            });
+          }
+        }
+      });
+    }
+
+    // Group questions by skillId and matrixDetailId
+    const skillSelectionsMap: Record<number, SkillBasedSelection> = {};
+
+    if (initialExam.examQuestions && initialExam.examQuestions.length > 0) {
+      initialExam.examQuestions.forEach((eq) => {
+        if (!eq.examRequirementId || !eq.questionId) return;
+
+        const requirementInfo = requirementMap.get(eq.examRequirementId);
+        if (!requirementInfo) return;
+
+        const { skillId, matrixDetailId } = requirementInfo;
+
+        // Get or create skill selection
+        if (!skillSelectionsMap[skillId]) {
+          const skillName = matrixDetails.find((d) => d.skillId === skillId)?.skillName ?? `Kỹ năng ${skillId}`;
+          skillSelectionsMap[skillId] = {
+            skillId,
+            skillName,
+            lessonId: null,
+            mode: 'question',
+            passageId: null,
+            selectedTopics: [],
+            selectedQuestions: {},
+          };
+        }
+
+        // Add question to the appropriate matrixDetailId
+        const selection = skillSelectionsMap[skillId];
+        if (!selection.selectedQuestions[matrixDetailId]) {
+          selection.selectedQuestions[matrixDetailId] = [];
+        }
+        if (!selection.selectedQuestions[matrixDetailId].includes(eq.questionId)) {
+          selection.selectedQuestions[matrixDetailId].push(eq.questionId);
+        }
+
+        // Add topic if exists
+        if (eq.topicId && !selection.selectedTopics.includes(eq.topicId)) {
+          selection.selectedTopics.push(eq.topicId);
+        }
+      });
+    }
+
+    // Update skillSelections state
+    if (Object.keys(skillSelectionsMap).length > 0) {
+      setSkillSelections(skillSelectionsMap);
+    }
+  }, [open, isEditMode, initialExam, matrixDetails]);
+
   // Group matrixDetails by skill (dynamically from matrix) - MOVED UP
   const skillGroups = useMemo<SkillGroup[]>(() => {
     if (!matrixDetails || matrixDetails.length === 0) {
@@ -438,6 +651,56 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
     // Return all skills from matrix, sorted by skillId
     return Array.from(skillMap.values()).sort((a, b) => a.skillId - b.skillId);
   }, [matrixDetails]);
+
+  // Function to reload questions for a specific skill and lesson
+  const reloadQuestionsForSkill = useCallback(async (skillId: number, lessonId: number) => {
+    const skillGroup = skillGroups.find((sg) => sg.skillId === skillId);
+    if (!skillGroup) return;
+
+    const questionsMap: Record<number, Question[]> = {};
+
+    for (const detail of skillGroup.details) {
+      if (!detail.levelId || !detail.questionTypeId) continue;
+
+      setLoadingQuestions((prev) => ({ ...prev, [detail.id]: true }));
+
+      try {
+        const questionType = questionTypeDetails.find((qt) => qt.id === detail.questionTypeId)?.name;
+        if (!questionType) {
+          setLoadingQuestions((prev) => ({ ...prev, [detail.id]: false }));
+          continue;
+        }
+
+        const response = await questionService.searchQuestions({
+          lessonId,
+          levelId: detail.levelId,
+          questionType,
+          status: 'APPROVED',
+          size: 100,
+          skillId: skillId,
+        });
+
+        if (response.data?.success && response.data.data?.data) {
+          const filteredQuestions = response.data.data.data.filter((q) => {
+            if (q.skillId) {
+              return q.skillId === skillId;
+            }
+            return true;
+          });
+          questionsMap[detail.id] = filteredQuestions;
+        } else {
+          questionsMap[detail.id] = [];
+        }
+      } catch (err) {
+        console.error(`Error reloading questions for requirement ${detail.id}:`, err);
+        questionsMap[detail.id] = [];
+      } finally {
+        setLoadingQuestions((prev) => ({ ...prev, [detail.id]: false }));
+      }
+    }
+
+    setAvailableQuestions((prev) => ({ ...prev, ...questionsMap }));
+  }, [skillGroups, questionTypeDetails]);
 
   // Initialize skillSelections from skillGroups when matrixDetails change
   useEffect(() => {
@@ -1447,23 +1710,31 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         gradeId: form.gradeId ?? selectedMatrix?.gradeId ?? null,
         classroomId: classroomMode === 'SPECIFIC' ? form.classroomId : null,
         assessmentType: form.assessmentType ?? null,
-        topicSelections: topicSelectionPayload,
+        // topicSelections chỉ dùng khi tạo mới, không cần khi update
+        topicSelections: isEditMode ? undefined : topicSelectionPayload,
         password: form.password && form.password.trim().length > 0 ? form.password.trim() : null,
         alwaysOpen: form.alwaysOpen ?? null,
         startTime: form.alwaysOpen ? null : form.startTime ?? null,
         endTime: form.alwaysOpen ? null : form.endTime ?? null,
-        shuffleQuestions: Boolean(form.shuffleQuestions),
-        shuffleAnswers: Boolean(form.shuffleAnswers),
         allowReviewAnswers: Boolean(form.allowReviewAnswers),
         allowInstantResult: Boolean(form.allowInstantResult),
         showScoreDuringExam: Boolean(form.showScoreDuringExam),
+        maxAttempts: form.maxAttempts && form.maxAttempts > 0 ? form.maxAttempts : null,
       };
-      await examService.createFromMatrix(payload);
+      if (isEditMode && examId) {
+        await examService.update(examId, payload);
+      } else {
+        await examService.createFromMatrix(payload);
+      }
       onCreated();
       onClose();
     } catch (err) {
-      console.error('Không thể tạo đề thi:', err);
-      const message = err instanceof Error ? err.message : 'Không thể tạo đề thi từ ma trận';
+      console.error(isEditMode ? 'Không thể cập nhật đề thi:' : 'Không thể tạo đề thi:', err);
+      const message = err instanceof Error 
+        ? err.message 
+        : isEditMode 
+          ? 'Không thể cập nhật đề thi' 
+          : 'Không thể tạo đề thi từ ma trận';
       setError(message);
     } finally {
       setIsSubmitting(false);
@@ -1478,9 +1749,13 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
       </div>
       <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div className="max-w-3xl">
-          <h2 className="text-3xl font-semibold leading-tight">Tạo đề thi từ ma trận</h2>
+          <h2 className="text-3xl font-semibold leading-tight">
+            {isEditMode ? 'Chỉnh sửa đề thi' : 'Tạo đề thi từ ma trận'}
+          </h2>
           <p className="mt-2 text-sm text-emerald-50/80">
-            Thiết kế đề thi theo đúng cấu hình ma trận, chọn chủ đề - bài học và bổ sung câu hỏi trực tiếp trong cùng một màn hình.
+            {isEditMode
+              ? 'Cập nhật thông tin và cấu hình của đề thi hiện tại.'
+              : 'Thiết kế đề thi theo đúng cấu hình ma trận, chọn chủ đề - bài học và bổ sung câu hỏi trực tiếp trong cùng một màn hình.'}
           </p>
         </div>
         <div className="flex flex-col items-start gap-4 sm:flex-row sm:items-center">
@@ -1513,9 +1788,13 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
   ) : (
     <div className="flex items-start justify-between border-b border-gray-200 px-6 py-4">
       <div>
-        <h2 className="text-xl font-semibold text-gray-900">Tạo đề thi từ ma trận</h2>
+        <h2 className="text-xl font-semibold text-gray-900">
+          {isEditMode ? 'Chỉnh sửa đề thi' : 'Tạo đề thi từ ma trận'}
+        </h2>
         <p className="mt-1 text-sm text-gray-500">
-          Chọn loại đánh giá, ma trận và phạm vi chủ đề/bài học để hệ thống tạo khung đề thi phù hợp.
+          {isEditMode
+            ? 'Cập nhật thông tin và cấu hình của đề thi.'
+            : 'Chọn loại đánh giá, ma trận và phạm vi chủ đề/bài học để hệ thống tạo khung đề thi phù hợp.'}
         </p>
       </div>
       <button
@@ -1551,12 +1830,19 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         )}
 
         <div
+          id="section-basic"
           className={`${
             renderAsPage
-              ? 'space-y-6 rounded-3xl border border-gray-200 bg-white/95 px-6 py-6 shadow-sm backdrop-blur'
+              ? 'space-y-6 rounded-3xl border border-gray-200 bg-white/95 px-6 py-6 shadow-sm backdrop-blur scroll-mt-24'
               : 'space-y-4'
           }`}
         >
+          {renderAsPage && (
+            <div className="border-b border-gray-200 pb-4">
+              <h3 className="text-xl font-semibold text-gray-900">📋 Thông tin cơ bản</h3>
+              <p className="mt-1 text-sm text-gray-600">Cấu hình ma trận, khối lớp và thông tin đề thi</p>
+            </div>
+          )}
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             <div>
               <label className="block text-sm font-medium text-gray-700">
@@ -1565,7 +1851,8 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
               <select
                 value={form.assessmentType ?? ''}
                 onChange={(event) => handleChange('assessmentType', event.target.value as ExamRequest['assessmentType'])}
-                className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200"
+                disabled={isEditMode}
+                className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-gray-100"
               >
                 <option value="">Chọn loại đánh giá</option>
                 {ASSESSMENT_TYPES.map((type) => (
@@ -1585,7 +1872,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                 onChange={(event) =>
                   handleChange('gradeId', event.target.value === '' ? null : Number(event.target.value))
                 }
-                disabled={isLoadingList || gradeOptions.length === 0}
+                disabled={isEditMode || isLoadingList || gradeOptions.length === 0}
                 className="mt-1 w-full rounded-lg border border-gray-300 px-4 py-2 text-sm focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-gray-100"
               >
                 <option value="">
@@ -1611,6 +1898,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                 value={form.matrixId ? String(form.matrixId) : ''}
                 onChange={(event) => handleChange('matrixId', Number(event.target.value))}
                 disabled={
+                  isEditMode ||
                   isLoadingList ||
                   !form.assessmentType ||
                   !form.gradeId ||
@@ -1749,15 +2037,30 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
               </div>
             </div>
 
-            <div className="space-y-4 rounded-2xl border border-gray-200 bg-white px-4 py-4 shadow-sm">
-              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <h4 className="text-sm font-semibold text-gray-900">Thiết lập truy cập &amp; tuỳ chọn</h4>
-                  <p className="text-xs text-gray-500">
-                    Tuỳ chỉnh mật khẩu, thời gian mở đề và các lựa chọn xáo trộn hoặc hiển thị kết quả.
+            <div 
+              id="section-settings"
+              className={`space-y-4 rounded-2xl border border-gray-200 bg-white px-4 py-4 shadow-sm ${
+                renderAsPage ? 'scroll-mt-24' : ''
+              }`}
+            >
+              {renderAsPage && (
+                <div className="border-b border-gray-200 pb-3 mb-4">
+                  <h4 className="text-lg font-semibold text-gray-900">⚙️ Cài đặt truy cập &amp; tuỳ chọn</h4>
+                  <p className="mt-1 text-sm text-gray-600">
+                    Tuỳ chỉnh mật khẩu, thời gian mở đề và các lựa chọn hiển thị kết quả.
                   </p>
                 </div>
-              </div>
+              )}
+              {!renderAsPage && (
+                <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-900">Thiết lập truy cập &amp; tuỳ chọn</h4>
+                    <p className="text-xs text-gray-500">
+                      Tuỳ chỉnh mật khẩu, thời gian mở đề và các lựa chọn hiển thị kết quả.
+                    </p>
+                  </div>
+                </div>
+              )}
 
               <div className="grid gap-4 lg:grid-cols-2">
                 <div>
@@ -1879,42 +2182,6 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                 <label className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm">
                   <input
                     type="checkbox"
-                    checked={Boolean(form.shuffleQuestions)}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        shuffleQuestions: event.target.checked,
-                      }))
-                    }
-                    className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                  />
-                  <span>
-                    Xáo trộn câu hỏi
-                    <span className="block text-xs font-normal text-gray-500">
-                      Thứ tự câu hỏi sẽ thay đổi giữa các lượt làm bài.
-                    </span>
-                  </span>
-                </label>
-                <label className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(form.shuffleAnswers)}
-                    onChange={(event) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        shuffleAnswers: event.target.checked,
-                      }))
-                    }
-                    className="mt-1 h-4 w-4 rounded border-gray-300 text-emerald-600 focus:ring-emerald-500"
-                  />
-                  <span>
-                    Xáo trộn đáp án
-                    <span className="block text-xs font-normal text-gray-500">Sắp xếp đáp án ngẫu nhiên cho mỗi thí sinh.</span>
-                  </span>
-                </label>
-                <label className="flex items-start gap-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm text-gray-700 shadow-sm">
-                  <input
-                    type="checkbox"
                     checked={Boolean(form.allowReviewAnswers)}
                     onChange={(event) =>
                       setForm((prev) => ({
@@ -1971,24 +2238,67 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                 </label>
               </div>
             </div>
+
+            {/* Max Attempts */}
+            <div className="space-y-4 rounded-2xl border border-gray-200 bg-white px-4 py-4 shadow-sm">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h4 className="text-sm font-semibold text-gray-900">Giới hạn số lần làm bài</h4>
+                  <p className="text-xs text-gray-500">
+                    Thiết lập số lần làm bài tối đa cho mỗi học sinh. Để trống để không giới hạn.
+                  </p>
+                </div>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700">
+                  Số lần làm bài tối đa
+                </label>
+                <Input
+                  type="number"
+                  min={1}
+                  value={form.maxAttempts || ''}
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setForm((prev) => ({
+                      ...prev,
+                      maxAttempts: value === '' ? null : parseInt(value, 10) || null,
+                    }));
+                  }}
+                  placeholder="Không giới hạn"
+                  className="mt-1"
+                />
+                <p className="mt-1 text-xs text-gray-500">
+                  Để trống hoặc nhập 0 để cho phép làm bài không giới hạn số lần
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 
         <div
+          id="section-questions"
           className={`${
             renderAsPage
-              ? 'space-y-5 rounded-3xl border border-gray-200 bg-white/95 px-6 py-6 shadow-sm backdrop-blur'
+              ? 'space-y-5 rounded-3xl border border-gray-200 bg-white/95 px-6 py-6 shadow-sm backdrop-blur scroll-mt-24'
               : ''
           }`}
         >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-gray-800">Chủ đề và bài học áp dụng</h3>
+          {renderAsPage && (
+            <div className="border-b border-gray-200 pb-4 mb-6">
+              <h3 className="text-xl font-semibold text-gray-900">❓ Câu hỏi và bài học</h3>
+              <p className="mt-1 text-sm text-gray-600">Chọn bài học và thêm câu hỏi cho từng kỹ năng</p>
+            </div>
+          )}
+          {!renderAsPage && (
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-gray-800">Chủ đề và bài học áp dụng</h3>
             {selectedMatrix && (
               <span className="text-xs text-gray-500">
                 {getAssessmentTypeLabel(selectedMatrix.assessmentType ?? form.assessmentType ?? '')} • Tổng câu hỏi: {selectedMatrix.totalQuestions ?? 0}
               </span>
             )}
-          </div>
+            </div>
+          )}
 
           {isLoadingMatrixDetails ? (
             <div className="rounded-lg border border-dashed border-gray-300 bg-white px-4 py-6 text-center text-sm text-gray-500">
@@ -2140,37 +2450,129 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                     {/* Question Selection by Matrix Requirements */}
                     {selection.lessonId && selection.mode === 'question' && (
                       <div className="space-y-4">
-                        <h5 className="text-sm font-semibold text-gray-800">Chọn câu hỏi theo yêu cầu ma trận</h5>
+                        <div className="flex items-center justify-between">
+                          <h5 className="text-sm font-semibold text-gray-800">Yêu cầu câu hỏi cần thêm vào</h5>
+                          <span className="text-xs text-gray-500">
+                            Bài học: {uniqueLessons.find(l => l.lessonId === selection.lessonId)?.lessonName ?? '—'}
+                          </span>
+                        </div>
                         {skillGroup.details.map((detail) => {
                           const questionsForRequirement = availableQuestions[detail.id] || [];
                           const selectedQuestionIds = selection.selectedQuestions[detail.id] || [];
-                          const requiredQuantity = detail.quantity;
-                          const remainingRequired = requiredQuantity - selectedQuestionIds.length;
+                          const requiredQuantity = detail.quantity ?? 0;
+                          const selectedCount = selectedQuestionIds.length;
+                          const remainingRequired = Math.max(0, requiredQuantity - selectedCount);
+                          const isFulfilled = selectedCount >= requiredQuantity;
 
                           // Use Set for faster lookup (O(1) instead of O(n))
                           const selectedSet = new Set(selectedQuestionIds);
 
+                          // Find lesson name
+                          const selectedLesson = uniqueLessons.find(l => l.lessonId === selection.lessonId);
+                          const lessonName = selectedLesson?.lessonName ?? 'Bài học';
+
                           return (
-                            <div key={detail.id} className="rounded-lg border border-gray-200 bg-gray-50 p-3">
-                              <div className="flex items-center justify-between mb-2">
-                                <p className="text-xs font-medium text-gray-700">
-                                  Yêu cầu: {requiredQuantity} câu ({detail.levelName} - {detail.questionTypeName})
-                                </p>
-                                <span className={`text-xs font-semibold ${remainingRequired > 0 ? 'text-orange-600' : 'text-green-600'}`}>
-                                  Còn thiếu: {remainingRequired}
-                                </span>
+                            <div key={detail.id} className="rounded-xl border-2 border-gray-200 bg-white p-4 shadow-sm">
+                              <div className="mb-3 flex items-start justify-between">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2 mb-1">
+                                    <span className="text-sm font-semibold text-gray-900">
+                                      Cần thêm: {requiredQuantity} câu hỏi
+                                    </span>
+                                    {isFulfilled ? (
+                                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                                        Đã đủ
+                                      </span>
+                                    ) : (
+                                      <span className="rounded-full bg-orange-100 px-2 py-0.5 text-xs font-semibold text-orange-700">
+                                        Còn thiếu {remainingRequired}
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="flex flex-wrap gap-2 mt-2">
+                                    <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-medium text-blue-700">
+                                      Mức độ: {detail.levelName}
+                                    </span>
+                                    <span className="inline-flex items-center rounded-full bg-purple-100 px-2.5 py-0.5 text-xs font-medium text-purple-700">
+                                      Loại: {detail.questionTypeName}
+                                    </span>
+                                    <span className="inline-flex items-center rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
+                                      Đã chọn: {selectedCount}/{requiredQuantity}
+                                    </span>
+                                  </div>
+                                </div>
                               </div>
                               {isLoadingQuestions[detail.id] ? (
-                                <div className="text-center text-xs text-gray-500">Đang tải câu hỏi...</div>
+                                <div className="rounded-lg border border-blue-200 bg-blue-50 px-4 py-6 text-center text-sm text-blue-700">
+                                  Đang tải câu hỏi từ ngân hàng...
+                                </div>
                               ) : questionsForRequirement.length === 0 ? (
-                                <div className="rounded-lg border border-dashed border-orange-300 bg-orange-50 px-4 py-3 text-sm text-orange-600">
-                                  Không có câu hỏi nào phù hợp với yêu cầu này. Vui lòng tạo câu hỏi mới.
+                                <div className="space-y-3">
+                                  <div className="rounded-lg border border-dashed border-orange-300 bg-orange-50 px-4 py-4 text-center">
+                                    <p className="text-sm font-medium text-orange-800 mb-2">
+                                      Ngân hàng chưa có câu hỏi phù hợp
+                                    </p>
+                                    <p className="text-xs text-orange-600 mb-3">
+                                      Yêu cầu: {detail.levelName} - {detail.questionTypeName} cho bài học "{lessonName}"
+                                    </p>
+                                    <Button
+                                      type="button"
+                                      size="sm"
+                                      onClick={() => {
+                                        const questionTypeName = detail.questionTypeName ?? null;
+                                        const questionTypeId = detail.questionTypeId;
+                                        handleOpenCreateQuestionFromSkill(
+                                          skillGroup.skillId,
+                                          skillGroup.skillName,
+                                          selection.lessonId!,
+                                          lessonName,
+                                          detail.levelId,
+                                          detail.levelName,
+                                          questionTypeName,
+                                          questionTypeId,
+                                          detail.id,
+                                        );
+                                      }}
+                                      className="flex items-center gap-2"
+                                    >
+                                      <Plus className="h-4 w-4" />
+                                      Tạo câu hỏi mới
+                                    </Button>
+                                  </div>
                                 </div>
                               ) : (
-                                <div>
-                                  <label className="block text-xs font-medium text-gray-700 mb-2">
-                                    Chọn câu hỏi ({selectedQuestionIds.length}/{requiredQuantity})
-                                  </label>
+                                <div className="space-y-3">
+                                  <div className="flex items-center justify-between">
+                                    <label className="block text-sm font-medium text-gray-700">
+                                      Chọn từ ngân hàng câu hỏi ({selectedCount}/{requiredQuantity})
+                                    </label>
+                                    {!isFulfilled && (
+                                      <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => {
+                                          const questionTypeName = detail.questionTypeName ?? null;
+                                          const questionTypeId = detail.questionTypeId;
+                                          handleOpenCreateQuestionFromSkill(
+                                            skillGroup.skillId,
+                                            skillGroup.skillName,
+                                            selection.lessonId!,
+                                            lessonName,
+                                            detail.levelId,
+                                            detail.levelName,
+                                            questionTypeName,
+                                            questionTypeId,
+                                            detail.id,
+                                          );
+                                        }}
+                                        className="flex items-center gap-1.5"
+                                      >
+                                        <Plus className="h-3.5 w-3.5" />
+                                        Tạo mới
+                                      </Button>
+                                    )}
+                                  </div>
                                   <div className="max-h-64 overflow-y-auto rounded-lg border border-gray-200 bg-white p-2">
                                     {questionsForRequirement.map((q) => {
                                       const isSelected = selectedSet.has(q.questionId);
@@ -2232,7 +2634,7 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
                                     })}
                                   </div>
                                   <p className="mt-2 text-xs text-gray-500">
-                                    Tối đa {requiredQuantity} câu. {selectedQuestionIds.length >= requiredQuantity && (
+                                    Tối đa {requiredQuantity} câu. {isFulfilled && (
                                       <span className="text-green-600 font-medium">Đã chọn đủ số lượng yêu cầu.</span>
                                     )}
                                   </p>
@@ -2284,7 +2686,9 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
           {renderAsPage ? 'Quay lại quản lý' : 'Hủy'}
         </Button>
         <Button type="submit" disabled={!canSubmit || isSubmitting}>
-          {isSubmitting ? 'Đang tạo...' : 'Tạo đề thi'}
+          {isSubmitting 
+            ? (isEditMode ? 'Đang cập nhật...' : 'Đang tạo...') 
+            : (isEditMode ? 'Cập nhật đề thi' : 'Tạo đề thi')}
         </Button>
       </div>
     </form>
@@ -2303,6 +2707,8 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
         questionTypeDetails={questionTypeDetails}
         defaultGradeId={resolvedGradeId ?? undefined}
         defaultLessonId={questionModalContext.lesson.lessonId}
+        defaultLevelId={questionModalContext.levelId ?? undefined}
+        defaultQuestionType={questionModalContext.questionType ?? undefined}
       />
     );
 
@@ -2320,9 +2726,44 @@ export const ExamFormModal: React.FC<Props> = ({ open, onClose, onCreated, rende
     );
 
   if (renderAsPage) {
+    const sections = [
+      { id: 'basic', label: 'Thông tin cơ bản', icon: '📋' },
+      { id: 'settings', label: 'Cài đặt', icon: '⚙️' },
+      { id: 'questions', label: 'Câu hỏi', icon: '❓' },
+    ];
+
     return (
       <>
         <div className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-100">
+          {/* Sticky Navigation Bar */}
+          <div className="sticky top-0 z-40 border-b border-gray-200 bg-white/95 backdrop-blur-sm shadow-sm">
+            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+              <div className="flex items-center gap-1 overflow-x-auto py-3">
+                {sections.map((section) => (
+                  <button
+                    key={section.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveSection(section.id);
+                      const element = document.getElementById(`section-${section.id}`);
+                      if (element) {
+                        element.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                      }
+                    }}
+                    className={`flex items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition-colors ${
+                      activeSection === section.id
+                        ? 'bg-emerald-100 text-emerald-700'
+                        : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900'
+                    }`}
+                  >
+                    <span>{section.icon}</span>
+                    <span>{section.label}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
             <div className="space-y-10">{formElement}</div>
           </div>

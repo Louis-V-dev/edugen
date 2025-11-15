@@ -18,6 +18,7 @@ import { EditProfile } from "../../pages/admin/profile/EditProfile";
 import { WalletManagement } from "../../pages/admin/wallet/WalletManagement";
 import { ExamManagement } from "../../pages/admin/exams/ExamManagement";
 import ExamCreatePage from "../../pages/admin/exams/ExamCreatePage";
+import EditExamPage from "../../pages/admin/exams/EditExamPage";
 import { AdminWalletManagement } from "../../pages/admin/wallet/AdminWalletManagement";
 import { PassageManagement } from "../../pages/admin/passages/PassageManagement";
 
@@ -35,6 +36,7 @@ export const AdminRoutes: RouteObject[] = [
   { path: "matrix-details", element: <MatrixDetailManagement /> },
   { path: "exams", element: <ExamManagement /> },
   { path: "exams/create", element: <ExamCreatePage /> },
+  { path: "exams/:examId/edit", element: <EditExamPage /> },
   { path: "classrooms", element: <ClassroomManagement /> },
   { path: "settings", element: <SettingsManagement /> },
   { path: "accounts/teachers", element: <TeacherAccountManagement /> },
